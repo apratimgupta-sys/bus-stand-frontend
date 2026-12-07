@@ -67,6 +67,22 @@ describe('update banner', () => {
       expect(reload).not.toHaveBeenCalled();
     });
 
+    it('a rejected update disarms the reload, and a double tap arms once', async () => {
+      registerServiceWorker();
+      const add = vi.spyOn(sw, 'addEventListener');
+      registered[0]!.updateSW.mockRejectedValueOnce(new Error('boom'));
+      const { updateSW } = useUpdateStore.getState();
+      await expect(updateSW?.()).rejects.toThrow('boom');
+      sw.dispatchEvent(new Event('controllerchange'));
+      expect(reload).not.toHaveBeenCalled();
+      // armed again by the next tap; two quick taps add one listener
+      void updateSW?.();
+      void updateSW?.();
+      expect(add).toHaveBeenCalledTimes(2); // 1 failed attempt + 1 retry
+      sw.dispatchEvent(new Event('controllerchange'));
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
     it('Update arms a one-shot reload on the next controller change', async () => {
       registerServiceWorker();
       await useUpdateStore.getState().updateSW?.();

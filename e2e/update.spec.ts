@@ -64,13 +64,17 @@ test('first session: Update reloads even though no worker controlled the page wh
   const swFile = resolve(import.meta.dirname, '../dist/sw.js');
   const original = readFileSync(swFile);
 
-  // No reload after the worker took control: this page was loaded uncontrolled (the first-ever visit).
+  // The first-ever visit: the page loaded with no controlling worker. The marker goes on right after that
+  // load (the sign-in is client-side navigation) and must survive until the Update tap, so a reload
+  // slipping in before it (e.g. a helper's) would fail the case instead of silently changing the path.
   await startDuty(page);
-  await waitForServiceWorkerControl(page);
+  await page.evaluate(() => ((window as unknown as { __noReload: boolean }).__noReload = true));
+  // clients.claim() gives control without a reload.
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { timeout: 30_000 });
+  expect(await page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBe(true);
   await page.getByRole('link', { name: 'New entry' }).click();
   await page.getByLabel('Tickets').fill('37');
   await page.getByLabel('Amount (₹)').fill('1234');
-  await page.evaluate(() => ((window as unknown as { __noReload: boolean }).__noReload = true));
 
   try {
     writeFileSync(swFile, Buffer.concat([original, Buffer.from(`\n// build B ${Date.now()}\n`)]));
