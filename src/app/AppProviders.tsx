@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { createAuthRepo } from '@/api/authRepo';
 import { openDb } from '@/db/client';
 import { requestPersistenceOnce } from '@/pwa/storage';
@@ -34,11 +34,10 @@ export function AppProviders({ children }: { children: ReactNode }) {
     return () => syncScheduler.stop();
   }, [ready, state, services]);
 
-  // After the first successful sign-in, once.
+  // Once per page load, when a signed-in session is restored or made (the browser keeps its answer).
   useEffect(() => {
     if (ready && (state === 'officer' || state === 'admin')) void requestPersistenceOnce();
   }, [ready, state]);
 
-  const value = useMemo(() => services, [services]);
-  return <ServicesContext.Provider value={value}>{children}</ServicesContext.Provider>;
+  return <ServicesContext.Provider value={services}>{children}</ServicesContext.Provider>;
 }
