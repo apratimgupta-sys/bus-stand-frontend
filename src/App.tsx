@@ -1,7 +1,13 @@
+import { useState } from 'react';
+import { RouterProvider } from 'react-router';
+import { AppProviders } from '@/app/AppProviders';
+import { createAppRouter } from '@/app/router';
+
 export default function App() {
+  const [router] = useState(createAppRouter);
   return (
-    <div className="ds-root">
-      <h1 className="title-lg">Bus Stand MIS</h1>
-    </div>
+    <AppProviders>
+      <RouterProvider router={router} />
+    </AppProviders>
   );
 }

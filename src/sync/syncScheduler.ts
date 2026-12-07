@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { AuthRepo } from '@/api/authRepo';
 import type { BusStandDb } from '@/db/client';
 import { CLOCK_SKEW_LIMIT_MS, SERVER_CLOCK_OFFSET_KEY } from '@/db/kvKeys';
+import { BACKGROUND_SYNC_TAG } from './backgroundTag';
 import { createSyncEngine, type SyncEngine } from './syncEngine';
 import type { SyncOutcome } from './types';
 
@@ -48,7 +49,7 @@ export const INTERVAL_MS = 60_000;
 const BACKOFF_FIRST_MS = 5_000;
 const BACKOFF_MAX_MS = 300_000;
 /** Background Sync tag; the service worker runs the engine on its `sync` event. */
-export const BACKGROUND_SYNC_TAG = 'busstand-sync';
+export { BACKGROUND_SYNC_TAG };
 
 /** Wait before the next try after `failures` failed runs in a row: 5 s, 10 s, 20 s ... at most 300 s. */
 export function backoffDelayMs(failures: number): number {
