@@ -11,7 +11,7 @@
     "password": "Password",
     "signIn": "Sign in",
     "signingIn": "Signing in…",
-    "offlineInfo": "After the first sign-in, entries can be made without internet. They upload when the phone is back online.",
+    "offlineInfo": "After the first sign-in, entries can be made without internet. They upload when this device is back online.",
     "version": "v1.0",
     "expired": "Session expired — sign in again. Unsynced entries are kept.",
     "errorWrongCredentials": "Username or password is incorrect",
@@ -73,7 +73,7 @@
     "colTickets": "Tickets",
     "colAmount": "Amount",
     "noBusesYet": "No buses yet today",
-    "phoneDateWrong": "Phone date or time looks wrong — check the date and time settings.",
+    "phoneDateWrong": "Device date or time looks wrong — check the date and time settings.",
     "signOut": "Sign out"
   },
   "sync": {
@@ -102,11 +102,11 @@
     "errAmountDecimals": "Amount can have at most 2 decimals",
     "errAmountInvalid": "Enter the amount in rupees",
     "errAmountMax": "Amount can be at most {{max}}",
-    "helper": "Saved on this phone first. Uploads automatically when online.",
+    "helper": "Saved on this device first. Uploads automatically when online.",
     "save": "Save",
     "saveNext": "Save & next",
     "saveFailed": "Could not save. Try again.",
-    "notFound": "This entry is not on the phone.",
+    "notFound": "This entry is not on this device.",
     "dayLocked": "This day is closed. Only an admin can change it.",
     "savedNext": "Entry saved"
   },
@@ -115,7 +115,7 @@
     "ticketsLabel": "Tickets",
     "amountLabel": "Amount",
     "date": "Date",
-    "time": "Time on phone",
+    "time": "Time on device",
     "recordedBy": "Recorded by",
     "status": "Status",
     "voidReason": "Void reason",
@@ -256,7 +256,7 @@
       "counter": "Counter"
     },
     "rejected": {
-      "intro": "Uploads the server could not accept. The phone kept a copy; enter or correct these by hand.",
+      "intro": "Uploads the server could not accept. This device kept a copy; enter or correct these by hand.",
       "empty": "No rejected uploads",
       "titleEntryCreate": "Entry not accepted",
       "titleEntryUpdate": "Entry change not accepted",
@@ -270,7 +270,7 @@
     },
     "password": {
       "title": "Counter login password",
-      "note": "Changing it signs out every counter phone. Entries already on a phone are kept and upload after the next sign-in.",
+      "note": "Changing it signs out every counter device. Entries already on a device are kept and upload after the next sign-in.",
       "newLabel": "New password",
       "confirmLabel": "Confirm password",
       "save": "Change password",
