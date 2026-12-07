@@ -49,7 +49,7 @@ describe('route guards', () => {
     async (path) => {
       const router = await renderAt(path, 'signedOut');
       await waitFor(() => expect(at(router)).toBe('/login'));
-      expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Bus Stand MIS' })).toBeInTheDocument();
     },
   );
 
@@ -61,7 +61,7 @@ describe('route guards', () => {
   it.each(['/admin', '/admin/entry/abc', '/admin/manage/password'])('officer on %s goes to /', async (path) => {
     const router = await renderAt(path, 'officer', { duty: true });
     await waitFor(() => expect(at(router)).toBe('/'));
-    expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^Today, \d+ \w+$/ })).toBeInTheDocument();
   });
 
   it.each(['/', '/duty', '/entry/new', '/entry/abc', '/entry/abc/edit', '/bus/new'])('admin on %s goes to /admin', async (path) => {
