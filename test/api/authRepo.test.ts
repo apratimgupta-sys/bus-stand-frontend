@@ -1,0 +1,394 @@
+// @vitest-environment node
+import 'fake-indexeddb/auto';
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError, NetworkError } from '@/api/apiClient';
+import { createAuthRepo } from '@/api/authRepo';
+import { useSessionStore } from '@/state/session';
+import { openDb } from '@/db/client';
+import { newId } from '@/core/ids';
+import { openTestDb } from '../helpers/testDb';
+
+const BASE = 'http://api.test';
+const server = setupServer();
+beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+afterAll(() => server.close());
+
+let db: ReturnType<typeof openTestDb>;
+beforeEach(() => {
+  db = openTestDb();
+  vi.stubEnv('VITE_API_BASE_URL', BASE);
+  useSessionStore.setState({ state: 'signedOut', ready: false });
+});
+afterEach(() => {
+  server.resetHandlers();
+  vi.unstubAllEnvs();
+});
+
+const pair = (n: number, role: 'Officer' | 'Admin' = 'Officer') => ({
+  accessToken: `access-${n}`,
+  refreshToken: `refresh-${n}`,
+  role,
+  expiresAt: '2026-12-03T10:30:00Z',
+});
+
+const kvDump = async () => Object.fromEntries((await db.kv.toArray()).map((r) => [r.key, r.value]));
+const kvKeys = async () => (await db.kv.toArray()).map((r) => r.key).sort();
+
+function loginHandler(role: 'Officer' | 'Admin' = 'Officer') {
+  return http.post(`${BASE}/api/auth/login`, async ({ request }) => {
+    const body = (await request.json()) as { password: string };
+    if (body.password !== 'right') {
+      return HttpResponse.json({ code: 'UNAUTHORIZED', detail: 'Bad credentials' }, { status: 401 });
+    }
+    return HttpResponse.json(pair(1, role));
+  });
+}
+
+async function signedInRepo() {
+  server.use(loginHandler());
+  const repo = createAuthRepo(db);
+  await repo.login('counter', 'right');
+  return repo;
+}
+
+const outboxRow = (n: number) => ({
+  id: newId(),
+  kind: 'officer' as const,
+  payloadJson: '{}',
+  createdAt: '2026-12-03T00:00:00Z',
+  attempts: 0,
+  lastError: null,
+  seq: n,
+});
+
+describe('login', () => {
+  it('login_stores_refresh_token_and_role_only_and_returns_role', async () => {
+    let sent: { username: string; password: string; deviceId: string } | undefined;
+    server.use(
+      http.post(`${BASE}/api/auth/login`, async ({ request }) => {
+        sent = (await request.json()) as typeof sent;
+        return HttpResponse.json(pair(1, 'Admin'));
+      }),
+    );
+    const repo = createAuthRepo(db);
+    expect(await repo.login('boss', 'pw')).toBe('Admin');
+
+    expect(useSessionStore.getState().state).toBe('admin');
+    const stored = await kvDump();
+    expect(stored['busmis.refreshToken']).toBe('refresh-1');
+    expect(stored['busmis.role']).toBe('Admin');
+    expect(stored['deviceId']).toMatch(/^[0-9a-f-]{36}$/);
+    expect(JSON.stringify(stored)).not.toContain('access-1'); // access token lives in memory only
+    expect(sent).toEqual({ username: 'boss', password: 'pw', deviceId: stored['deviceId'] });
+  });
+
+  it('keeps the same deviceId across sign-ins', async () => {
+    const ids: string[] = [];
+    server.use(
+      http.post(`${BASE}/api/auth/login`, async ({ request }) => {
+        ids.push(((await request.json()) as { deviceId: string }).deviceId);
+        return HttpResponse.json(pair(1));
+      }),
+    );
+    await createAuthRepo(db).login('a', 'b');
+    await createAuthRepo(db).login('a', 'b');
+    expect(ids[0]).toBe(ids[1]);
+  });
+
+  it('deviceId is created once and reused across openDb', async () => {
+    const name = `dev-${Date.now()}`;
+    const first = openDb(name);
+    const id = await createAuthRepo(first).deviceId();
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(await createAuthRepo(first).deviceId()).toBe(id);
+    first.close();
+    const second = openDb(name);
+    try {
+      expect(await createAuthRepo(second).deviceId()).toBe(id);
+    } finally {
+      second.close();
+      await second.delete();
+    }
+  });
+
+  it('maps officer role to the officer state', async () => {
+    await signedInRepo();
+    expect(useSessionStore.getState().state).toBe('officer');
+  });
+
+  it('wrong password throws ApiError 401 and stores no tokens', async () => {
+    server.use(loginHandler());
+    const repo = createAuthRepo(db);
+    await expect(repo.login('counter', 'nope')).rejects.toMatchObject({ status: 401, code: 'UNAUTHORIZED' });
+    expect(await kvKeys()).toEqual(['deviceId']);
+    expect(useSessionStore.getState().state).toBe('signedOut');
+  });
+
+  it.each([
+    ['no refresh token', { accessToken: 'a', role: 'Officer', expiresAt: '2026-12-03T10:30:00Z' }],
+    ['an empty access token', { accessToken: '', refreshToken: 'r', role: 'Officer', expiresAt: '2026-12-03T10:30:00Z' }],
+    ['an unknown role', { accessToken: 'a', refreshToken: 'r', role: 'Superuser', expiresAt: '2026-12-03T10:30:00Z' }],
+    ['no expiry', { accessToken: 'a', refreshToken: 'r', role: 'Admin' }],
+    ['no body', null],
+  ])('a login answer with %s is BAD_RESPONSE and stores nothing', async (_label, body) => {
+    server.use(http.post(`${BASE}/api/auth/login`, () => (body ? HttpResponse.json(body) : new HttpResponse(null, { status: 200 }))));
+    const err = await createAuthRepo(db).login('a', 'b').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ code: 'BAD_RESPONSE' });
+    expect(await kvKeys()).toEqual(['deviceId']);
+    expect(useSessionStore.getState().state).toBe('signedOut');
+  });
+
+  it('rate limited login throws ApiError RATE_LIMITED', async () => {
+    server.use(http.post(`${BASE}/api/auth/login`, () => HttpResponse.json({ code: 'RATE_LIMITED', detail: 'slow down' }, { status: 429 })));
+    const err = await createAuthRepo(db).login('a', 'b').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ status: 429, code: 'RATE_LIMITED', detail: 'slow down' });
+  });
+
+  it('network failure throws NetworkError', async () => {
+    server.use(http.post(`${BASE}/api/auth/login`, () => HttpResponse.error()));
+    await expect(createAuthRepo(db).login('a', 'b')).rejects.toBeInstanceOf(NetworkError);
+  });
+});
+
+describe('apiClient', () => {
+  it('fails fast when the base URL is not configured', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', '');
+    await expect(createAuthRepo(db).api.get('/api/anything')).rejects.toThrow('API base URL is not configured');
+  });
+
+  it('non-2xx without a code falls back to HTTP_<status>', async () => {
+    const repo = await signedInRepo();
+    server.use(http.get(`${BASE}/api/x`, () => new HttpResponse('boom', { status: 500 })));
+    await expect(repo.api.get('/api/x')).rejects.toMatchObject({ status: 500, code: 'HTTP_500' });
+  });
+
+  it('a_401_triggers_one_refresh_then_retries', async () => {
+    const repo = await signedInRepo();
+    let refreshCalls = 0;
+    const seen: string[] = [];
+    server.use(
+      http.post(`${BASE}/api/auth/refresh`, async ({ request }) => {
+        refreshCalls++;
+        expect(await request.json()).toEqual({ refreshToken: 'refresh-1' });
+        return HttpResponse.json(pair(2));
+      }),
+      http.get(`${BASE}/api/data`, ({ request }) => {
+        const auth = request.headers.get('authorization') ?? '';
+        seen.push(auth);
+        return auth === 'Bearer access-2' ? HttpResponse.json({ ok: true }) : HttpResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
+      }),
+    );
+
+    await expect(repo.api.get('/api/data')).resolves.toEqual({ ok: true });
+    expect(refreshCalls).toBe(1);
+    expect(seen).toEqual(['Bearer access-1', 'Bearer access-2']);
+    expect((await kvDump())['busmis.refreshToken']).toBe('refresh-2');
+    expect(JSON.stringify(await kvDump())).not.toContain('access-2');
+    expect(useSessionStore.getState().state).toBe('officer');
+  });
+
+  it('a retry that is still 401 gives up without a second refresh', async () => {
+    const repo = await signedInRepo();
+    let refreshCalls = 0;
+    server.use(
+      http.post(`${BASE}/api/auth/refresh`, () => {
+        refreshCalls++;
+        return HttpResponse.json(pair(2));
+      }),
+      http.get(`${BASE}/api/data`, () => HttpResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 })),
+    );
+    await expect(repo.api.get('/api/data')).rejects.toMatchObject({ status: 401 });
+    expect(refreshCalls).toBe(1);
+    expect(useSessionStore.getState().state).toBe('expired');
+    expect(await kvKeys()).toEqual(['deviceId']);
+  });
+
+  it('concurrent 401s share a single refresh', async () => {
+    const repo = await signedInRepo();
+    let refreshCalls = 0;
+    server.use(
+      http.post(`${BASE}/api/auth/refresh`, async () => {
+        refreshCalls++;
+        await new Promise((r) => setTimeout(r, 30));
+        return HttpResponse.json(pair(2));
+      }),
+      http.get(`${BASE}/api/data`, ({ request }) =>
+        request.headers.get('authorization') === 'Bearer access-2'
+          ? HttpResponse.json({ ok: true })
+          : HttpResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 }),
+      ),
+    );
+    const results = await Promise.all([repo.api.get('/api/data'), repo.api.get('/api/data'), repo.api.get('/api/data')]);
+    expect(results).toEqual([{ ok: true }, { ok: true }, { ok: true }]);
+    expect(refreshCalls).toBe(1);
+  });
+
+  it('expired refresh sets session expired but keeps outbox', async () => {
+    const repo = await signedInRepo();
+    await db.outbox.bulkAdd([outboxRow(1)]);
+    await db.kv.put({ key: 'dutyOfficerId', value: 'o1' });
+    server.use(
+      http.post(`${BASE}/api/auth/refresh`, () => HttpResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 })),
+      http.get(`${BASE}/api/data`, () => HttpResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 })),
+    );
+
+    await expect(repo.api.get('/api/data')).rejects.toMatchObject({ status: 401 });
+
+    expect(useSessionStore.getState().state).toBe('expired');
+    expect(await db.outbox.count()).toBe(1);
+    expect((await kvDump())['dutyOfficerId']).toBe('o1');
+    expect((await kvDump())['busmis.refreshToken']).toBeUndefined();
+    expect(await db.entries.count()).toBe(0);
+  });
+
+  it('a network error during refresh keeps the current state', async () => {
+    const repo = await signedInRepo();
+    server.use(
+      http.post(`${BASE}/api/auth/refresh`, () => HttpResponse.error()),
+      http.get(`${BASE}/api/data`, () => HttpResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 })),
+    );
+    await expect(repo.api.get('/api/data')).rejects.toBeInstanceOf(NetworkError);
+    expect(useSessionStore.getState().state).toBe('officer');
+    expect((await kvDump())['busmis.refreshToken']).toBe('refresh-1');
+  });
+
+  it('a refresh answer without tokens is BAD_RESPONSE and keeps the current session', async () => {
+    const repo = await signedInRepo();
+    server.use(
+      http.post(`${BASE}/api/auth/refresh`, () => HttpResponse.json({ accessToken: 'access-2' })),
+      http.get(`${BASE}/api/data`, () => HttpResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 })),
+    );
+    await expect(repo.api.get('/api/data')).rejects.toMatchObject({ code: 'BAD_RESPONSE' });
+    expect(useSessionStore.getState().state).toBe('officer');
+    expect((await kvDump())['busmis.refreshToken']).toBe('refresh-1');
+  });
+
+  it('a server error during refresh keeps the current state', async () => {
+    const repo = await signedInRepo();
+    server.use(
+      http.post(`${BASE}/api/auth/refresh`, () => HttpResponse.json({ code: 'INTERNAL' }, { status: 500 })),
+      http.get(`${BASE}/api/data`, () => HttpResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 })),
+    );
+    await expect(repo.api.get('/api/data')).rejects.toMatchObject({ status: 500 });
+    expect(useSessionStore.getState().state).toBe('officer');
+  });
+});
+
+describe('logout', () => {
+  it('logout keeps outbox', async () => {
+    const repo = await signedInRepo();
+    await db.outbox.bulkAdd([outboxRow(1), outboxRow(2)]);
+    await db.kv.put({ key: 'dutyOfficerId', value: 'o1' });
+    let logoutBody: unknown;
+    let logoutAuth: string | null = null;
+    server.use(
+      http.post(`${BASE}/api/auth/logout`, async ({ request }) => {
+        logoutBody = await request.json();
+        logoutAuth = request.headers.get('authorization');
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    await expect(repo.logout()).resolves.toEqual({ pending: 2 });
+
+    expect(logoutBody).toEqual({ refreshToken: 'refresh-1' });
+    expect(logoutAuth).toBe('Bearer access-1');
+    expect(useSessionStore.getState().state).toBe('signedOut');
+    const stored = await kvDump();
+    expect(stored['busmis.refreshToken']).toBeUndefined();
+    expect(stored['busmis.role']).toBeUndefined();
+    expect(await db.outbox.count()).toBe(2);
+  });
+
+  it('logout after an access token expired revokes the refresh token issued by the refresh', async () => {
+    const repo = await signedInRepo();
+    const revoked: unknown[] = [];
+    server.use(
+      http.post(`${BASE}/api/auth/refresh`, async ({ request }) => {
+        expect(await request.json()).toEqual({ refreshToken: 'refresh-1' });
+        return HttpResponse.json(pair(2));
+      }),
+      http.post(`${BASE}/api/auth/logout`, async ({ request }) => {
+        if (request.headers.get('authorization') !== 'Bearer access-2') {
+          return HttpResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
+        }
+        revoked.push(await request.json());
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    await expect(repo.logout()).resolves.toEqual({ pending: 0 });
+    expect(revoked).toEqual([{ refreshToken: 'refresh-2' }]);
+    expect(useSessionStore.getState().state).toBe('signedOut');
+    expect(await kvKeys()).toEqual(['deviceId']);
+  });
+
+  it('signs out with an empty outbox and ignores network errors', async () => {
+    const repo = await signedInRepo();
+    server.use(http.post(`${BASE}/api/auth/logout`, () => HttpResponse.error()));
+    await expect(repo.logout()).resolves.toEqual({ pending: 0 });
+    expect(useSessionStore.getState().state).toBe('signedOut');
+    expect(await kvKeys()).toEqual(['deviceId']);
+  });
+});
+
+describe('logout during a sync', () => {
+  it('a session that expires after sign-out does not show the expired notice', async () => {
+    const repo = await signedInRepo();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    let started!: () => void;
+    const inFlight = new Promise<void>((r) => {
+      started = r;
+    });
+    server.use(
+      http.get(`${BASE}/api/data`, async () => {
+        started();
+        await gate;
+        return HttpResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
+      }),
+      http.post(`${BASE}/api/auth/logout`, () => new HttpResponse(null, { status: 204 })),
+    );
+
+    const call = repo.api.get('/api/data').catch((e: unknown) => e);
+    await inFlight;
+    await expect(repo.logout()).resolves.toEqual({ pending: 0 });
+    release();
+
+    expect(await call).toMatchObject({ status: 401 }); // no refresh token left
+    expect(useSessionStore.getState()).toMatchObject({ state: 'signedOut', ready: true });
+  });
+});
+
+describe('restore', () => {
+  it('app_opens_counter_flow_offline_with_stored_officer_session', async () => {
+    await signedInRepo();
+    useSessionStore.setState({ state: 'signedOut', ready: false });
+    let requests = 0;
+    server.events.on('request:start', () => requests++);
+
+    await createAuthRepo(db).restore(); // a new app start, no network handlers registered
+
+    expect(useSessionStore.getState()).toMatchObject({ state: 'officer', ready: true });
+    expect(requests).toBe(0);
+    server.events.removeAllListeners();
+  });
+
+  it('restores admin and signedOut', async () => {
+    server.use(loginHandler('Admin'));
+    await createAuthRepo(db).login('boss', 'right');
+    useSessionStore.setState({ state: 'signedOut', ready: false });
+    await createAuthRepo(db).restore();
+    expect(useSessionStore.getState().state).toBe('admin');
+
+    await db.kv.delete('busmis.refreshToken');
+    await createAuthRepo(db).restore();
+    expect(useSessionStore.getState()).toMatchObject({ state: 'signedOut', ready: true });
+  });
+});
