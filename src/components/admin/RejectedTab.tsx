@@ -1,0 +1,58 @@
+import { t } from 'i18next';
+import { useCallback } from 'react';
+import { dayMonthTime } from '@/core/display';
+import { formatPaise } from '@/core/money';
+import type { RejectedItem } from '@/repos/adminRepo';
+import { useAdminLoad, useAdminRepo } from '@/state/useAdmin';
+import { LoadGate } from './LoadGate';
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** The registration or name in the payload, else the tickets and amount, else nothing to show. */
+function detailLine(item: RejectedItem): string {
+  const p = item.payload;
+  if (typeof p.regNo === 'string') return p.regNo;
+  if (typeof p.name === 'string') return p.name;
+  if (typeof p.tickets === 'number' && typeof p.amountPaise === 'number') {
+    return t('admin.rejected.entryDetail', { tickets: t('counter.ticketsCount', { count: p.tickets }), amount: formatPaise(p.amountPaise) });
+  }
+  return t('admin.rejected.noDetail');
+}
+
+function Card({ item }: { item: RejectedItem }) {
+  return (
+    <li className="ds-card ds-card--pad app-stack app-stack--tight" data-testid={`rejected-${item.id}`}>
+      <div className="app-header-row">
+        <span className="app-sectiontitle">{t(`admin.rejected.title${cap(item.kind)}${cap(item.op)}`, { defaultValue: t('admin.rejected.titleOther') })}</span>
+        <span className="app-flag app-flag--code">{item.code}</span>
+      </div>
+      <span>{detailLine(item)}</span>
+      <span className="ds-field__hint">{t('admin.rejected.deviceLine', { when: dayMonthTime(new Date(item.at)), device: item.deviceId.slice(-4) })}</span>
+    </li>
+  );
+}
+
+/** Uploads the server refused. The device kept a copy; the admin enters them by hand. */
+export function RejectedTab() {
+  const repo = useAdminRepo();
+  const load = useCallback(() => repo.rejectedItems(), [repo]);
+  const { state, reload } = useAdminLoad(load);
+  return (
+    <div className="app-stack">
+      <p className="app-banner-text">{t('admin.rejected.intro')}</p>
+      <LoadGate state={state} onRetry={reload}>
+        {(items) =>
+          items.length === 0 ? (
+            <p className="ds-field__hint app-empty">{t('admin.rejected.empty')}</p>
+          ) : (
+            <ul className="app-plain app-stack">
+              {items.map((i) => (
+                <Card key={i.id} item={i} />
+              ))}
+            </ul>
+          )
+        }
+      </LoadGate>
+    </div>
+  );
+}

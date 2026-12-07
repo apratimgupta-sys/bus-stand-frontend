@@ -7,7 +7,7 @@ import { Dialog } from './Dialog';
  * Sign out. With entries still waiting to upload it asks first; it never refuses: the entries stay on
  * this device and upload after the next counter sign-in.
  */
-export function SignOutButton() {
+export function SignOutButton({ className = 'ds-btn ds-btn--secondary ds-btn--sm' }: { className?: string }) {
   const { auth, db } = useServices();
   const [pending, setPending] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -35,7 +35,7 @@ export function SignOutButton() {
 
   return (
     <>
-      <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={() => void ask()} disabled={busy}>
+      <button type="button" className={className} onClick={() => void ask()} disabled={busy}>
         {t('duty.signOut')}
       </button>
       {error && (
