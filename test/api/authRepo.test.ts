@@ -296,7 +296,7 @@ describe('logout', () => {
 
     await expect(repo.logout()).resolves.toEqual({ pending: 2 });
 
-    expect(logoutBody).toEqual({ refreshToken: 'refresh-1' });
+    await vi.waitFor(() => expect(logoutBody).toEqual({ refreshToken: 'refresh-1' })); // sent in the background
     expect(logoutAuth).toBe('Bearer access-1');
     expect(useSessionStore.getState().state).toBe('signedOut');
     const stored = await kvDump();
@@ -341,9 +341,44 @@ describe('logout', () => {
     );
 
     await expect(repo.logout()).resolves.toEqual({ pending: 0 });
-    expect(revoked).toEqual([{ refreshToken: 'refresh-2' }]);
+    await vi.waitFor(() => expect(revoked).toEqual([{ refreshToken: 'refresh-2' }]));
     expect(useSessionStore.getState().state).toBe('signedOut');
     expect(await kvKeys()).toEqual(['deviceId']);
+  });
+
+  it('signing out does not wait on a slow revoke: tokens and duty officer are gone before it answers', async () => {
+    const repo = await signedInRepo();
+    await db.kv.put({ key: DUTY_OFFICER_KEY, value: 'officer-a' });
+    await db.outbox.bulkAdd([outboxRow(1)]);
+    let release!: () => void;
+    const hold = new Promise<void>((r) => {
+      release = r;
+    });
+    let revoked: unknown;
+    server.use(
+      http.post(`${BASE}/api/auth/logout`, async ({ request }) => {
+        await hold; // a sleeping API
+        revoked = await request.json();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    await expect(repo.logout()).resolves.toEqual({ pending: 1 }); // returns while the revoke is still waiting
+    expect(revoked).toBeUndefined();
+    expect(useSessionStore.getState().state).toBe('signedOut');
+    expect(await kvKeys()).toEqual(['deviceId']);
+    expect(await db.kv.get(DUTY_OFFICER_KEY)).toBeUndefined();
+
+    release();
+    await vi.waitFor(() => expect(revoked).toEqual({ refreshToken: 'refresh-1' })); // and it still goes out
+  });
+
+  it('a revoke that fails in the background is swallowed', async () => {
+    const repo = await signedInRepo();
+    server.use(http.post(`${BASE}/api/auth/logout`, () => HttpResponse.json({ code: 'INTERNAL' }, { status: 500 })));
+    await expect(repo.logout()).resolves.toEqual({ pending: 0 });
+    await new Promise((r) => setTimeout(r, 20)); // no unhandled rejection
+    expect(useSessionStore.getState().state).toBe('signedOut');
   });
 
   it('signs out with an empty outbox and ignores network errors', async () => {

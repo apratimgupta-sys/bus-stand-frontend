@@ -71,6 +71,29 @@ export function createAuthRepo(db: BusStandDb, clientOptions: ClientOptions = {}
     });
   }
 
+  /**
+   * Fire and forget: errors are swallowed (signing out works offline; the token then simply expires).
+   * Uses its own client, since the stored tokens are already gone. If the access token has expired the
+   * client refreshes and the retry revokes the token the refresh issued, as before.
+   */
+  function revokeInBackground(refreshToken: string, access: string | null): void {
+    let current = refreshToken;
+    let bearer = access;
+    const client = createApiClient(
+      {
+        getAccessToken: async () => bearer,
+        getRefreshToken: async () => current,
+        onTokens: async (p) => {
+          bearer = p.accessToken;
+          current = p.refreshToken;
+        },
+        onExpired: () => {},
+      },
+      clientOptions,
+    );
+    void client.post('/api/auth/logout', async () => ({ refreshToken: current })).catch(() => {});
+  }
+
   return {
     api,
     deviceId,
@@ -91,19 +114,14 @@ export function createAuthRepo(db: BusStandDb, clientOptions: ClientOptions = {}
     },
 
     async logout() {
-      if (await getRefresh()) {
-        try {
-          // Read the token when the request is sent: an expired access token makes the client refresh,
-          // which rotates the refresh token, and the retry must revoke the new one.
-          await api.post('/api/auth/logout', async () => ({ refreshToken: await getRefresh() }));
-        } catch {
-          // best effort: signing out must work offline
-        }
-      }
+      const refreshToken = await getRefresh();
+      const access = accessToken;
       await clearTokens();
       // The next person to sign in picks their own name. Expiry does not do this: the same person signs in again.
       await db.kv.delete(DUTY_OFFICER_KEY);
       setState('signedOut');
+      // Revoke on the server in the background: a slow or sleeping API must not hold up signing out.
+      if (refreshToken) revokeInBackground(refreshToken, access);
       return { pending: await db.outbox.count() };
     },
   };
