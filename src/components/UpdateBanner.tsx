@@ -8,7 +8,7 @@ export function UpdateBanner() {
   return (
     <div className="ds-banner ds-banner--info" role="status">
       <span>A new version is ready.</span>
-      <button type="button" className="ds-btn ds-btn--primary ds-btn--sm" onClick={() => void updateSW?.(true)}>
+      <button type="button" className="ds-btn ds-btn--primary ds-btn--sm" onClick={() => void updateSW?.()}>
         Update
       </button>
     </div>

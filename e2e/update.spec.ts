@@ -57,3 +57,39 @@ test('a new service worker shows the banner and never reloads the open form unti
     writeFileSync(swFile, original);
   }
 });
+
+test('first session: Update reloads even though no worker controlled the page when it loaded', async ({ page, context }) => {
+  const api = createMockApi();
+  await api.install(context);
+  const swFile = resolve(import.meta.dirname, '../dist/sw.js');
+  const original = readFileSync(swFile);
+
+  // No reload after the worker took control: this page was loaded uncontrolled (the first-ever visit).
+  await startDuty(page);
+  await waitForServiceWorkerControl(page);
+  await page.getByRole('link', { name: 'New entry' }).click();
+  await page.getByLabel('Tickets').fill('37');
+  await page.getByLabel('Amount (₹)').fill('1234');
+  await page.evaluate(() => ((window as unknown as { __noReload: boolean }).__noReload = true));
+
+  try {
+    writeFileSync(swFile, Buffer.concat([original, Buffer.from(`\n// build B ${Date.now()}\n`)]));
+    await page.evaluate(async () => {
+      const reg = await navigator.serviceWorker.getRegistration();
+      await reg?.update();
+    });
+    await expect(page.getByText('A new version is ready.')).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(1500);
+    await expect(page.getByLabel('Tickets')).toHaveValue('37');
+    await expect(page.getByLabel('Amount (₹)')).toHaveValue('1234');
+    expect(await page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBe(true);
+
+    const reloaded = page.waitForEvent('load', { timeout: 30_000 });
+    await page.getByRole('button', { name: 'Update' }).click();
+    await reloaded;
+    await expect(page.getByLabel('Tickets')).toHaveValue('');
+    expect(await page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBeUndefined();
+  } finally {
+    writeFileSync(swFile, original);
+  }
+});

@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Options = { onNeedRefresh?: () => void };
 const registered: { options: Options; updateSW: ReturnType<typeof vi.fn> }[] = [];
@@ -18,8 +18,10 @@ import { registerServiceWorker } from '@/pwa/register';
 import { useUpdateStore } from '@/pwa/updateStore';
 
 describe('update banner', () => {
+  afterEach(() => vi.unstubAllGlobals());
   beforeEach(() => {
     registered.length = 0;
+    vi.stubGlobal('navigator', { serviceWorker: new EventTarget() });
     useUpdateStore.setState({ needRefresh: false, updateSW: null });
   });
 
@@ -29,7 +31,7 @@ describe('update banner', () => {
     expect(screen.queryByText('A new version is ready.')).toBeNull();
   });
 
-  it('waits for the user: updateSW is not called until Update is clicked, then called with true', async () => {
+  it('waits for the user: updateSW is not called until Update is clicked, then called once', async () => {
     registerServiceWorker();
     render(<UpdateBanner />);
     const entry = registered[0]!;
@@ -45,6 +47,34 @@ describe('update banner', () => {
     fireEvent.click(button);
 
     expect(entry.updateSW).toHaveBeenCalledTimes(1);
-    expect(entry.updateSW).toHaveBeenCalledWith(true);
+    expect(entry.updateSW).toHaveBeenCalledWith(false);
+  });
+
+  describe('reload', () => {
+    const reload = vi.fn();
+    let sw: EventTarget;
+    beforeEach(() => {
+      reload.mockClear();
+      sw = new EventTarget();
+      vi.stubGlobal('navigator', { serviceWorker: sw });
+      vi.stubGlobal('location', { reload });
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('does not reload on a controller change before Update is clicked (first install claim)', () => {
+      registerServiceWorker();
+      sw.dispatchEvent(new Event('controllerchange'));
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('Update arms a one-shot reload on the next controller change', async () => {
+      registerServiceWorker();
+      await useUpdateStore.getState().updateSW?.();
+      expect(reload).not.toHaveBeenCalled();
+      sw.dispatchEvent(new Event('controllerchange'));
+      expect(reload).toHaveBeenCalledTimes(1);
+      sw.dispatchEvent(new Event('controllerchange'));
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
   });
 });

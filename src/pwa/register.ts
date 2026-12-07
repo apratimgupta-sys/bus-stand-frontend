@@ -8,5 +8,13 @@ export function registerServiceWorker(): void {
       useUpdateStore.setState({ needRefresh: true });
     },
   });
-  useUpdateStore.setState({ updateSW });
+  useUpdateStore.setState({
+    // The reload is armed by the click, not at start: the first install's clientsClaim also changes the
+    // controller and must not reload. (workbox-window only reloads itself when a worker controlled the
+    // page at registration, which a first-ever session did not have.)
+    updateSW: async () => {
+      navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
+      await updateSW(false);
+    },
+  });
 }
