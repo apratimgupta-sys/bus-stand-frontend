@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { createMockApi, startDuty, waitForServiceWorkerControl } from './mockApi';
 
-test('a new service worker shows the banner and never reloads the open form until Update is clicked', async ({ page, context }) => {
+test('a new service worker shows the banner outside the entry form and never reloads until Update is tapped', async ({ page, context }) => {
   const api = createMockApi();
   await api.install(context);
 
@@ -36,21 +36,35 @@ test('a new service worker shows the banner and never reloads the open form unti
       await reg?.update();
     });
 
-    await expect(page.getByText('A new version is ready.')).toBeVisible({ timeout: 30_000 });
-    // The banner waits: the half-typed entry is untouched and the page did not reload.
+    // The new worker is installed and waiting; the banner never shows while the entry form is open.
+    await page.waitForFunction(
+      async () => {
+        const reg = await navigator.serviceWorker.getRegistration();
+        return reg?.waiting != null;
+      },
+      undefined,
+      { timeout: 30_000 },
+    );
+    await page.waitForTimeout(1500);
+    await expect(page.getByText('A new version is ready.')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Update' })).toHaveCount(0);
     await expect(page.getByLabel('Tickets')).toHaveValue('37');
     await expect(page.getByLabel('Amount (₹)')).toHaveValue('1234');
     expect(await page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBe(true);
+
+    // Leaving the form (the typed text is dropped by the person, nothing was saved) brings the banner on Today.
+    await page.getByRole('link', { name: 'Back' }).click();
+    await expect(page.getByRole('heading', { name: /^Today,/ })).toBeVisible();
+    await expect(page.getByText('A new version is ready.')).toBeVisible({ timeout: 30_000 });
+    // The banner waits: the page did not reload on its own.
     await page.waitForTimeout(1500);
-    await expect(page.getByLabel('Tickets')).toHaveValue('37');
     expect(await page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBe(true);
 
-    // Only the click applies the update (skipWaiting, then the page reloads).
+    // Only the tap applies the update (skipWaiting, then the page reloads).
     const reloaded = page.waitForEvent('load', { timeout: 30_000 });
     await page.getByRole('button', { name: 'Update' }).click();
     await reloaded;
-    // Back on the New entry page, now with an empty form (the reload dropped the typed text).
-    await expect(page.getByLabel('Tickets')).toHaveValue('');
+    await expect(page.getByRole('heading', { name: /^Today,/ })).toBeVisible();
     expect(await page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBeUndefined();
     await expect(page.getByText('A new version is ready.')).toHaveCount(0);
   } finally {
@@ -82,16 +96,20 @@ test('first session: Update reloads even though no worker controlled the page wh
       const reg = await navigator.serviceWorker.getRegistration();
       await reg?.update();
     });
+    // No banner over the open form; it shows once the officer is back on Today.
+    await page.waitForTimeout(1500);
+    await expect(page.getByText('A new version is ready.')).toHaveCount(0);
+    await expect(page.getByLabel('Tickets')).toHaveValue('37');
+    expect(await page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBe(true);
+    await page.getByRole('link', { name: 'Back' }).click();
     await expect(page.getByText('A new version is ready.')).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(1500);
-    await expect(page.getByLabel('Tickets')).toHaveValue('37');
-    await expect(page.getByLabel('Amount (₹)')).toHaveValue('1234');
     expect(await page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBe(true);
 
     const reloaded = page.waitForEvent('load', { timeout: 30_000 });
     await page.getByRole('button', { name: 'Update' }).click();
     await reloaded;
-    await expect(page.getByLabel('Tickets')).toHaveValue('');
+    await expect(page.getByRole('heading', { name: /^Today,/ })).toBeVisible();
     expect(await page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBeUndefined();
   } finally {
     writeFileSync(swFile, original);

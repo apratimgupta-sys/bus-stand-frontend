@@ -6,12 +6,13 @@ import { useServices } from './services';
 
 export const homeFor = (state: SessionState): string => (state === 'admin' ? '/admin' : state === 'officer' ? '/' : '/login');
 
-/** Top of every route: the update banner, and nothing else until the stored session has been read. */
+/** Top of every route: the update banner (not over an entry form), and nothing else until the stored session has been read. */
 export function RootLayout() {
   const ready = useSessionStore((s) => s.ready);
+  const { pathname } = useLocation();
   return (
     <>
-      <UpdateBanner />
+      <UpdateBanner pathname={pathname} />
       {ready ? <Outlet /> : null}
     </>
   );

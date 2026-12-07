@@ -1,4 +1,8 @@
 {
+  "update": {
+    "ready": "A new version is ready.",
+    "action": "Update"
+  },
   "login": {
     "org": "Ranchi Municipal Corporation",
     "title": "Bus Stand MIS",

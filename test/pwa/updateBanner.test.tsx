@@ -13,7 +13,7 @@ vi.mock('virtual:pwa-register', () => ({
   },
 }));
 
-import { UpdateBanner } from '@/components/UpdateBanner';
+import { isFormRoute, UpdateBanner } from '@/components/UpdateBanner';
 import { registerServiceWorker } from '@/pwa/register';
 import { useUpdateStore } from '@/pwa/updateStore';
 
@@ -48,6 +48,19 @@ describe('update banner', () => {
 
     expect(entry.updateSW).toHaveBeenCalledTimes(1);
     expect(entry.updateSW).toHaveBeenCalledWith(false);
+  });
+
+  it('knows the form routes: new entry, edit entry, new bus and the admin correction form', () => {
+    for (const p of ['/entry/new', '/entry/abc/edit', '/entry/abc/edit/', '/bus/new', '/admin/entry/abc']) expect(isFormRoute(p)).toBe(true);
+    for (const p of ['/', '/entry/abc', '/duty', '/admin', '/admin/manage/buses', '/login', '/entry/new/x']) expect(isFormRoute(p)).toBe(false);
+  });
+
+  it('renders nothing on a form route even while a new version waits', () => {
+    useUpdateStore.setState({ needRefresh: true, updateSW: vi.fn() });
+    const { rerender } = render(<UpdateBanner pathname="/entry/new" />);
+    expect(screen.queryByText('A new version is ready.')).toBeNull();
+    rerender(<UpdateBanner pathname="/" />);
+    expect(screen.getByText('A new version is ready.')).toBeInTheDocument();
   });
 
   describe('reload', () => {

@@ -1,11 +1,12 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { RouterProvider, createMemoryRouter } from 'react-router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { appRoutes } from '@/app/router';
 import { ServicesContext, type Services } from '@/app/services';
 import { createAuthRepo } from '@/api/authRepo';
 import { createDutyRepo } from '@/repos/dutyRepo';
 import { DUTY_OFFICER_KEY } from '@/db/kvKeys';
+import { useUpdateStore } from '@/pwa/updateStore';
 import { useSessionStore, type SessionState } from '@/state/session';
 import { openTestDb } from '../helpers/testDb';
 
@@ -100,5 +101,42 @@ describe('route guards', () => {
     const router = await renderAt('/admin/manage/rejected', 'admin');
     expect(await screen.findByRole('heading', { name: 'Manage' })).toBeInTheDocument();
     expect(at(router)).toBe('/admin/manage/rejected');
+  });
+});
+
+describe('update banner on the routes', () => {
+  beforeEach(() => {
+    useSessionStore.setState({ state: 'signedOut', ready: false });
+    useUpdateStore.setState({ needRefresh: true, updateSW: async () => {} });
+  });
+  afterEach(() => useUpdateStore.setState({ needRefresh: false, updateSW: null }));
+
+  it.each(['/entry/new', '/entry/abc/edit', '/bus/new'])('is not offered over the entry form %s', async (path) => {
+    const router = await renderAt(path, 'officer', { duty: true });
+    await waitFor(() => expect(at(router)).toBe(path));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText('A new version is ready.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Update' })).toBeNull();
+  });
+
+  it('is not offered over the admin correction form', async () => {
+    const router = await renderAt('/admin/entry/abc', 'admin');
+    await waitFor(() => expect(at(router)).toBe('/admin/entry/abc'));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText('A new version is ready.')).toBeNull();
+  });
+
+  it('is offered on Today, and appears when the officer leaves the form', async () => {
+    const router = await renderAt('/entry/new', 'officer', { duty: true });
+    await waitFor(() => expect(at(router)).toBe('/entry/new'));
+    expect(screen.queryByText('A new version is ready.')).toBeNull();
+    await router.navigate('/');
+    expect(await screen.findByText('A new version is ready.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Update' })).toBeInTheDocument();
+  });
+
+  it('is offered on the admin day screen', async () => {
+    await renderAt('/admin', 'admin');
+    expect(await screen.findByText('A new version is ready.')).toBeInTheDocument();
   });
 });
