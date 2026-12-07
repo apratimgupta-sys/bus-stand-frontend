@@ -6,7 +6,7 @@ import { regKey, nameKey } from '../../src/core/keys';
 import { istDate } from '../../src/core/businessDate';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const vectors = JSON.parse(readFileSync(resolve(here, '../../../shared/test-vectors.json'), 'utf8')) as {
+const vectors = JSON.parse(readFileSync(resolve(here, '../../shared/test-vectors.json'), 'utf8')) as {
   regKey: { input: string; expected: string }[];
   nameKey: { input: string; expected: string }[];
   fromUtc: { input: string; expected: string }[];

@@ -2,8 +2,8 @@
 
 The browser version of the bus stand app, installable as a PWA. Officers record entries at the counter, offline if needed; the admin checks and corrects the day's record. It uses the same backend as the Android app (`https://bus-stand-backend.onrender.com`).
 
-- Design: `../docs/superpowers/specs/2026-12-07-web-pwa-design.md`
-- Plan: `../docs/superpowers/plans/2026-12-07-web-pwa.md`
+- Design: `docs/design.md`
+- Plan: `docs/plan.md`
 
 ## Requirements
 
@@ -39,13 +39,13 @@ npm run preview   # serve dist/ locally
 
 The web app deploys as a Render static site.
 
-1. Copy `render.yaml.example` to the deploy repository's root as `render.yaml`. Its build command is `npm ci && npm run build` with `rootDir: web`, and it publishes `dist`.
-2. Create the static site from that Blueprint. Its `VITE_API_BASE_URL` is `https://bus-stand-backend.onrender.com`.
+1. On Render, choose New → Blueprint and pick this repository; Render reads `render.yaml`. Its build command is `npm ci && npm run build`, and it publishes `dist`.
+2. Apply the Blueprint. Its `VITE_API_BASE_URL` is `https://bus-stand-backend.onrender.com`.
 3. Copy the static site's address once it exists. On the API service (`bus-stand-backend`), set `Cors__AllowedOrigins` to that address, so the browser is allowed to call the API.
 
 The Blueprint also sets the Content-Security-Policy and cache headers, and rewrites every route to `/index.html`.
 
-**Keep two values equal.** The `connect-src` in the Content-Security-Policy header of `render.yaml.example` must match `VITE_API_BASE_URL`. They are two copies of the same address, and both change together: if only the variable changes, the browser blocks every API request.
+**Keep two values equal.** The `connect-src` in the Content-Security-Policy header of `render.yaml` must match `VITE_API_BASE_URL`. They are two copies of the same address, and both change together: if only the variable changes, the browser blocks every API request.
 
 ## Environment variables
 
