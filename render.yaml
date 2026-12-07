@@ -32,6 +32,10 @@ services:
       - path: /*
         name: Cache-Control
         value: no-cache
+      # Render may otherwise serve the manifest as a generic binary type, which Chrome ignores.
+      - path: /manifest.webmanifest
+        name: Content-Type
+        value: application/manifest+json
       # The hashed files under /assets/ never change, so they may be cached for good. Render applies the
       # more specific path, so this one wins over /* for them.
       - path: /assets/*

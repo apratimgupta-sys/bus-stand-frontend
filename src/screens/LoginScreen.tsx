@@ -3,6 +3,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { ApiError, NetworkError, isServerStarting } from '@/api/apiClient';
 import { useServices } from '@/app/services';
 import { Icon } from '@/components/Icon';
+import { InstallBanner } from '@/components/InstallBanner';
 import { useSessionStore } from '@/state/session';
 
 /** A sleeping server (Render free plan) may need a minute: try this many times in all, with no input. */
@@ -128,6 +129,8 @@ export default function LoginScreen() {
             </p>
           )}
         </form>
+
+        <InstallBanner />
 
         <div className="ds-banner ds-banner--info">
           <Icon name="info" />

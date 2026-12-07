@@ -1,6 +1,7 @@
 import { t } from 'i18next';
 import { useCallback, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { InstallBanner } from '@/components/InstallBanner';
 import { SignOutButton } from '@/components/SignOutButton';
 import { TotalsCard } from '@/components/TotalsCard';
 import { addDays } from '@/core/businessDate';
@@ -45,6 +46,7 @@ export function DayView({ selectedId, side }: { selectedId?: string; side?: (day
       </AdminHeader>
 
       <div className="app-wide app-body app-grow">
+        <InstallBanner />
         <AdminNotices />
         <RejectedBanner date={date} />
         <LoadGate state={state} onRetry={reload}>

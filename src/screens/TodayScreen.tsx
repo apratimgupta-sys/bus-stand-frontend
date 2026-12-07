@@ -3,6 +3,7 @@ import { Link, Navigate, useSearchParams } from 'react-router';
 import { useServices } from '@/app/services';
 import { ByBusList, ByBusSummaries } from '@/components/ByBusList';
 import { ClockBanner } from '@/components/ClockBanner';
+import { InstallBanner } from '@/components/InstallBanner';
 import { DutyLink } from '@/components/DutyLink';
 import { EntriesList } from '@/components/EntriesList';
 import { Icon } from '@/components/Icon';
@@ -41,6 +42,7 @@ export default function TodayScreen() {
       </ScreenHeader>
 
       <div className="app-column app-body">
+        <InstallBanner />
         <ClockBanner />
         <StorageBanner />
         {day.view && (view === 'bus' ? <ByBusSummaries view={day.view} /> : <TotalsCard view={day.view} />)}

@@ -1,4 +1,10 @@
 {
+  "install": {
+    "text": "Install Bus Stand MIS on this device for quick access and offline use.",
+    "ios": "To install: tap Share, then Add to Home Screen.",
+    "action": "Install app",
+    "later": "Not now"
+  },
   "update": {
     "ready": "A new version is ready.",
     "action": "Update"

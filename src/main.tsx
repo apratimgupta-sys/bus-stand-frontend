@@ -1,3 +1,4 @@
+import '@/pwa/install'; // before React: beforeinstallprompt can fire before any component mounts
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from '@/App';
