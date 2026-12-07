@@ -80,7 +80,7 @@ export function createEntryRepo(db: BusStandDb, now: () => Date = () => new Date
     return b;
   }
 
-  const repo = {
+  return {
     async create(input: NewEntry): Promise<Entry> {
       checkTickets(input.tickets);
       checkAmountPaise(input.amountPaise);
@@ -213,13 +213,5 @@ export function createEntryRepo(db: BusStandDb, now: () => Date = () => new Date
         byBus: [...groups.values()].sort((a, b) => b.amountPaise - a.amountPaise),
       };
     },
-  };
-
-  return {
-    ...repo,
-    // Names used by the web plan; same behaviour as create / voidEntry / getDay.
-    add: repo.create,
-    void: repo.voidEntry,
-    day: repo.getDay,
   };
 }

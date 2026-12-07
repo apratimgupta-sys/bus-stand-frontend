@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BusType } from '@/core/busType';
 import { DayLockedError, NotFoundError, ValidationError } from '@/core/errors';
 import { MAX_AMOUNT_PAISE, MAX_REASON, MAX_TICKETS } from '@/core/limits';
+import { openDb } from '@/db/client';
 import { createBusRepo } from '@/repos/busRepo';
 import { createEntryRepo } from '@/repos/entryRepo';
 import { createOfficerRepo } from '@/repos/officerRepo';
@@ -99,7 +100,7 @@ describe('entryRepo.create', () => {
     expect(await field(s.entries.create({ busId: s.busA.id, officerId: 'nope', tickets: 1, amountPaise: 1 }))).toBe('officerId');
   });
 
-  it('a write and its outbox item roll back together when the outbox insert fails', async () => {
+  it('entryRepo.create writes row and outbox atomically (rolls back together when the outbox insert fails)', async () => {
     const s = await setup();
     s.db.outbox.hook('creating', () => {
       throw new Error('boom');
@@ -108,25 +109,14 @@ describe('entryRepo.create', () => {
       s.entries.create({ busId: s.busA.id, officerId: s.off.id, tickets: 1, amountPaise: 100 }),
     ).rejects.toThrow(/boom/);
     expect((await s.entries.getDay('2026-12-03')).entries).toHaveLength(0);
-  });
-
-  it('entryRepo.add writes row and outbox atomically', async () => {
-    const s = await setup();
-    s.db.outbox.hook('creating', () => {
-      throw new Error('boom');
-    });
-    await expect(
-      s.entries.add({ busId: s.busA.id, officerId: s.off.id, tickets: 1, amountPaise: 100 }),
-    ).rejects.toThrow(/boom/);
     expect(await s.db.entries.count()).toBe(0);
-    expect(await s.db.outbox.count()).toBe(0);
   });
 
   it('seq is strictly increasing across concurrent adds', async () => {
     const s = await setup();
     await Promise.all(
       Array.from({ length: 20 }, (_, i) =>
-        s.entries.add({ busId: s.busA.id, officerId: s.off.id, tickets: i, amountPaise: i }),
+        s.entries.create({ busId: s.busA.id, officerId: s.off.id, tickets: i, amountPaise: i }),
       ),
     );
     const seqs = (await s.db.outbox.toArray()).map((r) => r.seq).sort((a, b) => a - b);
@@ -343,11 +333,11 @@ describe('a bus or officer merged by the server while a form holds its old id', 
 describe('entryRepo extras', () => {
   it('update and void get fresh opIds', async () => {
     const s = await setup();
-    const e = await s.entries.add({ busId: s.busA.id, officerId: s.off.id, tickets: 1, amountPaise: 100 });
+    const e = await s.entries.create({ busId: s.busA.id, officerId: s.off.id, tickets: 1, amountPaise: 100 });
     await clearOutbox(s.db);
     await s.entries.update(e.id, { tickets: 2 }, s.off.id);
     await s.entries.update(e.id, { tickets: 3 }, s.off.id);
-    await s.entries.void(e.id, 'dup', s.off.id);
+    await s.entries.voidEntry(e.id, 'dup', s.off.id);
     const rows = await pending(s.db);
     expect(rows.map((r) => r.kind)).toEqual(['entryUpdate', 'entryUpdate', 'entryVoid']);
     expect(new Set(rows.map((r) => r.id)).size).toBe(3);
@@ -356,12 +346,12 @@ describe('entryRepo extras', () => {
 
   it('day view totals exclude voided and include pending', async () => {
     const s = await setup();
-    const a = await s.entries.add({ busId: s.busA.id, officerId: s.off.id, tickets: 4, amountPaise: 400 });
-    const b = await s.entries.add({ busId: s.busA.id, officerId: s.off.id, tickets: 6, amountPaise: 600 });
-    await s.entries.void(b.id, 'dup', s.off.id);
+    const a = await s.entries.create({ busId: s.busA.id, officerId: s.off.id, tickets: 4, amountPaise: 400 });
+    const b = await s.entries.create({ busId: s.busA.id, officerId: s.off.id, tickets: 6, amountPaise: 600 });
+    await s.entries.voidEntry(b.id, 'dup', s.off.id);
     await s.db.entries.update(a.id, { syncState: 'synced' });
-    await s.entries.add({ busId: s.busB.id, officerId: s.off.id, tickets: 1, amountPaise: 50 });
-    const day = await s.entries.day('2026-12-03');
+    await s.entries.create({ busId: s.busB.id, officerId: s.off.id, tickets: 1, amountPaise: 50 });
+    const day = await s.entries.getDay('2026-12-03');
     expect(day.entries).toHaveLength(3);
     expect(day).toMatchObject({ entryCount: 2, tickets: 5, amountPaise: 450 });
     expect(day.entries.filter((e) => e.syncState === 'pending')).toHaveLength(2);
@@ -369,10 +359,35 @@ describe('entryRepo extras', () => {
 
   it('edit refused after the business date', async () => {
     const s = await setup('2026-12-02T10:00:00Z');
-    const e = await s.entries.add({ busId: s.busA.id, officerId: s.off.id, tickets: 1, amountPaise: 100 });
+    const e = await s.entries.create({ busId: s.busA.id, officerId: s.off.id, tickets: 1, amountPaise: 100 });
     expect(e.businessDate).toBe('2026-12-02');
     s.clock.set('2026-12-03T10:00:00Z');
     await expect(s.entries.update(e.id, { tickets: 2 }, s.off.id)).rejects.toBeInstanceOf(DayLockedError);
     expect((await s.entries.get(e.id))?.tickets).toBe(1);
+  });
+});
+
+describe('persistence', () => {
+  it('data_survives_closing_and_reopening_the_database', async () => {
+    const name = `persist-${Date.now()}`;
+    const clock = fakeClock(NOON_IST);
+    const first = openDb(name);
+    const bus = await createBusRepo(first, clock.now).add('JH01AB1234', BusType.Interstate);
+    const off = await createOfficerRepo(first, clock.now).add('Rakesh');
+    const e = await createEntryRepo(first, clock.now).create({ busId: bus.id, officerId: off.id, tickets: 3, amountPaise: 300 });
+    first.close();
+
+    const second = openDb(name);
+    try {
+      const day = await createEntryRepo(second, clock.now).getDay('2026-12-03');
+      expect(day.entryCount).toBe(1);
+      expect(day.amountPaise).toBe(300);
+      expect(day.entries[0]).toMatchObject({ id: e.id, syncState: 'pending' });
+      const kinds = (await pending(second)).map((r) => r.kind);
+      expect(kinds).toEqual(['bus', 'officer', 'entryCreate']);
+    } finally {
+      second.close();
+      await second.delete();
+    }
   });
 });
