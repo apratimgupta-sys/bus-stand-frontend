@@ -83,6 +83,6 @@ export interface SyncOutcome {
   rejected: number;
   /** Entries in the applied pull. */
   pulled: number;
-  /** Why the run did not finish: an API code, NETWORK, BAD_RESPONSE, EXPIRED, SIGNED_OUT or LOCAL. */
+  /** Why the run did not finish: an API code, NETWORK, TIMEOUT (no answer in time: a sleeping server), BAD_RESPONSE, EXPIRED, SIGNED_OUT or LOCAL. */
   errorCode?: string;
 }

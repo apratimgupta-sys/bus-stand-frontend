@@ -8,6 +8,7 @@ import { useAdminLoad, useAdminRepo } from '@/state/useAdmin';
 import { failureText } from './failureText';
 import { LoadGate } from './LoadGate';
 import { OfflineNotice } from './OfflineNotice';
+import { StartingNotice } from './StartingNotice';
 import { useWriteGate } from './useWriteGate';
 
 function BusEditor({ bus, onSaved, onCancel }: { bus: AdminBus; onSaved: (b: AdminBus) => void; onCancel: () => void }) {
@@ -33,12 +34,13 @@ function BusEditor({ bus, onSaved, onCancel }: { bus: AdminBus; onSaved: (b: Adm
     inFlight.current = true;
     setBusy(true);
     setError(null);
-    gate.setNetFail(false);
+    gate.clear();
     const r = await repo.updateBus(bus.id, changes);
     inFlight.current = false;
     setBusy(false);
     if (r.ok) onSaved(r.value);
     else if (r.failure === 'offline') gate.setNetFail(true);
+    else if (r.failure === 'starting') gate.setStarting(true);
     else setError(failureText(r.failure, { conflict: t('admin.manage.busConflict'), validation: t('admin.manage.busInvalid', { max: MAX_REG_NO }) }));
   }
 
@@ -82,6 +84,7 @@ function BusEditor({ bus, onSaved, onCancel }: { bus: AdminBus; onSaved: (b: Adm
         <input type="checkbox" role="switch" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
       </label>
       {gate.netFail && <OfflineNotice onRetry={() => void save()} />}
+      {gate.starting && <StartingNotice saving onRetry={() => void save()} />}
       {error && (
         <p className="ds-field__error" role="alert">
           {error}

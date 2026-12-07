@@ -1,4 +1,4 @@
-import { ApiError, NetworkError, type ApiClient } from '@/api/apiClient';
+import { ApiError, NetworkError, isServerStarting, type ApiClient } from '@/api/apiClient';
 
 /** An entry as the admin API returns it. */
 export interface AdminEntry {
@@ -75,12 +75,13 @@ export interface EntryChanges {
   amountPaise?: number;
 }
 
-/** Why an admin call did not give a value. */
-export type AdminFailure = 'offline' | 'validation' | 'notFound' | 'conflict' | 'other';
+/** Why an admin call did not give a value. `starting`: no answer in time while online (a sleeping server). */
+export type AdminFailure = 'offline' | 'starting' | 'validation' | 'notFound' | 'conflict' | 'other';
 
 export type AdminResult<T> = { ok: true; value: T } | { ok: false; failure: AdminFailure };
 
 function failureOf(e: unknown): AdminFailure {
+  if (isServerStarting(e)) return 'starting';
   if (e instanceof NetworkError) return 'offline';
   if (e instanceof ApiError) {
     if (e.status === 404) return 'notFound';

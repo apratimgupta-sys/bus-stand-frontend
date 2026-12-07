@@ -12,10 +12,22 @@ export class ApiError extends Error {
 
 /** The request never got a complete answer (offline, DNS, timeout). */
 export class NetworkError extends Error {
-  constructor(message = 'Network request failed') {
+  constructor(
+    message = 'Network request failed',
+    /** The request ran into the client timeout (as opposed to failing outright). */
+    public readonly timedOut = false,
+  ) {
     super(message);
     this.name = 'NetworkError';
   }
+}
+
+/**
+ * The failure looks like a sleeping server (the free Render API takes 30-60 s to wake, longer than the
+ * client timeout) and not like a missing connection: it timed out while the browser says it is online.
+ */
+export function isServerStarting(e: unknown): boolean {
+  return e instanceof NetworkError && e.timedOut && (typeof navigator === 'undefined' || navigator.onLine !== false);
 }
 
 export type Role = 'Officer' | 'Admin';
@@ -136,7 +148,7 @@ async function send(
     const text = await res.text();
     return { status: res.status, statusText: res.statusText, text };
   } catch (e) {
-    if (timedOut) throw new NetworkError(`Request timed out after ${timeoutMs} ms`);
+    if (timedOut) throw new NetworkError(`Request timed out after ${timeoutMs} ms`, true);
     throw new NetworkError(e instanceof Error ? e.message : undefined);
   } finally {
     clearTimeout(timer);

@@ -134,6 +134,58 @@ describe('admin daily record', () => {
     expect(screen.queryByText(a.needsInternet)).toBeNull();
   });
 
+  describe('a sleeping server (timeout while online)', () => {
+    it('a load that times out says the server is starting, retries by itself and then shows the day', async () => {
+      server.state.sleepFor = 1;
+      server.state.sleepOn = 'GET /api/admin/entries';
+      renderAdmin('/admin', { timeoutMs: 50 });
+      expect(await screen.findByText(a.serverStarting, {}, { timeout: 4_000 })).toBeInTheDocument();
+      expect(screen.queryByText(a.needsInternet)).toBeNull();
+      await screen.findByTestId(`admin-row-${IDS.e1}`, {}, { timeout: 4_000 }); // the second request is answered, no tap on Retry
+      expect(screen.queryByText(a.serverStarting)).toBeNull();
+      expect(server.state.sleeps).toBe(1);
+      expect(calls('GET', '/api/admin/entries')).toHaveLength(1); // the sleeping one is not recorded as answered
+    });
+
+    it('gives up after 3 tries in all and leaves Retry', async () => {
+      server.state.sleepFor = 3;
+      server.state.sleepOn = 'GET /api/admin/entries';
+      renderAdmin('/admin', { timeoutMs: 30 });
+      await waitFor(() => expect(server.state.sleeps).toBe(3), { timeout: 5_000 });
+      expect(await screen.findByText(a.serverStarting, {}, { timeout: 4_000 })).toBeInTheDocument();
+      await new Promise((r) => setTimeout(r, 1_300));
+      expect(server.state.sleeps).toBe(3); // no fourth try
+      server.state.sleepFor = 0;
+      click(button(a.retry));
+      await dayLoaded();
+    });
+
+    it('a save that times out shows the starting notice (not "needs internet") and Retry sends it again', async () => {
+      renderAdmin(entryUrl(), { timeoutMs: 50 });
+      await screen.findByLabelText(a.entry.reasonLabel);
+      type(screen.getByLabelText(en.entry.ticketsLabel), '41');
+      type(reasonField(), 'x');
+      server.state.sleepFor = 1;
+      server.state.sleepOn = `PUT /api/admin/entries/${IDS.e1}`;
+      click(button(a.entry.save));
+      expect(await screen.findByText(a.serverStartingSave)).toBeInTheDocument();
+      expect(screen.queryByText(a.needsInternet)).toBeNull();
+      expect(button(a.entry.save)).toBeEnabled(); // the browser is online: the person may try again
+      click(button(a.retry));
+      await screen.findByRole('heading', { name: a.dailyRecord });
+      expect(calls('PUT', `/api/admin/entries/${IDS.e1}`)[0]?.body).toEqual({ tickets: 41, reason: 'x' });
+    });
+
+    it('a timeout while the browser is offline is still "needs internet"', async () => {
+      act(() => setOnline(false));
+      server.state.sleepFor = 1;
+      server.state.sleepOn = 'GET /api/admin/entries';
+      renderAdmin('/admin', { timeoutMs: 50 });
+      expect(await screen.findByText(a.needsInternet)).toBeInTheDocument();
+      expect(screen.queryByText(a.serverStarting)).toBeNull();
+    });
+  });
+
   it('shows a neutral offline notice while the browser is offline', async () => {
     renderAdmin('/admin');
     await dayLoaded();

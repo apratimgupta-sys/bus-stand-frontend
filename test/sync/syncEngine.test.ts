@@ -1,6 +1,7 @@
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { createApiClient } from '@/api/apiClient';
 import { createAuthRepo, REFRESH_TOKEN_KEY, ROLE_KEY } from '@/api/authRepo';
 import { BusType } from '@/core/busType';
 import { DUTY_OFFICER_KEY, SERVER_CLOCK_OFFSET_KEY } from '@/db/kvKeys';
@@ -176,6 +177,30 @@ describe('syncEngine', () => {
     expect(await pendingRows(c)).toEqual([]);
     expect(c.fake.state.entries.get(e.id)).toMatchObject({ tickets: 42, amountPaise: 1_260_000 });
     expect(await entryRow(c, e.id)).toMatchObject({ tickets: 42, amountPaise: 1_260_000, syncState: 'needsAdmin' });
+  });
+
+  it('a push that gets no answer in time is reported as TIMEOUT (a sleeping server), not NETWORK', async () => {
+    const c = await setup();
+    const { off, bus } = await basics(c);
+    await c.entries.create({ busId: bus.id, officerId: off.id, tickets: 1, amountPaise: 100 });
+    msw.use(
+      http.post(`${BASE}/api/sync/push`, async () => {
+        await delay('infinite');
+        return HttpResponse.json({});
+      }),
+    );
+    const api = createApiClient(
+      { getAccessToken: async () => 'access-1', getRefreshToken: async () => 'refresh-1', onTokens: async () => {}, onExpired: () => {} },
+      { baseUrl: BASE, timeoutMs: 50 },
+    );
+    const engine = createSyncEngine({ db: c.db, api, deviceId: c.auth.deviceId, now: c.clock.now, isOnline: async () => true });
+
+    const outcome = await engine.runOnce();
+
+    expect(outcome).toEqual({ kind: 'retry', errorCode: 'TIMEOUT', pushed: 0, merged: 0, rejected: 0, pulled: 0 });
+    const rows = await pendingRows(c);
+    expect(rows).toHaveLength(3); // nothing lost
+    expect(rows.every((r) => r.lastError === 'TIMEOUT')).toBe(true);
   });
 
   it('network_error_keeps_outbox_and_reports_retry', async () => {

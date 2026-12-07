@@ -300,6 +300,40 @@ describe('syncScheduler', () => {
     expect(engine.runOnce).toHaveBeenCalledTimes(2);
   });
 
+  describe('a timeout while the browser is online (a sleeping server)', () => {
+    afterEach(() => {
+      delete (navigator as unknown as { onLine?: boolean }).onLine;
+    });
+    const setOnLine = (v: boolean) => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => v });
+
+    it('shows the upload problem, not Offline, and keeps backing off 5, 10 s', async () => {
+      setOnLine(true);
+      const engine = scriptedEngine([
+        { kind: 'retry', errorCode: 'TIMEOUT' },
+        { kind: 'retry', errorCode: 'TIMEOUT' },
+        { kind: 'done' },
+      ]);
+      const s = startWith(engine);
+      await s.idle();
+      expect(useSyncStatus.getState()).toMatchObject({ state: 'error', errorCode: 'TIMEOUT', blocked: false });
+      await advance(5_000, s);
+      expect(engine.runOnce).toHaveBeenCalledTimes(2);
+      expect(useSyncStatus.getState().state).toBe('error');
+      await advance(9_999, s);
+      expect(engine.runOnce).toHaveBeenCalledTimes(2);
+      await advance(1, s);
+      expect(engine.runOnce).toHaveBeenCalledTimes(3);
+      expect(useSyncStatus.getState().state).toBe('idle');
+    });
+
+    it('a timeout while the browser reports offline stays Offline', async () => {
+      setOnLine(false);
+      const s = startWith(scriptedEngine([{ kind: 'retry', errorCode: 'TIMEOUT' }]));
+      await s.idle();
+      expect(useSyncStatus.getState().state).toBe('offline');
+    });
+  });
+
   it('stop clears timers and the connection listeners', async () => {
     const engine = scriptedEngine([{ kind: 'retry', errorCode: 'NETWORK' }]);
     const s = startWith(engine);

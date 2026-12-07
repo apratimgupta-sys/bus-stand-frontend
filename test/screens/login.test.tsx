@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, NetworkError, type Role } from '@/api/apiClient';
 import type { AuthRepo } from '@/api/authRepo';
 import en from '@/i18n/en.json';
@@ -53,6 +53,55 @@ describe('login screen', () => {
     renderLogin(vi.fn().mockRejectedValue(new NetworkError()));
     await signIn();
     expect(await screen.findByText('No internet. Sign in needs a connection the first time.')).toBeInTheDocument();
+  });
+
+  describe('a sleeping server (timeout while online)', () => {
+    afterEach(() => {
+      delete (navigator as unknown as { onLine?: boolean }).onLine;
+    });
+
+    it('says the server is starting up and signs in on its own when the second try answers', async () => {
+      let release!: (r: Role) => void;
+      const login = vi
+        .fn()
+        .mockRejectedValueOnce(new NetworkError('timed out', true))
+        .mockReturnValueOnce(new Promise<Role>((r) => (release = r)));
+      renderLogin(login);
+      await signIn();
+      expect(await screen.findByText(en.login.serverStarting)).toBeInTheDocument();
+      expect(screen.queryByText(en.login.errorOffline)).toBeNull();
+      expect(screen.getByRole('button', { name: en.login.signingIn })).toBeDisabled();
+      await waitFor(() => expect(login).toHaveBeenCalledTimes(2)); // no tap needed
+      await act(async () => release('Officer'));
+    });
+
+    it('tries 3 times in all, then says it is still starting (not "No internet")', async () => {
+      const login = vi.fn().mockRejectedValue(new NetworkError('timed out', true));
+      renderLogin(login);
+      await signIn();
+      expect(await screen.findByText(en.login.errorStillStarting)).toBeInTheDocument();
+      expect(login).toHaveBeenCalledTimes(3);
+      expect(screen.queryByText(en.login.serverStarting)).toBeNull();
+      expect(screen.queryByText(en.login.errorOffline)).toBeNull();
+      expect(screen.getByRole('button', { name: en.login.signIn })).toBeEnabled();
+    });
+
+    it('a timeout while the browser is offline is "No internet" and is not retried', async () => {
+      Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+      const login = vi.fn().mockRejectedValue(new NetworkError('timed out', true));
+      renderLogin(login);
+      await signIn();
+      expect(await screen.findByText(en.login.errorOffline)).toBeInTheDocument();
+      expect(login).toHaveBeenCalledTimes(1);
+    });
+
+    it('a plain network failure is not retried', async () => {
+      const login = vi.fn().mockRejectedValue(new NetworkError());
+      renderLogin(login);
+      await signIn();
+      expect(await screen.findByText(en.login.errorOffline)).toBeInTheDocument();
+      expect(login).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('shows a generic message for anything else', async () => {

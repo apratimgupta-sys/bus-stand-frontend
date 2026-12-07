@@ -2,7 +2,7 @@
 import { delay, http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { ApiError, createApiClient, NetworkError, REQUEST_TIMEOUT_MS, type AuthHooks, type TokenPair } from '@/api/apiClient';
+import { ApiError, createApiClient, isServerStarting, NetworkError, REQUEST_TIMEOUT_MS, type AuthHooks, type TokenPair } from '@/api/apiClient';
 
 const BASE = 'http://api.test';
 const server = setupServer();
@@ -39,7 +39,25 @@ describe('apiClient timeout and response checks (R28)', () => {
     const err = (await api.get('/api/slow').catch((e: unknown) => e)) as Error;
     expect(err).toBeInstanceOf(NetworkError);
     expect(err.message).toMatch(/timed out/i);
+    expect(err).toMatchObject({ timedOut: true });
+    expect(isServerStarting(err)).toBe(true);
     expect(Date.now() - started).toBeLessThan(2_000);
+  });
+
+  it('a timeout is told apart from a failed connection, and from being offline', async () => {
+    server.use(http.get(`${BASE}/api/dead`, () => HttpResponse.error()));
+    const refused = (await client().get('/api/dead').catch((e: unknown) => e)) as NetworkError;
+    expect(refused).toBeInstanceOf(NetworkError);
+    expect(refused.timedOut).toBe(false);
+    expect(isServerStarting(refused)).toBe(false);
+
+    const timeout = new NetworkError('slow', true);
+    vi.stubGlobal('navigator', { onLine: true });
+    expect(isServerStarting(timeout)).toBe(true);
+    vi.stubGlobal('navigator', { onLine: false }); // the browser says offline: no sleeping server
+    expect(isServerStarting(timeout)).toBe(false);
+    vi.unstubAllGlobals();
+    expect(isServerStarting(new Error('x'))).toBe(false);
   });
 
   it('a 2xx whose body is not JSON fails with ApiError BAD_RESPONSE', async () => {

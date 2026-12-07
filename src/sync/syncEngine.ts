@@ -364,7 +364,7 @@ interface Stop {
 
 /** How a failed request ends the run. */
 function classify(e: unknown): Stop {
-  if (e instanceof NetworkError) return { kind: 'retry', errorCode: 'NETWORK' };
+  if (e instanceof NetworkError) return { kind: 'retry', errorCode: e.timedOut ? 'TIMEOUT' : 'NETWORK' };
   if (e instanceof ApiError) {
     if (e.status === 401) return { kind: 'stopped', errorCode: 'EXPIRED' };
     if (e.status === 403) return { kind: 'blocked', errorCode: e.code };

@@ -94,9 +94,13 @@ function statusFor(o: SyncOutcome): Pick<SyncStatus, 'state' | 'errorCode' | 'bl
       return { state: 'offline', errorCode: undefined, blocked: false };
     case 'retry':
       if (o.errorCode === 'BUSY') return { state: 'syncing', errorCode: undefined, blocked: false }; // someone else is syncing
-      return o.errorCode === 'NETWORK'
-        ? { state: 'offline', errorCode: 'NETWORK', blocked: false }
-        : { state: 'error', errorCode: o.errorCode, blocked: false };
+      if (o.errorCode === 'NETWORK') return { state: 'offline', errorCode: 'NETWORK', blocked: false };
+      // No answer in time while the browser is online: the server is waking up, not the connection gone.
+      // That is an upload problem (the back-off keeps retrying), not "Offline".
+      if (o.errorCode === 'TIMEOUT' && typeof navigator !== 'undefined' && navigator.onLine === false) {
+        return { state: 'offline', errorCode: 'NETWORK', blocked: false };
+      }
+      return { state: 'error', errorCode: o.errorCode, blocked: false };
     default:
       return { state: 'error', errorCode: o.errorCode, blocked: o.kind === 'blocked' };
   }

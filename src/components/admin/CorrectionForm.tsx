@@ -7,6 +7,7 @@ import { formatPaise } from '@/core/money';
 import type { AdminEntry, AdminFailure, AdminResult, EntryChanges } from '@/repos/adminRepo';
 import { BusPicker, type PickedBus } from './BusPicker';
 import { OfflineNotice } from './OfflineNotice';
+import { StartingNotice } from './StartingNotice';
 import { useWriteGate } from './useWriteGate';
 
 export interface CorrectionActions {
@@ -73,7 +74,7 @@ export function CorrectionForm({ entry, actions }: { entry: AdminEntry; actions:
     last.current = kind;
     setBusy(true);
     setFailure(null);
-    gate.setNetFail(false);
+    gate.clear();
     try {
       const result = kind === 'save' ? await actions.save(changes, trimmed) : await actions.voidIt(trimmed);
       if (!alive.current) return;
@@ -81,6 +82,8 @@ export function CorrectionForm({ entry, actions }: { entry: AdminEntry; actions:
         actions.onDone();
       } else if (result.failure === 'offline') {
         gate.setNetFail(true);
+      } else if (result.failure === 'starting') {
+        gate.setStarting(true);
       } else {
         setFailure(result.failure);
         if (result.failure === 'conflict') actions.onConflict?.();
@@ -189,6 +192,7 @@ export function CorrectionForm({ entry, actions }: { entry: AdminEntry; actions:
       </div>
 
       {gate.netFail && <OfflineNotice onRetry={() => void run(last.current)} />}
+      {gate.starting && <StartingNotice saving onRetry={() => void run(last.current)} />}
       {message && (
         <p className="ds-field__error" role="alert">
           {message}

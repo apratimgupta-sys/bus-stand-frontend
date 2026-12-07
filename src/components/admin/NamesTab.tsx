@@ -6,6 +6,7 @@ import { useAdminLoad, useAdminRepo } from '@/state/useAdmin';
 import { failureText } from './failureText';
 import { LoadGate } from './LoadGate';
 import { OfflineNotice } from './OfflineNotice';
+import { StartingNotice } from './StartingNotice';
 import { useWriteGate } from './useWriteGate';
 
 /** Officer names with Rename, Deactivate and Restore. */
@@ -16,7 +17,7 @@ export function NamesTab() {
   const [renaming, setRenaming] = useState<{ id: string; text: string } | null>(null);
   const [error, setError] = useState<{ id: string; text: string } | null>(null);
   /** The change that failed for lack of a connection: Retry sends it again. */
-  const [offline, setOffline] = useState<{ id: string; retry: () => void } | null>(null);
+  const [offline, setOffline] = useState<{ id: string; retry: () => void; starting?: boolean } | null>(null);
   const gate = useWriteGate();
   const inFlight = useRef(false);
   const nameId = useId();
@@ -26,7 +27,7 @@ export function NamesTab() {
     inFlight.current = true;
     setError(null);
     setOffline(null);
-    gate.setNetFail(false);
+    gate.clear();
     const r = await repo.updateOfficer(o.id, changes);
     inFlight.current = false;
     if (r.ok) {
@@ -35,6 +36,8 @@ export function NamesTab() {
     } else if (r.failure === 'offline') {
       gate.setNetFail(true);
       setOffline({ id: o.id, retry: () => void change(all, o, changes) });
+    } else if (r.failure === 'starting') {
+      setOffline({ id: o.id, retry: () => void change(all, o, changes), starting: true });
     } else {
       setError({ id: o.id, text: failureText(r.failure, { conflict: t('admin.manage.nameConflict'), validation: t('admin.manage.nameInvalid', { max: MAX_NAME }) }) });
     }
@@ -117,7 +120,7 @@ export function NamesTab() {
                 )}
                 {offline?.id === o.id && (
                   <div className="app-item__note">
-                    <OfflineNotice onRetry={offline.retry} />
+                    {offline.starting ? <StartingNotice saving onRetry={offline.retry} /> : <OfflineNotice onRetry={offline.retry} />}
                   </div>
                 )}
                 {error?.id === o.id && (

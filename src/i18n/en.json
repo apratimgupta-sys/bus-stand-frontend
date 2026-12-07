@@ -13,6 +13,8 @@
     "errorWrongCredentials": "Username or password is incorrect",
     "errorRateLimited": "Too many attempts. Wait a minute and try again.",
     "errorOffline": "No internet. Sign in needs a connection the first time.",
+    "serverStarting": "The server is starting up. Trying again…",
+    "errorStillStarting": "The server is still starting up. Wait a minute and try again.",
     "errorGeneric": "Something went wrong. Try again.",
     "roles": "Officer and admin sign in here"
   },
@@ -208,6 +210,8 @@
     "chipClock": "CHECK CLOCK",
     "rowLine": "{{officer}} · {{tickets}}",
     "needsInternet": "Admin needs internet. Connect and try again.",
+    "serverStarting": "The server is starting up. Trying again…",
+    "serverStartingSave": "The server is starting up. Wait a moment, then retry.",
     "retry": "Retry",
     "loading": "Loading…",
     "loadFailed": "Could not load. Try again.",

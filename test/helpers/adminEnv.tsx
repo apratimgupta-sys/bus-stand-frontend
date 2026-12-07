@@ -46,11 +46,11 @@ export function newAdminServer(): FakeAdminServer {
 }
 
 /** The real routes at `path`, signed in as admin, with an API client that talks to the fake server. */
-export function renderAdmin(path: string) {
+export function renderAdmin(path: string, opts: { timeoutMs?: number } = {}) {
   const db = openTestDb();
   const api = createApiClient(
     { getAccessToken: async () => 'a', getRefreshToken: async () => 'r', onTokens: async () => {}, onExpired: () => {} },
-    { baseUrl: BASE },
+    { baseUrl: BASE, timeoutMs: opts.timeoutMs },
   );
   const auth = fakeAuth({ api });
   return renderApp(path, { session: 'admin', auth, db });

@@ -1,4 +1,4 @@
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 
 export const BASE = 'http://api.test';
 
@@ -69,6 +69,12 @@ export interface Call {
 export function createFakeAdminServer() {
   const s = {
     offline: false,
+    /** The next this many requests are never answered (a sleeping server); the client times them out. */
+    sleepFor: 0,
+    /** Only requests on this "METHOD /path" sleep; every request when null. */
+    sleepOn: null as string | null,
+    /** How many requests were left unanswered so far. */
+    sleeps: 0,
     entries: [] as FEntry[],
     buses: [] as FBus[],
     officers: [] as FOfficer[],
@@ -88,6 +94,11 @@ export function createFakeAdminServer() {
     const u = new URL(request.url);
     const method = request.method;
     const path = u.pathname;
+    if (s.sleepFor > 0 && (!s.sleepOn || s.sleepOn === `${method} ${path}`)) {
+      s.sleepFor--;
+      s.sleeps++;
+      await delay('infinite');
+    }
     const text = await request.text();
     const body = text ? (JSON.parse(text) as Record<string, unknown>) : undefined;
     s.calls.push({ method, path, query: u.searchParams, body });

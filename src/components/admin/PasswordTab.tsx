@@ -5,6 +5,7 @@ import { MIN_PASSWORD } from '@/core/limits';
 import { useAdminRepo } from '@/state/useAdmin';
 import { failureText } from './failureText';
 import { OfflineNotice } from './OfflineNotice';
+import { StartingNotice } from './StartingNotice';
 import { useWriteGate } from './useWriteGate';
 
 /** Changes the shared counter login password. Asks first: every counter device is signed out. */
@@ -31,7 +32,7 @@ export function PasswordTab() {
     inFlight.current = true;
     setBusy(true);
     setMessage(null);
-    gate.setNetFail(false);
+    gate.clear();
     const r = await repo.changeCounterPassword(password);
     inFlight.current = false;
     setBusy(false);
@@ -42,6 +43,8 @@ export function PasswordTab() {
       setMessage({ ok: true, text: t('admin.password.done') });
     } else if (r.failure === 'offline') {
       gate.setNetFail(true);
+    } else if (r.failure === 'starting') {
+      gate.setStarting(true);
     } else {
       setMessage({ ok: false, text: failureText(r.failure, { conflict: t('admin.saveFailed'), validation: t('admin.password.tooShort', { min: MIN_PASSWORD }) }) });
     }
@@ -98,6 +101,7 @@ export function PasswordTab() {
         />
       </div>
       {gate.netFail && <OfflineNotice onRetry={() => void submit()} />}
+      {gate.starting && <StartingNotice saving onRetry={() => void submit()} />}
       {message && (
         <p className={message.ok ? 'ds-field__hint app-saved' : 'ds-field__error'} role="alert">
           {message.text}

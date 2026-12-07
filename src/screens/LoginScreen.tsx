@@ -1,11 +1,15 @@
 import { t } from 'i18next';
 import { useId, useState, type FormEvent } from 'react';
-import { ApiError, NetworkError } from '@/api/apiClient';
+import { ApiError, NetworkError, isServerStarting } from '@/api/apiClient';
 import { useServices } from '@/app/services';
 import { Icon } from '@/components/Icon';
 import { useSessionStore } from '@/state/session';
 
+/** A sleeping server (Render free plan) may need a minute: try this many times in all, with no input. */
+const SIGN_IN_ATTEMPTS = 3;
+
 function messageFor(e: unknown): string {
+  if (isServerStarting(e)) return t('login.errorStillStarting');
   if (e instanceof NetworkError) return t('login.errorOffline');
   if (e instanceof ApiError) {
     if (e.code === 'RATE_LIMITED' || e.status === 429) return t('login.errorRateLimited');
@@ -26,6 +30,7 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
 
   const canSubmit = !busy && username.trim().length > 0 && password.length > 0;
 
@@ -34,11 +39,21 @@ export default function LoginScreen() {
     if (!canSubmit) return;
     setBusy(true);
     setError(null);
-    try {
-      await auth.login(username.trim(), password);
-    } catch (err) {
-      setError(messageFor(err));
-      setBusy(false);
+    setStarting(false);
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await auth.login(username.trim(), password);
+        return;
+      } catch (err) {
+        if (isServerStarting(err) && attempt < SIGN_IN_ATTEMPTS) {
+          setStarting(true); // the server is waking up: ask again without the person doing anything
+          continue;
+        }
+        setStarting(false);
+        setError(messageFor(err));
+        setBusy(false);
+        return;
+      }
     }
   }
 
@@ -102,6 +117,11 @@ export default function LoginScreen() {
           <button type="submit" className="ds-btn ds-btn--primary ds-btn--block" disabled={!canSubmit} aria-busy={busy}>
             {label}
           </button>
+          {starting && (
+            <p className="ds-field__hint" role="status">
+              {t('login.serverStarting')}
+            </p>
+          )}
           {error && (
             <p id={ids.error} className="ds-field__error" role="alert">
               {error}
