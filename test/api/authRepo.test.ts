@@ -7,6 +7,7 @@ import { ApiError, NetworkError } from '@/api/apiClient';
 import { createAuthRepo } from '@/api/authRepo';
 import { useSessionStore } from '@/state/session';
 import { openDb } from '@/db/client';
+import { DUTY_OFFICER_KEY } from '@/db/kvKeys';
 import { newId } from '@/core/ids';
 import { openTestDb } from '../helpers/testDb';
 
@@ -301,7 +302,25 @@ describe('logout', () => {
     const stored = await kvDump();
     expect(stored['busmis.refreshToken']).toBeUndefined();
     expect(stored['busmis.role']).toBeUndefined();
+    expect(stored['dutyOfficerId']).toBeUndefined();
     expect(await db.outbox.count()).toBe(2);
+  });
+
+  it('logout_clears_the_duty_officer_only_when_it_signs_out', async () => {
+    const repo = await signedInRepo();
+    await db.kv.put({ key: DUTY_OFFICER_KEY, value: 'officer-a' });
+    server.use(
+      http.post(`${BASE}/api/auth/refresh`, () => HttpResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 })),
+      http.get(`${BASE}/api/data`, () => HttpResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 })),
+      http.post(`${BASE}/api/auth/logout`, () => new HttpResponse(null, { status: 204 })),
+    );
+
+    await expect(repo.api.get('/api/data')).rejects.toMatchObject({ status: 401 });
+    expect(useSessionStore.getState().state).toBe('expired');
+    expect((await db.kv.get(DUTY_OFFICER_KEY))?.value).toBe('officer-a'); // expiry keeps it
+
+    await repo.logout();
+    expect(await db.kv.get(DUTY_OFFICER_KEY)).toBeUndefined();
   });
 
   it('logout after an access token expired revokes the refresh token issued by the refresh', async () => {

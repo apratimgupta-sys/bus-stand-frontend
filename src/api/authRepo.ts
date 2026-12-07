@@ -1,6 +1,7 @@
 import { checkTokenPair, createApiClient, type ApiClient, type ClientOptions, type Role, type TokenPair } from '@/api/apiClient';
 import { newId } from '@/core/ids';
 import type { BusStandDb } from '@/db/client';
+import { DUTY_OFFICER_KEY } from '@/db/kvKeys';
 import { runTx } from '@/db/runTx';
 import { useSessionStore, type SessionState } from '@/state/session';
 
@@ -100,6 +101,8 @@ export function createAuthRepo(db: BusStandDb, clientOptions: ClientOptions = {}
         }
       }
       await clearTokens();
+      // The next person to sign in picks their own name. Expiry does not do this: the same person signs in again.
+      await db.kv.delete(DUTY_OFFICER_KEY);
       setState('signedOut');
       return { pending: await db.outbox.count() };
     },
