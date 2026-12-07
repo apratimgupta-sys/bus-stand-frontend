@@ -311,3 +311,163 @@ body,
   border-radius: var(--radius-md);
   font-size: 16px;
 }
+
+/* Back header, entry form, entry detail --------------------------------------------------------- */
+.app-backbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.app-backbar__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.app-formbody {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.app-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2-5);
+}
+.app-actions > .ds-btn:only-child {
+  grid-column: 1 / -1;
+}
+.app-preview {
+  margin-top: calc(var(--space-2) * -1);
+  font-variant-numeric: tabular-nums;
+}
+.app-saved {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--ok);
+}
+.ds-field .ds-list {
+  margin-top: var(--space-1-5);
+}
+.app-busrow {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--divider);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.app-busrow:last-child {
+  border-bottom: 0;
+}
+.app-busrow:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.app-busrow__check {
+  color: var(--accent);
+}
+.app-nomatch {
+  padding: var(--space-3-5);
+  border-bottom: 1px solid var(--divider);
+}
+.app-reg {
+  font: 700 22px/28px var(--font-sans);
+  overflow-wrap: anywhere;
+}
+.app-chips {
+  display: flex;
+  gap: var(--space-1-5);
+  flex: none;
+}
+.app-struck {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.ds-card--detail .ds-stat__value {
+  overflow-wrap: anywhere;
+}
+.app-status--wait {
+  color: var(--warn);
+}
+.app-status--ok {
+  color: var(--ok);
+}
+.app-status--admin {
+  color: var(--danger);
+}
+.app-status--muted {
+  color: var(--muted);
+}
+
+/* Dialog content: the Add bus sheet and the void reason */
+.app-dialog-lede {
+  margin: 0;
+}
+.app-linkbtn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.app-linkbtn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.app-radios {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2-5);
+}
+.app-radios legend {
+  grid-column: 1 / -1;
+  padding: 0;
+  margin-bottom: var(--space-1-5);
+}
+.app-radio {
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+  padding: 0 var(--space-3-5);
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  cursor: pointer;
+}
+.app-radio--on {
+  border: 2px solid var(--accent);
+  padding: 0 calc(var(--space-3-5) - 1px);
+  background: var(--accent-soft);
+}
+.app-radio:has(input:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.app-radio input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.app-radio__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.app-radio__label {
+  font: 600 16px/22px var(--font-sans);
+  color: var(--ink);
+}
+.app-radio__sub {
+  font: 400 12px/16px var(--font-sans);
+  color: var(--muted);
+}

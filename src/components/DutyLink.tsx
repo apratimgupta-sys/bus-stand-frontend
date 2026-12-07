@@ -8,7 +8,7 @@ export function DutyLink({ name }: { name: string }) {
   return (
     <Link to="/duty" className="app-duty" aria-label={label} title={t('duty.changeOfficer')}>
       <span aria-hidden="true" className="app-duty__label">
-        On duty:
+        {t('duty.onDutyLabel')}
       </span>
       <strong aria-hidden="true">{name}</strong>
       <Icon name="chevron-down" size={16} />

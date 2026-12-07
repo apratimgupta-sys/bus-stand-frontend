@@ -45,7 +45,7 @@ describe('Today screen', () => {
     expect(await screen.findByRole('heading', { name: 'Today, 3 Dec' })).toBeInTheDocument();
     expect(await screen.findByText(en.counter.emptyToday)).toBeInTheDocument();
     expect(within(total('entries')).getByText('0')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'On duty: Rakesh Kumar' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'On duty: Rakesh Kumar' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: en.counter.newEntry })).toHaveAttribute('href', '/entry/new');
   });
 

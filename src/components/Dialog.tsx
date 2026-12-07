@@ -54,7 +54,7 @@ export function Dialog({ title, children, actions, onCancel }: DialogProps) {
         <h2 id={titleId} className="ds-dialog__title">
           {title}
         </h2>
-        <p className="ds-dialog__body">{children}</p>
+        <div className="ds-dialog__body">{children}</div>
         <div className="ds-dialog__actions">{actions}</div>
       </div>
     </div>
