@@ -1,0 +1,38 @@
+import { defineConfig, devices } from '@playwright/test';
+
+/** Chromium only. Local runs without browser downloads: PLAYWRIGHT_CHROME_PATH=/usr/bin/google-chrome. */
+const executablePath = process.env.PLAYWRIGHT_CHROME_PATH || undefined;
+
+export default defineConfig({
+  testDir: './e2e',
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
+  fullyParallel: false,
+  workers: 1,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  use: {
+    baseURL: 'http://localhost:4173',
+    serviceWorkers: 'allow',
+    trace: 'retain-on-failure',
+    // A phone: the counter and admin phone layouts.
+    viewport: { width: 390, height: 844 },
+  },
+  projects: [
+    {
+      name: 'chromium',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 390, height: 844 },
+        launchOptions: executablePath ? { executablePath } : {},
+      },
+    },
+  ],
+  webServer: {
+    // The app talks to a fake origin; the specs answer it (e2e/mockApi.ts).
+    command: 'VITE_API_BASE_URL=http://api.test npm run build && npm run preview -- --port 4173 --strictPort',
+    url: 'http://localhost:4173',
+    reuseExistingServer: !process.env.CI,
+    timeout: 240_000,
+  },
+});
