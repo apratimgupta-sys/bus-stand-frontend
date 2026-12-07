@@ -18,3 +18,6 @@ export const CLOCK_SKEW_LIMIT_MS = 5 * 60_000;
  */
 export const ID_ALIAS_PREFIX = 'idAlias:';
 export const idAliasKey = (oldId: string) => `${ID_ALIAS_PREFIX}${oldId}`;
+
+/** Fallback cross-tab sync lock when navigator.locks is missing: JSON {owner, expiresAt} (ms). */
+export const SYNC_LEASE_KEY = 'syncLease';

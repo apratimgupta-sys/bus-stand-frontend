@@ -32,22 +32,7 @@ export function fakeClock(startIso: string) {
   };
 }
 
-/** Outbox rows oldest first (the real outbox API arrives in a later task). */
+/** Outbox rows oldest first. */
 export const pending = (db: BusStandDb): Promise<OutboxRow[]> => db.outbox.orderBy('seq').toArray();
 
 export const clearOutbox = (db: BusStandDb): Promise<void> => db.outbox.clear();
-
-/**
- * What the sync step's remapId does to a merged bus or officer, reduced to what the repos rely on:
- * the old row is gone (or renamed) and kv holds old id -> canonical id.
- */
-export async function mergeInto(db: BusStandDb, table: 'buses' | 'officers', oldId: string, newId: string): Promise<void> {
-  const t = db[table] as typeof db.buses;
-  const old = await t.get(oldId);
-  const canonicalExists = (await t.get(newId)) !== undefined;
-  await t.delete(oldId);
-  if (old && !canonicalExists) await t.add({ ...old, id: newId });
-  const field = table === 'buses' ? 'busId' : 'officerId';
-  await db.entries.filter((e) => e[field] === oldId).modify({ [field]: newId });
-  await db.kv.put({ key: `idAlias:${oldId}`, value: newId });
-}

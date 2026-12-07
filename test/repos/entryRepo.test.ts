@@ -6,7 +6,8 @@ import { openDb } from '@/db/client';
 import { createBusRepo } from '@/repos/busRepo';
 import { createEntryRepo } from '@/repos/entryRepo';
 import { createOfficerRepo } from '@/repos/officerRepo';
-import { clearOutbox, fakeClock, mergeInto, openTestDb, pending } from '../helpers/testDb';
+import { createOutbox } from '@/sync/outbox';
+import { clearOutbox, fakeClock, openTestDb, pending } from '../helpers/testDb';
 
 // 2026-12-03 10:00 IST
 const NOON_IST = '2026-12-03T04:30:00Z';
@@ -276,8 +277,8 @@ describe('a bus or officer merged by the server while a form holds its old id', 
 
   it('create resolves the old ids to the canonical ones and saves', async () => {
     const s = await setup();
-    await mergeInto(s.db, 'buses', s.busA.id, SERVER_BUS); // the push merged both into rows the server knows
-    await mergeInto(s.db, 'officers', s.off.id, SERVER_OFFICER);
+    await createOutbox(s.db).remapId(s.busA.id, SERVER_BUS); // the push merged both into rows the server knows
+    await createOutbox(s.db).remapId(s.off.id, SERVER_OFFICER);
 
     const e = await s.entries.create({ busId: s.busA.id, officerId: s.off.id, tickets: 3, amountPaise: 300 });
 
@@ -289,15 +290,15 @@ describe('a bus or officer merged by the server while a form holds its old id', 
   it('also when the canonical row already existed and the local one was dropped', async () => {
     const s = await setup();
     const other = await s.buses.add('JH09ZZ0001', BusType.Interstate);
-    await mergeInto(s.db, 'buses', s.busA.id, other.id); // local row deleted, other.id is the canonical row
+    await createOutbox(s.db).remapId(s.busA.id, other.id); // local row deleted, other.id is the canonical row
     const e = await s.entries.create({ busId: s.busA.id, officerId: s.off.id, tickets: 1, amountPaise: 100 });
     expect(e.busId).toBe(other.id);
   });
 
   it('follows a chain of merges', async () => {
     const s = await setup();
-    await mergeInto(s.db, 'buses', s.busA.id, 'mid-id');
-    await mergeInto(s.db, 'buses', 'mid-id', SERVER_BUS);
+    await createOutbox(s.db).remapId(s.busA.id, 'mid-id');
+    await createOutbox(s.db).remapId('mid-id', SERVER_BUS);
     const e = await s.entries.create({ busId: s.busA.id, officerId: s.off.id, tickets: 1, amountPaise: 100 });
     expect(e.busId).toBe(SERVER_BUS);
   });
@@ -306,9 +307,9 @@ describe('a bus or officer merged by the server while a form holds its old id', 
     const s = await setup();
     const e = await s.entries.create({ busId: s.busA.id, officerId: s.off.id, tickets: 3, amountPaise: 300 });
     await clearOutbox(s.db);
-    await mergeInto(s.db, 'buses', s.busA.id, SERVER_BUS);
-    await mergeInto(s.db, 'buses', s.busB.id, 'server-bus-b');
-    await mergeInto(s.db, 'officers', s.off.id, SERVER_OFFICER);
+    await createOutbox(s.db).remapId(s.busA.id, SERVER_BUS);
+    await createOutbox(s.db).remapId(s.busB.id, 'server-bus-b');
+    await createOutbox(s.db).remapId(s.off.id, SERVER_OFFICER);
 
     await s.entries.update(e.id, { busId: s.busA.id }, s.off.id);
     expect(await payloads(s.db)).toEqual([]);
