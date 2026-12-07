@@ -45,6 +45,8 @@ The web app deploys as a Render static site.
 
 The Blueprint also sets the Content-Security-Policy and cache headers, and rewrites every route to `/index.html`.
 
+**Keep two values equal.** The `connect-src` in the Content-Security-Policy header of `render.yaml.example` must match `VITE_API_BASE_URL`. They are two copies of the same address, and both change together: if only the variable changes, the browser blocks every API request.
+
 ## Environment variables
 
 | Variable | Used by | Purpose | Example |
@@ -56,8 +58,8 @@ The Blueprint also sets the Content-Security-Policy and cache headers, and rewri
 The styles come from the "Bus Stand MIS Design System":
 
 - `design/tokens.json` holds the design tokens. Change tokens here first.
-- `design/bundle.css` is the generated stylesheet.
-- Run `npm run tokens` to regenerate the CSS from the tokens, then copy the result into `design/bundle.css`.
+- `npm run tokens` regenerates `src/styles/tokens.css` (the CSS variables) from `design/tokens.json`. The output is committed.
+- `design/bundle.css` is the design system's component stylesheet, copied from the design system as it is. It is never generated; do not overwrite it with the tokens output.
 
 ## Known limits
 

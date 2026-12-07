@@ -2,6 +2,8 @@
 # Copy this file to the deploy repo's root as render.yaml.
 # After the static site exists, set Cors__AllowedOrigins on the API service
 # (bus-stand-backend) to the static site's address.
+# The API address appears twice: VITE_API_BASE_URL below and connect-src in the Content-Security-Policy
+# header. Change both together (see web/README.md).
 services:
   - type: web
     runtime: static
@@ -26,15 +28,14 @@ services:
       - path: /*
         name: Referrer-Policy
         value: no-referrer
-      - path: /index.html
+      # no-cache on everything: the rewrite serves index.html for / and /entry/new and the other app routes
+      # too, so a rule on /index.html alone would miss them (a stale index.html would point at deleted
+      # hashed files). It also covers /sw.js and /manifest.webmanifest, which must always be revalidated.
+      - path: /*
         name: Cache-Control
         value: no-cache
-      - path: /sw.js
-        name: Cache-Control
-        value: no-cache
-      - path: /manifest.webmanifest
-        name: Cache-Control
-        value: no-cache
+      # The hashed files under /assets/ never change, so they may be cached for good. Render applies the
+      # more specific path, so this one wins over /* for them.
       - path: /assets/*
         name: Cache-Control
         value: public, max-age=31536000, immutable
