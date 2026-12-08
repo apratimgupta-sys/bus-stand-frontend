@@ -1,18 +1,21 @@
 import { t } from 'i18next';
 import { useEffect, useId, useRef, useState } from 'react';
 import { MAX_REASON } from '@/core/limits';
-import { formatPaise } from '@/core/money';
-import type { Entry } from '@/db/schema';
 import { Dialog } from './Dialog';
 
-/** Confirms a void: says which entry, asks for the reason (needed, at most 500 characters). */
+/** Confirms a void: says what is voided (`body`), asks for the reason (needed, at most 500 characters). */
 export function VoidDialog({
-  entry,
+  title,
+  body,
+  confirmLabel,
   onConfirm,
   onCancel,
   failed,
 }: {
-  entry: Entry;
+  title: string;
+  body: string;
+  /** The danger button, e.g. "Void entry". */
+  confirmLabel: string;
   /** Resolves when the void is stored; the caller then leaves the screen. */
   onConfirm: (reason: string) => Promise<void>;
   onCancel: () => void;
@@ -46,7 +49,7 @@ export function VoidDialog({
 
   return (
     <Dialog
-      title={t('detail.voidTitle')}
+      title={title}
       onCancel={onCancel}
       actions={
         <>
@@ -54,19 +57,13 @@ export function VoidDialog({
             {t('detail.cancel')}
           </button>
           <button type="button" className="ds-btn ds-btn--danger" onClick={() => void confirm()} disabled={!ready}>
-            {t('detail.void')}
+            {confirmLabel}
           </button>
         </>
       }
     >
       <div className="app-stack">
-        <p className="app-dialog-lede">
-          {t('detail.voidBody', {
-            reg: entry.regNoSnapshot,
-            tickets: t('counter.ticketsCount', { count: entry.tickets }),
-            amount: formatPaise(entry.amountPaise),
-          })}
-        </p>
+        <p className="app-dialog-lede">{body}</p>
         <div className="ds-field">
           <label htmlFor={id} className="ds-label">
             {t('detail.reasonLabel')}

@@ -4,6 +4,7 @@ import { useServices } from '@/app/services';
 import { ByBusList, ByBusSummaries } from '@/components/ByBusList';
 import { ClockBanner } from '@/components/ClockBanner';
 import { InstallBanner } from '@/components/InstallBanner';
+import { ModuleSwitch } from '@/components/ModuleSwitch';
 import { DutyLink } from '@/components/DutyLink';
 import { EntriesList } from '@/components/EntriesList';
 import { Icon } from '@/components/Icon';
@@ -42,6 +43,7 @@ export default function TodayScreen() {
       </ScreenHeader>
 
       <div className="app-column app-body">
+        <ModuleSwitch current="entries" />
         <InstallBanner />
         <ClockBanner />
         <StorageBanner />

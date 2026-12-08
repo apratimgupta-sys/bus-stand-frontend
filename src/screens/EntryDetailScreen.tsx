@@ -7,6 +7,7 @@ import { DetailCard } from '@/components/DetailCard';
 import { Icon } from '@/components/Icon';
 import { VoidDialog } from '@/components/VoidDialog';
 import { DayLockedError } from '@/core/errors';
+import { formatPaise } from '@/core/money';
 import { createEntryRepo } from '@/repos/entryRepo';
 import { useDutyOfficer } from '@/state/useDutyOfficer';
 import { useEntryRecord } from '@/state/useEntryRecord';
@@ -90,7 +91,13 @@ export default function EntryDetailScreen() {
 
       {voiding && entry && (
         <VoidDialog
-          entry={entry}
+          title={t('detail.voidTitle')}
+          body={t('detail.voidBody', {
+            reg: entry.regNoSnapshot,
+            tickets: t('counter.ticketsCount', { count: entry.tickets }),
+            amount: formatPaise(entry.amountPaise),
+          })}
+          confirmLabel={t('detail.void')}
           failed={failed}
           onConfirm={voidIt}
           onCancel={() => {

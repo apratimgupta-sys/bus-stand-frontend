@@ -13,8 +13,18 @@ export class BusStandDb extends Dexie {
   vehicles!: EntityTable<Vehicle, 'id'>;
   passes!: EntityTable<Pass, 'id'>;
 
-  constructor(name: string) {
+  /**
+   * `onStale` runs when another tab upgrades the database under this one. The default reloads the
+   * page, so it comes back on the new code (the old code would otherwise keep writing records the
+   * new schema expects more of, e.g. entries without `shift`).
+   */
+  constructor(name: string, onStale: () => void = () => location.reload()) {
     super(name);
+    this.on('versionchange', (ev) => {
+      this.close({ disableAutoOpen: true }); // no more reads or writes from this tab's old code
+      if (ev.newVersion !== null && ev.newVersion > ev.oldVersion) onStale(); // an upgrade, not a delete
+      return false; // replaces Dexie's own handler, which would let the old code reopen the database
+    });
     this.version(1).stores({
       buses: 'id, &regKey',
       officers: 'id, &nameKey',
@@ -41,6 +51,6 @@ export class BusStandDb extends Dexie {
   }
 }
 
-export function openDb(name = 'busstand'): BusStandDb {
-  return new BusStandDb(name);
+export function openDb(name = 'busstand', onStale?: () => void): BusStandDb {
+  return new BusStandDb(name, onStale);
 }

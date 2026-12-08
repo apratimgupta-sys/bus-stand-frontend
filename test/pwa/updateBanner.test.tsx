@@ -50,9 +50,9 @@ describe('update banner', () => {
     expect(entry.updateSW).toHaveBeenCalledWith(false);
   });
 
-  it('knows the form routes: new entry, edit entry, new bus and the admin correction form', () => {
-    for (const p of ['/entry/new', '/entry/abc/edit', '/entry/abc/edit/', '/bus/new', '/admin/entry/abc']) expect(isFormRoute(p)).toBe(true);
-    for (const p of ['/', '/entry/abc', '/duty', '/admin', '/admin/manage/buses', '/login', '/entry/new/x']) expect(isFormRoute(p)).toBe(false);
+  it('knows the form routes: new entry, edit entry, new bus, new pass and the admin correction form', () => {
+    for (const p of ['/entry/new', '/entry/abc/edit', '/entry/abc/edit/', '/bus/new', '/admin/entry/abc', '/pass/new', '/pass/new/']) expect(isFormRoute(p)).toBe(true);
+    for (const p of ['/', '/entry/abc', '/duty', '/admin', '/admin/manage/buses', '/login', '/entry/new/x', '/pass', '/pass/abc', '/pass/new/x']) expect(isFormRoute(p)).toBe(false);
   });
 
   it('renders nothing on a form route even while a new version waits', () => {

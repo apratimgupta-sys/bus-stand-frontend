@@ -8,6 +8,9 @@ import EntryDetailScreen from '@/screens/EntryDetailScreen';
 import LoginScreen from '@/screens/LoginScreen';
 import ManageScreen from '@/screens/ManageScreen';
 import NewEntryScreen from '@/screens/NewEntryScreen';
+import NewPassScreen from '@/screens/NewPassScreen';
+import PassDetailScreen from '@/screens/PassDetailScreen';
+import PassTodayScreen from '@/screens/PassTodayScreen';
 import TodayScreen from '@/screens/TodayScreen';
 import { LoginGate, RequireDuty, RequireRole, RootLayout } from './guards';
 
@@ -29,6 +32,9 @@ export const appRoutes: RouteObject[] = [
               { path: '/entry/:id', element: <EntryDetailScreen /> },
               { path: '/entry/:id/edit', element: <EditEntryScreen /> },
               { path: '/bus/new', element: <AddBusScreen /> },
+              { path: '/pass', element: <PassTodayScreen /> },
+              { path: '/pass/new', element: <NewPassScreen /> },
+              { path: '/pass/:id', element: <PassDetailScreen /> },
             ],
           },
         ],

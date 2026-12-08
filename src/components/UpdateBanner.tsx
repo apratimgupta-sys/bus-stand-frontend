@@ -6,6 +6,7 @@ const FORM_ROUTES: readonly RegExp[] = [
   /^\/entry\/new\/?$/,
   /^\/entry\/[^/]+\/edit\/?$/,
   /^\/bus\/new\/?$/,
+  /^\/pass\/new\/?$/,
   /^\/admin\/entry\/[^/]+\/?$/,
 ];
 
