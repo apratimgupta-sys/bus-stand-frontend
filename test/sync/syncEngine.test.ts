@@ -939,6 +939,7 @@ describe('ingestPull', () => {
       tickets: 1,
       amountPaise: 1,
       businessDate: '2026-11-30',
+      shift: 'morning',
       deviceCreatedAt: '2026-11-30T04:00:00.000Z',
       isVoided: false,
       voidReason: null,

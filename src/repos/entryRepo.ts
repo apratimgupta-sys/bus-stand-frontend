@@ -1,10 +1,11 @@
 import { istDate } from '@/core/businessDate';
 import { DayLockedError, NotFoundError, ValidationError } from '@/core/errors';
 import { newId } from '@/core/ids';
+import { shiftOf } from '@/core/shift';
 import type { BusStandDb } from '@/db/client';
 import { runTx } from '@/db/runTx';
-import { idAliasKey } from '@/db/kvKeys';
 import type { Bus, Entry, Officer } from '@/db/schema';
+import { canonicalId as resolveId } from './canonical';
 import { enqueue } from './outboxWrite';
 import { checkAmountPaise, checkReason, checkTickets } from './validate';
 
@@ -51,22 +52,8 @@ export function createEntryRepo(db: BusStandDb, now: () => Date = () => new Date
     return e;
   }
 
-  /**
-   * The id to use for a bus or officer: itself when the row exists, else the canonical id the server
-   * merged it into (a form opened before the merge still holds the old id). Unknown ids come back as is.
-   */
-  async function canonicalId(table: { get(id: string): PromiseLike<unknown> }, id: string): Promise<string> {
-    const exists = async (x: string) => (await table.get(x)) !== undefined;
-    if (await exists(id)) return id;
-    let cur = id;
-    for (let hop = 0; hop < 5; hop++) {
-      const next = (await db.kv.get(idAliasKey(cur)))?.value;
-      if (!next || next === cur) break;
-      cur = next;
-      if (await exists(cur)) return cur;
-    }
-    return id;
-  }
+  /** A bus or officer id, or the canonical id the server merged it into (see ./canonical). */
+  const canonicalId = (table: { get(id: string): PromiseLike<unknown> }, id: string) => resolveId(db, table, id);
 
   async function requireOfficer(officerId: string): Promise<Officer> {
     const o = await db.officers.get(await canonicalId(db.officers, officerId));
@@ -98,6 +85,7 @@ export function createEntryRepo(db: BusStandDb, now: () => Date = () => new Date
           tickets: input.tickets,
           amountPaise: input.amountPaise,
           businessDate: istDate(at),
+          shift: shiftOf(at),
           deviceCreatedAt: at.toISOString(),
           isVoided: false,
           voidReason: null,

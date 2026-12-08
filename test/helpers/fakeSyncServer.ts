@@ -1,7 +1,17 @@
 import { http, HttpResponse } from 'msw';
 import { istDate } from '@/core/businessDate';
+import { feeFor } from '@/core/fees';
 import { nameKey, regKey } from '@/core/keys';
-import type { PullResponse, PushRequest, PushResult, ServerEntry } from '@/sync/types';
+import { shiftOf } from '@/core/shift';
+import type {
+  PullFeeRow,
+  PullResponse,
+  PullVehicleType,
+  PushRequest,
+  PushResult,
+  ServerEntry,
+  ServerPass,
+} from '@/sync/types';
 
 export const BASE = 'http://api.test';
 
@@ -14,6 +24,12 @@ interface SBus {
 interface SOfficer {
   id: string;
   name: string;
+  isActive: boolean;
+}
+interface SVehicle {
+  id: string;
+  regNo: string;
+  vehicleTypeId: string;
   isActive: boolean;
 }
 
@@ -49,10 +65,22 @@ export function createFakeSyncServer(opts: { businessDate: string; token?: strin
     omitRejectedEntry: false,
     /** The pull's serverTime; default: the real clock at the moment of the pull. */
     serverTime: undefined as undefined | (() => string),
+    // --- v2 (sync contract section 7). With `v2` false the pull answers exactly as a v1 server.
+    v2: false,
+    vehicleTypes: [] as PullVehicleType[],
+    feeHistory: [] as PullFeeRow[],
+    vehicles: new Map<string, SVehicle>(),
+    vehicleAlias: new Map<string, string>(),
+    passes: new Map<string, ServerPass>(),
+    /** Leave `pass` out of rejected pass update/void results. */
+    omitRejectedPass: false,
   };
 
   const resolveBus = (id: string) => state.busAlias.get(id) ?? id;
   const resolveOfficer = (id: string) => state.officerAlias.get(id) ?? id;
+  const resolveVehicle = (id: string) => state.vehicleAlias.get(id) ?? id;
+  const typeName = (id: string) => state.vehicleTypes.find((t) => t.id === id)?.name;
+  const feeDiffers = (typeId: string, date: string, feePaise: number) => feeFor(state.feeHistory, typeId, date) !== feePaise;
 
   function processPush(body: PushRequest): PushResult[] {
     const results: PushResult[] = [];
@@ -155,7 +183,98 @@ export function createFakeSyncServer(opts: { businessDate: string; token?: strin
       state.appliedOps.add(opId);
       results.push({ id, status: 'accepted' });
     }
+    processV2(body, results);
     return results;
+  }
+
+  /** Vehicles, then passes (contract 7.1), after the v1 arrays. */
+  function processV2(body: PushRequest, results: PushResult[]): void {
+    for (const v of (body.vehicles ?? []) as { id: string; regNo: string; vehicleTypeId: string }[]) {
+      if (state.vehicles.has(v.id)) results.push({ id: v.id, status: 'duplicate' });
+      else if (state.vehicleAlias.has(v.id)) {
+        results.push({ id: v.id, status: 'duplicate', canonicalId: state.vehicleAlias.get(v.id) });
+      } else if (!typeName(v.vehicleTypeId) || regKey(v.regNo).length === 0) {
+        results.push({ id: v.id, status: 'rejected', code: 'VALIDATION' });
+      } else {
+        const same = [...state.vehicles.values()].find((x) => regKey(x.regNo) === regKey(v.regNo));
+        if (same) {
+          state.vehicleAlias.set(v.id, same.id);
+          same.isActive = true; // keeps its own type
+          results.push({ id: v.id, status: 'merged', canonicalId: same.id });
+        } else {
+          state.vehicles.set(v.id, { id: v.id, regNo: v.regNo.trim(), vehicleTypeId: v.vehicleTypeId, isActive: true });
+          results.push({ id: v.id, status: 'accepted' });
+        }
+      }
+    }
+    for (const p of (body.passes ?? []) as Record<string, unknown>[]) {
+      const id = p.id as string;
+      if (p.op === 'create') {
+        if (state.passes.has(id)) {
+          results.push({ id, status: 'duplicate' });
+          continue;
+        }
+        const vehicle = state.vehicles.get(resolveVehicle(p.vehicleId as string));
+        const officer = state.officers.get(resolveOfficer(p.officerId as string));
+        const name = typeName(p.vehicleTypeId as string);
+        if (!vehicle || !officer || !name) {
+          results.push({ id, status: 'rejected', code: 'VALIDATION' });
+          continue;
+        }
+        const at = new Date(p.deviceCreatedAt as string);
+        const businessDate = istDate(at);
+        state.passes.set(id, {
+          id,
+          vehicleId: vehicle.id,
+          regNoSnapshot: vehicle.regNo,
+          vehicleTypeId: p.vehicleTypeId as string,
+          vehicleTypeNameSnapshot: name,
+          feePaise: p.feePaise as number,
+          feeDiffers: feeDiffers(p.vehicleTypeId as string, businessDate, p.feePaise as number),
+          officerId: officer.id,
+          officerNameSnapshot: officer.name,
+          businessDate,
+          shift: shiftOf(at),
+          deviceCreatedAt: serverTime(p.deviceCreatedAt as string),
+          isVoided: false,
+          voidReason: null,
+          updatedAt: serverTime(p.deviceCreatedAt as string),
+        });
+        results.push({ id, status: 'accepted' });
+        continue;
+      }
+      const opId = p.opId as string;
+      if (state.appliedOps.has(opId)) {
+        results.push({ id, status: 'duplicate' });
+        continue;
+      }
+      const current = state.passes.get(id);
+      if (!current) {
+        results.push({ id, status: 'rejected', code: 'NOT_FOUND' });
+        continue;
+      }
+      if (current.businessDate !== state.businessDate) {
+        results.push({ id, status: 'rejected', code: 'DAY_LOCKED', ...(state.omitRejectedPass ? {} : { pass: { ...current } }) });
+        continue;
+      }
+      if (p.op === 'void') {
+        current.isVoided = true;
+        current.voidReason = p.voidReason as string;
+      } else {
+        if (p.vehicleId) {
+          const vehicle = state.vehicles.get(resolveVehicle(p.vehicleId as string))!;
+          current.vehicleId = vehicle.id;
+          current.regNoSnapshot = vehicle.regNo;
+          current.vehicleTypeId = vehicle.vehicleTypeId;
+        }
+        if (p.vehicleTypeId) current.vehicleTypeId = p.vehicleTypeId as string;
+        current.vehicleTypeNameSnapshot = typeName(current.vehicleTypeId) ?? current.vehicleTypeNameSnapshot;
+        if (typeof p.feePaise === 'number') current.feePaise = p.feePaise;
+        current.feeDiffers = feeDiffers(current.vehicleTypeId, current.businessDate, current.feePaise);
+      }
+      state.appliedOps.add(opId);
+      results.push({ id, status: 'accepted' });
+    }
   }
 
   function authorised(request: Request) {
@@ -199,15 +318,24 @@ export function createFakeSyncServer(opts: { businessDate: string; token?: strin
       const yesterday = new Date(new Date(`${state.businessDate}T00:00:00Z`).getTime() - 86_400_000)
         .toISOString()
         .slice(0, 10);
+      const inWindow = (d: string) => d === state.businessDate || d === yesterday;
       const body: PullResponse = {
         serverTime: state.serverTime ? state.serverTime() : new Date().toISOString(),
         businessDate: state.businessDate,
         buses: [...state.buses.values()].map((b) => ({ ...b })),
         officers: [...state.officers.values()].filter((o) => o.isActive).map(({ id, name }) => ({ id, name })),
         entries: [...state.entries.values()]
-          .filter((e) => e.businessDate === state.businessDate || e.businessDate === yesterday)
-          .map(wireEntry),
+          .filter((e) => inWindow(e.businessDate))
+          .map((e) => (state.v2 ? { ...wireEntry(e), shift: shiftOf(new Date(e.deviceCreatedAt)) } : wireEntry(e))),
       };
+      if (state.v2) {
+        Object.assign(body, {
+          vehicleTypes: state.vehicleTypes.map((t) => ({ ...t })),
+          feeHistory: state.feeHistory.map((f) => ({ ...f })),
+          vehicles: [...state.vehicles.values()].filter((v) => v.isActive).map((v) => ({ ...v })),
+          passes: [...state.passes.values()].filter((p) => inWindow(p.businessDate)).map((p) => ({ ...p })),
+        });
+      }
       return HttpResponse.json(body);
     }),
   ];
