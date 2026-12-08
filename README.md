@@ -26,7 +26,7 @@ npm test          # unit tests (Vitest)
 npm run test:e2e  # browser tests (Playwright)
 ```
 
-`npm run test:e2e` builds the app and serves it on port 4173 with a fake API origin, so it needs no backend. Playwright downloads its own Chromium by default. To use a local Chrome instead, set `PLAYWRIGHT_CHROME_PATH`, for example `PLAYWRIGHT_CHROME_PATH=/usr/bin/google-chrome npm run test:e2e`.
+`npm run test:e2e` builds the app and serves it on port 4173 with a fake API origin (`e2e/mockApi.ts`, which also speaks the v2 sync, fees, passes, shifts and deposits), so it needs no backend. Playwright downloads its own Chromium by default. To use a local Chrome instead, set `PLAYWRIGHT_CHROME_PATH`, for example `PLAYWRIGHT_CHROME_PATH=/usr/bin/google-chrome npm run test:e2e`.
 
 ## Build
 
@@ -46,6 +46,20 @@ The web app deploys as a Render static site.
 The Blueprint also sets the Content-Security-Policy and cache headers, and rewrites every route to `/index.html`.
 
 **Keep two values equal.** The `connect-src` in the Content-Security-Policy header of `render.yaml` must match `VITE_API_BASE_URL`. They are two copies of the same address, and both change together: if only the variable changes, the browser blocks every API request.
+
+## Vehicle Pass
+
+The app has two modules, switched at the top of the home screen: **Ticket Entries** (bus, tickets, amount) and **Vehicle Pass** (a fee for every vehicle that passes). The vehicle list is separate from the bus list.
+
+- **Counter flow:** Vehicle Pass, New pass, type the registration and pick the vehicle (or "+ Add vehicle" with its type). The type and fee show read-only; Save pass, or Save & next for the next vehicle. It is saved on the device first and uploads when online, like ticket entries, so it works offline.
+- **Fee list:** the fee comes from the fee list for the vehicle's type and is stored on the pass. A later fee change never alters passes already made. If the device has never synced, New pass stays off ("Sync once to load the fees").
+- **Void:** the officer can void a pass on the same day, with a reason. After the day only the admin can correct or void it.
+- **Shifts:** Morning is before 13:00 IST, Evening is from 13:00 IST. Every entry and pass belongs to one shift, by the same time its business date comes from. Tests that depend on the shift must fix the clock (see `e2e/vehiclePass.spec.ts`).
+- **Settings (counter and admin):** the fee per vehicle type, upcoming changes and the full history (who, when, what changed). Change fee takes a type, a new fee and a date (today or later). You can also add a vehicle type or deactivate one. Settings needs the internet; nothing there is queued.
+- **Admin Daily record:** a module switch, and a Shift summary for both modules: expected cash (tickets plus passes), the deposit, and the difference. The admin records a deposit per shift. If records change afterwards (a late offline upload, a correction), the shift shows "Changed since deposit" with the amount, so the difference never moves silently.
+- **Fee differs:** a pass whose fee is not the fee list's fee for its date carries a "Fee differs" flag, and the admin's pass list can show only those. The admin corrects passes (type, registration, fee, void) with a reason. Manage has a Vehicles tab.
+
+**Backend requirement.** This needs the backend with the v2 sync (vehicles, passes, fee list, shifts) and the new admin endpoints: `GET /api/admin/passes`, `PUT /api/admin/passes/{id}`, `POST /api/admin/passes/{id}/void`, `GET /api/admin/passes/{id}/audit`, `GET /api/admin/vehicles`, `PUT /api/admin/vehicles/{id}`, `GET /api/admin/shifts`, `POST /api/admin/deposits` and `PUT /api/admin/deposits/{id}`, plus `GET /api/fees` and `POST /api/fees/changes` for both roles. See `../backend/docs/sync-contract.md`, section 7. Deploy that backend before this web app.
 
 ## Environment variables
 
