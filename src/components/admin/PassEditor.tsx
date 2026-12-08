@@ -5,7 +5,7 @@ import { createFeesApi, type FeeType } from '@/api/feesApi';
 import { useServices } from '@/app/services';
 import type { AdminPass } from '@/repos/adminRepo';
 import { useAdminLoad, useAdminRepo } from '@/state/useAdmin';
-import { dayPath } from './DayShell';
+import { dayPath, useRefreshShifts } from './DayShell';
 import { HistoryCard } from './HistoryCard';
 import { LoadGate } from './LoadGate';
 import { PassCorrectionForm } from './PassCorrectionForm';
@@ -18,6 +18,7 @@ export function PassEditor({ pass, date, onConflict }: { pass: AdminPass; date: 
   const repo = useAdminRepo();
   const { auth } = useServices();
   const navigate = useNavigate();
+  const refreshShifts = useRefreshShifts();
   const api = useMemo(() => createFeesApi(auth.api), [auth.api]);
   const load = useCallback(() => api.list(), [api]);
   const { state, reload } = useAdminLoad(load);
@@ -37,8 +38,14 @@ export function PassEditor({ pass, date, onConflict }: { pass: AdminPass; date: 
               actions={{
                 save: (changes, reason, updatedAt) => repo.editPass(pass.id, changes, reason, updatedAt),
                 voidIt: (reason, updatedAt) => repo.voidPass(pass.id, reason, updatedAt),
-                onDone: () => void navigate(dayPath('pass', date)),
-                onConflict,
+                onDone: () => {
+                  refreshShifts();
+                  void navigate(dayPath('pass', date));
+                },
+                onConflict: () => {
+                  refreshShifts();
+                  onConflict();
+                },
               }}
             />
           )}

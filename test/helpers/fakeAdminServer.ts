@@ -249,6 +249,11 @@ export function createFakeAdminServer() {
         return HttpResponse.json(pass);
       }
     }
+    if (method === 'GET' && path === '/api/admin/vehicles') {
+      const norm = (x: string) => x.replace(/[^a-z0-9]/gi, '').toLowerCase();
+      const key = norm(u.searchParams.get('q') ?? '');
+      return HttpResponse.json([...s.vehicles].filter((v) => norm(v.regNo).includes(key)).sort((a, b) => a.regNo.localeCompare(b.regNo)).slice(0, 200));
+    }
     const vehM = /^\/api\/admin\/vehicles\/([^/]+)$/.exec(path);
     if (vehM && method === 'PUT') {
       const v = s.vehicles.find((x) => x.id === vehM[1]);

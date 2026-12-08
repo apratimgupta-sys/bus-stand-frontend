@@ -1,5 +1,5 @@
 import { t } from 'i18next';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/Icon';
 import { formatPaise } from '@/core/money';
 import type { ShiftRow } from '@/repos/adminRepo';
@@ -104,10 +104,17 @@ function ShiftCard({ row, date, today, onChanged }: { row: ShiftRow; date: strin
 }
 
 /** Morning and Evening for one day: expected (tickets + vehicle passes), deposited, difference. Admin only. */
-export function ShiftSummary({ date, today }: { date: string; today: string }) {
+export function ShiftSummary({ date, today, version = 0 }: { date: string; today: string; version?: number }) {
   const repo = useAdminRepo();
   const load = useCallback(() => repo.shifts(date), [repo, date]);
   const { state, reload, refresh } = useAdminLoad(load);
+  // The records under the figures changed (a pass was corrected): load them again, keeping the old ones on screen meanwhile.
+  const seen = useRef(version);
+  useEffect(() => {
+    if (seen.current === version) return;
+    seen.current = version;
+    refresh();
+  }, [version, refresh]);
   return (
     <section className="app-stack app-stack--tight" aria-labelledby="shift-summary-title">
       <h2 id="shift-summary-title" className="app-sectiontitle">

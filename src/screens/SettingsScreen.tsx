@@ -131,7 +131,8 @@ export default function SettingsScreen() {
 
   const content = (
     <div className="app-stack">
-      {!online && <OfflineNotice />}
+      {/* One notice: when the load itself failed offline, the gate below shows it (with Retry). */}
+      {!online && !(state.status === 'failed' && state.failure === 'offline') && <OfflineNotice />}
       <LoadGate state={state} onRetry={reload}>
         {body}
       </LoadGate>

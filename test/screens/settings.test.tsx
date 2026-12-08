@@ -105,6 +105,23 @@ describe('settings: online only', () => {
   });
 });
 
+describe('settings: opened offline', () => {
+  it('shows one notice, not two, when the list cannot load', async () => {
+    setOnline(false);
+    server.state.offline = true;
+    renderAdmin('/settings');
+    await screen.findByRole('button', { name: en.admin.retry });
+    expect(screen.getAllByText(en.admin.needsInternet)).toHaveLength(1);
+  });
+
+  it('shows one notice when the list loads from the cache of the connection', async () => {
+    setOnline(false);
+    renderAdmin('/settings');
+    await loaded();
+    expect(screen.getAllByText(en.admin.needsInternet)).toHaveLength(1);
+  });
+});
+
 describe('settings: change a fee', () => {
   it('refuses a past date on the client and sends nothing', async () => {
     renderAdmin('/settings');

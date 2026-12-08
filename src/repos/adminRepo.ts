@@ -1,5 +1,4 @@
 import { ApiError, NetworkError, isServerStarting, type ApiClient } from '@/api/apiClient';
-import { addDays } from '@/core/businessDate';
 
 /** An entry as the admin API returns it. */
 export interface AdminEntry {
@@ -115,17 +114,6 @@ export interface AdminVehicle {
   isActive: boolean;
 }
 
-/** A vehicle as the passes of the last days show it (the API has no vehicle list). */
-export interface SeenVehicle {
-  id: string;
-  regNo: string;
-  vehicleTypeId: string;
-  vehicleTypeName: string;
-}
-
-/** How many days back (today included) the Vehicles tab looks for vehicles. */
-export const VEHICLE_DAYS = 7;
-
 export interface Deposit {
   id: string;
   date: string;
@@ -223,22 +211,8 @@ export function createAdminRepo(api: ApiClient) {
     passDay: (date: string, feeDiffersOnly = false) =>
       run(() => api.get<PassDayRecord>(`${admin}/passes${q({ date, feeDiffers: feeDiffersOnly ? 'true' : undefined })}`)),
 
-    /**
-     * The vehicles that had a pass on any of the last VEHICLE_DAYS days (today included), by registration. The
-     * server has no vehicle list for the admin; registration and type are those of the vehicle's latest pass.
-     */
-    recentVehicles: (today: string) =>
-      run(async () => {
-        const days = await Promise.all(Array.from({ length: VEHICLE_DAYS }, (_, i) => api.get<PassDayRecord>(`${admin}/passes${q({ date: addDays(today, -i) })}`)));
-        const latest = new Map<string, AdminPass>();
-        for (const pass of days.flatMap((d) => d.passes)) {
-          const seen = latest.get(pass.vehicleId);
-          if (!seen || Date.parse(pass.deviceCreatedAt) > Date.parse(seen.deviceCreatedAt)) latest.set(pass.vehicleId, pass);
-        }
-        return [...latest.values()]
-          .map<SeenVehicle>((p) => ({ id: p.vehicleId, regNo: p.regNoSnapshot, vehicleTypeId: p.vehicleTypeId, vehicleTypeName: p.vehicleTypeNameSnapshot }))
-          .sort((a, b) => a.regNo.localeCompare(b.regNo));
-      }),
+    /** Every vehicle, active or not, by registration; `search` matches inside the registration (case, spaces and punctuation ignored). */
+    vehicles: (search?: string) => run(() => api.get<AdminVehicle[]>(`${admin}/vehicles${q({ q: search?.trim() || undefined })}`)),
 
     /** `updatedAt` is the pass's last one: the server answers 409 when it has moved on. */
     editPass: (id: string, changes: PassChanges, reason: string, updatedAt: string) =>

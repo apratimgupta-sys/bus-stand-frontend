@@ -179,6 +179,27 @@ describe('admin pass correction', () => {
     expect(putCalls()[1]?.body).toMatchObject({ feePaise: 15000, updatedAt: '2026-12-03T10:00:00.000009+00:00' });
   });
 
+  it('a conflict on a pass reloads the shift summary; so does a saved correction', async () => {
+    setViewport(1200);
+    renderAdmin(passUrl());
+    await screen.findByLabelText(p.reasonLabel);
+    await screen.findByTestId('shift-evening');
+    const shifts = () => server.callsTo('GET', '/api/admin/shifts').length;
+    const before = shifts();
+    server.state.passes.find((x) => x.id === PASS.p2)!.updatedAt = '2026-12-03T10:00:00.000009+00:00';
+    type(screen.getByLabelText(p.feeLabel), '150');
+    type(reasonField(), 'Fee list fee applies');
+    click(button(p.save));
+    await screen.findByText(p.conflict);
+    await waitFor(() => expect(shifts()).toBeGreaterThan(before));
+    // the figure the admin sees follows the server
+    server.state.passes.find((x) => x.id === PASS.p2)!.feePaise = 20000;
+    const mid = shifts();
+    type(screen.getByLabelText(p.feeLabel), '150');
+    click(button(p.save));
+    await waitFor(() => expect(shifts()).toBeGreaterThan(mid));
+  });
+
   it('a voided pass is history only', async () => {
     await openEdit(PASS.p3);
     expect(screen.getByText(p.alreadyVoided)).toBeInTheDocument();
@@ -230,13 +251,42 @@ describe('manage: vehicles', () => {
     return view;
   }
 
-  it('is a tab next to Buses and lists the vehicles that had passes lately', async () => {
+  it('is a tab next to Buses and lists every vehicle, including inactive ones and ones with no recent pass', async () => {
     await openTab();
     expect(screen.getByRole('tab', { name: m.tabVehicles })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('JH02BB2222')).toBeInTheDocument();
     expect(screen.getByText('JH03TT3333')).toBeInTheDocument();
-    expect(screen.getByText('Bus (interstate)')).toBeInTheDocument();
-    expect(server.callsTo('GET', '/api/admin/passes').map((c) => c.query.get('date'))).toContain('2026-11-27'); // 7 days back
+    expect(screen.getByText('JH04GG4444')).toBeInTheDocument();
+    expect(screen.getByText(`Goods vehicle · ${m.deactivated}`)).toBeInTheDocument();
+    expect(server.callsTo('GET', '/api/admin/vehicles')[0]?.query.has('q')).toBe(false);
+    expect(server.callsTo('GET', '/api/admin/passes')).toHaveLength(0);
+  });
+
+  it('searches by registration, ignoring case and spaces', async () => {
+    await openTab();
+    type(screen.getByLabelText(m.vehicleSearch), 'jh 04 gg');
+    await waitFor(() => {
+      expect(screen.queryByText('JH01CC1111')).toBeNull();
+      expect(screen.getByText('JH04GG4444')).toBeInTheDocument();
+    });
+    expect(server.callsTo('GET', '/api/admin/vehicles').at(-1)?.query.get('q')).toBe('jh 04 gg');
+    type(screen.getByLabelText(m.vehicleSearch), 'zzzz');
+    expect(await screen.findByText(m.noVehicles)).toBeInTheDocument();
+  });
+
+  it('the editor starts on the vehicle\'s real type, not a pass snapshot', async () => {
+    server.state.vehicles.find((v) => v.id === PASS.veh1)!.vehicleTypeId = VT.goods; // its passes still say Car
+    await openTab();
+    click(button(`${m.edit} JH01CC1111`));
+    expect(screen.getByRole('radio', { name: 'Goods vehicle' })).toBeChecked();
+  });
+
+  it('can edit a deactivated vehicle', async () => {
+    await openTab();
+    click(button(`${m.edit} JH04GG4444`));
+    type(screen.getByLabelText(m.regLabel), 'JH04GG0000');
+    click(button(m.saveChanges));
+    await waitFor(() => expect(server.callsTo('PUT', `/api/admin/vehicles/${PASS.vehOld}`)).toHaveLength(1));
   });
 
   it('changes a vehicle\'s type and registration', async () => {

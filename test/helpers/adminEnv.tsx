@@ -47,6 +47,7 @@ export const PASS = {
   veh1: '0193a000-0000-7000-8000-0000000000e1',
   veh2: '0193a000-0000-7000-8000-0000000000e2',
   veh3: '0193a000-0000-7000-8000-0000000000e3',
+  vehOld: '0193a000-0000-7000-8000-0000000000e4',
 };
 
 /** The fee list and a day of passes: p1 morning car (fee ok), p2 evening bus (fee differs), p3 evening tempo (voided). */
@@ -58,6 +59,7 @@ export function seedV2(server: FakeAdminServer): void {
     { id: PASS.veh1, regNo: 'JH01CC1111', vehicleTypeId: VT.car, isActive: true },
     { id: PASS.veh2, regNo: 'JH02BB2222', vehicleTypeId: VT.busInter, isActive: true },
     { id: PASS.veh3, regNo: 'JH03TT3333', vehicleTypeId: VT.tempo, isActive: true },
+    { id: PASS.vehOld, regNo: 'JH04GG4444', vehicleTypeId: VT.goods, isActive: false }, // no pass at all, deactivated
   );
   const base = { officerId: IDS.offA, officerNameSnapshot: 'Rakesh Kumar', businessDate: TODAY, isVoided: false, voidReason: null };
   s.passes.push(

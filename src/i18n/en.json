@@ -208,11 +208,10 @@
       "noBuses": "No buses yet",
       "noNames": "No names yet",
       "tabVehicles": "Vehicles",
-      "vehicleLine": "{{type}}",
-      "noVehicles": "No vehicles seen in the last 7 days of passes",
+      "noVehicles": "No vehicles found",
       "vehicleConflict": "That registration is already used by another vehicle.",
       "vehicleInvalid": "Enter a registration of up to {{max}} characters.",
-      "vehiclesHint": "Vehicles that had a pass in the last 7 days. The type shown is from the latest pass."
+      "vehicleSearch": "Search registration"
     },
     "signOut": "Sign out",
     "back": "Back",

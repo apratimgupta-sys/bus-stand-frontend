@@ -1,5 +1,5 @@
 import { t } from 'i18next';
-import type { ReactNode } from 'react';
+import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { InstallBanner } from '@/components/InstallBanner';
 import { ModuleSwitch, type Module } from '@/components/ModuleSwitch';
@@ -11,6 +11,11 @@ import { useAdminDate } from './adminDate';
 import { RejectedBanner } from './RejectedBanner';
 import { ShiftSummary } from './ShiftSummary';
 
+const RefreshShifts = createContext<() => void>(() => {});
+
+/** Reloads the shift summary of the Daily record on screen (a no-op where there is none). Call it after any change to records. */
+export const useRefreshShifts = (): (() => void) => useContext(RefreshShifts);
+
 /** `/admin` for Ticket Entries, `/admin/passes` for Vehicle Pass, each with the day (and the pass filter). */
 export const dayPath = (module: Module, date: string, extra = ''): string => `${module === 'pass' ? '/admin/passes' : '/admin'}?date=${date}${extra}`;
 
@@ -21,6 +26,8 @@ export const dayPath = (module: Module, date: string, extra = ''): string => `${
 export function DayShell({ module, extra = '', children }: { module: Module; extra?: string; children: ReactNode }) {
   const { date, today } = useAdminDate();
   const navigate = useNavigate();
+  const [shiftsVersion, setShiftsVersion] = useState(0);
+  const refreshShifts = useCallback(() => setShiftsVersion((n) => n + 1), []);
   const go = (d: string) => void navigate(dayPath(module, d, extra));
   return (
     <main className="ds-root app-screen">
@@ -46,8 +53,8 @@ export function DayShell({ module, extra = '', children }: { module: Module; ext
         <InstallBanner />
         <AdminNotices />
         <RejectedBanner date={date} />
-        <ShiftSummary date={date} today={today} />
-        {children}
+        <ShiftSummary date={date} today={today} version={shiftsVersion} />
+        <RefreshShifts.Provider value={refreshShifts}>{children}</RefreshShifts.Provider>
       </div>
     </main>
   );

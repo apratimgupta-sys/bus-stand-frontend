@@ -1,11 +1,10 @@
 import { t } from 'i18next';
-import { useCallback, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { createFeesApi, type FeeType } from '@/api/feesApi';
 import { useServices } from '@/app/services';
 import { TypeRadios } from '@/components/TypeRadios';
-import { istDate } from '@/core/businessDate';
 import { MAX_REG_NO } from '@/core/limits';
-import type { SeenVehicle } from '@/repos/adminRepo';
+import type { AdminVehicle } from '@/repos/adminRepo';
 import { useAdminLoad, useAdminRepo } from '@/state/useAdmin';
 import { LoadGate } from './LoadGate';
 import { OfflineNotice } from './OfflineNotice';
@@ -18,9 +17,9 @@ function VehicleEditor({
   onSaved,
   onCancel,
 }: {
-  vehicle: SeenVehicle;
+  vehicle: AdminVehicle;
   types: FeeType[];
-  onSaved: (v: SeenVehicle) => void;
+  onSaved: (v: AdminVehicle) => void;
   onCancel: () => void;
 }) {
   const repo = useAdminRepo();
@@ -41,7 +40,7 @@ function VehicleEditor({
     if (Object.keys(changes).length === 0) return onCancel();
     save(
       () => repo.updateVehicle(vehicle.id, changes),
-      (saved) => onSaved({ ...vehicle, regNo: saved.regNo, vehicleTypeId: saved.vehicleTypeId, vehicleTypeName: types.find((ty) => ty.id === saved.vehicleTypeId)?.name ?? vehicle.vehicleTypeName }),
+      onSaved,
       { conflict: t('admin.manage.vehicleConflict'), validation: t('admin.manage.vehicleInvalid', { max: MAX_REG_NO }) },
     );
   }
@@ -91,35 +90,51 @@ function VehicleEditor({
   );
 }
 
-/** Vehicles of the Vehicle Pass module: change the type or the registration. Separate from Buses. */
+/** Vehicles of the Vehicle Pass module, active or not: search by registration, change the type or the registration. Separate from Buses. */
 export function VehiclesTab() {
   const repo = useAdminRepo();
   const { auth } = useServices();
   const api = useMemo(() => createFeesApi(auth.api), [auth.api]);
-  const today = istDate(new Date());
-  const loadVehicles = useCallback(() => repo.recentVehicles(today), [repo, today]);
+  const [text, setText] = useState('');
+  const [search, setSearch] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(text), 250);
+    return () => clearTimeout(timer);
+  }, [text]);
+  const loadVehicles = useCallback(() => repo.vehicles(search), [repo, search]);
   const loadTypes = useCallback(() => api.list(), [api]);
   const vehicles = useAdminLoad(loadVehicles);
   const types = useAdminLoad(loadTypes);
   const [editing, setEditing] = useState<string | null>(null);
+  const searchId = useId();
 
   return (
-    <LoadGate state={vehicles.state} onRetry={vehicles.reload}>
-      {(list) => (
-        <LoadGate state={types.state} onRetry={types.reload}>
-          {(fees) =>
-            list.length === 0 ? (
-              <p className="ds-field__hint app-empty">{t('admin.manage.noVehicles')}</p>
-            ) : (
-              <>
-                <p className="ds-field__hint">{t('admin.manage.vehiclesHint')}</p>
+    <>
+      <div className="ds-field">
+        <label htmlFor={searchId} className="ds-label">
+          {t('admin.manage.vehicleSearch')}
+        </label>
+        <input id={searchId} className="ds-input" type="search" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />
+      </div>
+      <LoadGate state={vehicles.state} onRetry={vehicles.reload}>
+        {(list) => (
+          <LoadGate state={types.state} onRetry={types.reload}>
+            {(fees) =>
+              list.length === 0 ? (
+                <p className="ds-field__hint app-empty">{t('admin.manage.noVehicles')}</p>
+              ) : (
                 <ul className="ds-list app-plain">
                   {list.map((v) => (
                     <li key={v.id} className="app-item">
                       <div className="ds-row">
                         <span className="ds-row__main">
                           <span className="ds-row__title">{v.regNo}</span>
-                          <span className="ds-row__meta">{t('admin.manage.vehicleLine', { type: v.vehicleTypeName })}</span>
+                          <span className="ds-row__meta">
+                            {t('admin.manage.busLine', {
+                              type: fees.types.find((ty) => ty.id === v.vehicleTypeId)?.name ?? '',
+                              status: t(v.isActive ? 'admin.manage.active' : 'admin.manage.deactivated'),
+                            })}
+                          </span>
                         </span>
                         <button
                           type="button"
@@ -145,11 +160,11 @@ export function VehiclesTab() {
                     </li>
                   ))}
                 </ul>
-              </>
-            )
-          }
-        </LoadGate>
-      )}
-    </LoadGate>
+              )
+            }
+          </LoadGate>
+        )}
+      </LoadGate>
+    </>
   );
 }
