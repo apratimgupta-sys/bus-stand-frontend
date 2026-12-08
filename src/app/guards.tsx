@@ -33,6 +33,13 @@ export function RequireRole({ role }: { role: 'officer' | 'admin' }) {
   return <Outlet />;
 }
 
+/** Screens both roles use (Settings): signed out or expired -> /login. */
+export function RequireSignedIn() {
+  const state = useSessionStore((s) => s.state);
+  if (state !== 'officer' && state !== 'admin') return <Navigate to="/login" replace />;
+  return <Outlet />;
+}
+
 /** Counter screens other than /duty need an officer on duty. Checked again on every navigation. */
 export function RequireDuty() {
   const { duty } = useServices();

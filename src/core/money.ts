@@ -29,3 +29,12 @@ export function parseRupeesToPaise(s: string): number | null {
   const paise = Number((m[1] ?? '').replace(/,/g, '')) * 100 + Number((m[2] ?? '').padEnd(2, '0') || 0);
   return Number.isSafeInteger(paise) ? paise : null;
 }
+
+/** Whole paise -> "₹60", or "₹60.50" when there are paise (no space, no padding): "Upcoming: ₹60 from 15 Dec". */
+export function formatRupeesShort(paise: number): string {
+  const sign = paise < 0 ? '-' : '';
+  const abs = Math.abs(paise);
+  const rest = abs % 100;
+  const rupees = groupIndian(String(Math.floor(abs / 100)));
+  return `${sign}${RUPEE}${rupees}${rest === 0 ? '' : `.${String(rest).padStart(2, '0')}`}`;
+}

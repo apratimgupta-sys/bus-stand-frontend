@@ -38,7 +38,12 @@ export default function TodayScreen() {
       <ScreenHeader title={t('counter.todayTitle', { date: dayMonth(day.date) })} badge={<SyncBadge />}>
         <div className="app-header-row">
           {officer && <DutyLink name={officer.name} />}
-          <SignOutButton />
+          <div className="app-inline">
+            <Link to="/settings" className="ds-btn ds-btn--secondary ds-btn--sm">
+              {t('settings.link')}
+            </Link>
+            <SignOutButton />
+          </div>
         </div>
       </ScreenHeader>
 

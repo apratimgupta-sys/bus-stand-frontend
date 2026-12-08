@@ -1,0 +1,140 @@
+import { t } from 'i18next';
+import { useCallback, useState } from 'react';
+import { Icon } from '@/components/Icon';
+import { formatPaise } from '@/core/money';
+import type { ShiftRow } from '@/repos/adminRepo';
+import { useAdminLoad, useAdminRepo } from '@/state/useAdmin';
+import { DepositForm } from './DepositForm';
+
+const signed = (paise: number): string => `${paise < 0 ? '−' : '+'}${formatPaise(Math.abs(paise))}`;
+
+/** Difference = deposit − expected: short is danger, excess is warn, zero is settled; no deposit is neutral. */
+function Difference({ row }: { row: ShiftRow }) {
+  const d = row.differencePaise;
+  if (row.deposit === null || d === null) {
+    return (
+      <div className="ds-shift__diff ds-shift__diff--neutral">
+        <span>{t('admin.shift.notDeposited')}</span>
+      </div>
+    );
+  }
+  const [tone, text] =
+    d === 0
+      ? (['ok', t('admin.shift.settled')] as const)
+      : d < 0
+        ? (['danger', t('admin.shift.short', { amount: formatPaise(-d) })] as const)
+        : (['warn', t('admin.shift.excess', { amount: formatPaise(d) })] as const);
+  return (
+    <div className={`ds-shift__diff ds-shift__diff--${tone}`} data-testid="shift-difference">
+      <span>{t('admin.shift.difference')}</span>
+      <span>{text}</span>
+    </div>
+  );
+}
+
+function ShiftCard({ row, date, today, onChanged }: { row: ShiftRow; date: string; today: string; onChanged: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const changed = row.changedSinceDepositPaise;
+  return (
+    <section className="app-stack app-stack--tight" data-testid={`shift-${row.shift}`}>
+      <div className="ds-shift">
+        <div className="ds-shift__head">
+          <h3 className="ds-shift__title">{t(`pass.${row.shift}`)}</h3>
+          <span>
+            <span className="ds-field__hint">{t('admin.shift.expected')} </span>
+            <span className="ds-shift__expected" data-testid="shift-expected">
+              {formatPaise(row.expectedPaise)}
+            </span>
+          </span>
+        </div>
+        <div className="ds-shift__row ds-shift__row--part" data-testid="shift-tickets">
+          <span>{t('admin.shift.tickets')}</span>
+          <b>{formatPaise(row.ticketsPaise)}</b>
+        </div>
+        <div className="ds-shift__row ds-shift__row--part" data-testid="shift-passes">
+          <span>{t('admin.shift.passes')}</span>
+          <b>{formatPaise(row.passesPaise)}</b>
+        </div>
+        {row.deposit && (
+          <>
+            <div className="ds-shift__row ds-shift__row--total" data-testid="shift-deposited">
+              <span>{t('admin.shift.deposited')}</span>
+              <b>{formatPaise(row.deposit.amountPaise)}</b>
+            </div>
+            {row.deposit.note && (
+              <div className="ds-shift__row">
+                <span>{t('admin.shift.noteLine', { note: row.deposit.note })}</span>
+              </div>
+            )}
+          </>
+        )}
+        <Difference row={row} />
+        {changed !== null && changed !== 0 && <p className="ds-shift__changed">{t('admin.shift.changed', { amount: signed(changed) })}</p>}
+      </div>
+      {notice && (
+        <p className="ds-field__hint" role="status">
+          {notice}
+        </p>
+      )}
+      {editing ? (
+        <DepositForm
+          date={date}
+          today={today}
+          row={row}
+          onCancel={() => setEditing(false)}
+          onSaved={() => {
+            setEditing(false);
+            setNotice(null);
+            onChanged();
+          }}
+          onConflict={() => {
+            setEditing(false);
+            setNotice(t('admin.shift.exists'));
+            onChanged();
+          }}
+        />
+      ) : (
+        <button type="button" className="ds-btn ds-btn--secondary ds-btn--block" onClick={() => setEditing(true)}>
+          {t(row.deposit ? 'admin.shift.correct' : 'admin.shift.record')}
+        </button>
+      )}
+    </section>
+  );
+}
+
+/** Morning and Evening for one day: expected (tickets + vehicle passes), deposited, difference. Admin only. */
+export function ShiftSummary({ date, today }: { date: string; today: string }) {
+  const repo = useAdminRepo();
+  const load = useCallback(() => repo.shifts(date), [repo, date]);
+  const { state, reload, refresh } = useAdminLoad(load);
+  return (
+    <section className="app-stack app-stack--tight" aria-labelledby="shift-summary-title">
+      <h2 id="shift-summary-title" className="app-sectiontitle">
+        {t('admin.shift.title')}
+      </h2>
+      {state.status === 'loading' && (
+        <p className="ds-field__hint app-empty" role="status">
+          {t('admin.loading')}
+        </p>
+      )}
+      {state.status === 'failed' && (
+        // Its own words: the day's list beside it already says "needs internet", once.
+        <div className="ds-banner ds-banner--neutral app-notice" role="status">
+          <Icon name="info" />
+          <span className="app-grow">{t('admin.shift.notLoaded')}</span>
+          <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={reload}>
+            {t('admin.shift.tryAgain')}
+          </button>
+        </div>
+      )}
+      {state.status === 'ready' && (
+        <div className="app-shifts">
+          {state.data.shifts.map((row) => (
+            <ShiftCard key={`${state.data.date}-${row.shift}`} row={row} date={state.data.date} today={today} onChanged={refresh} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

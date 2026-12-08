@@ -662,3 +662,35 @@ body,
   margin: 0;
   accent-color: var(--accent);
 }
+
+/* Buttons and links side by side */
+.app-inline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Shift summary: one card per shift, side by side from 960px */
+.app-shifts {
+  display: grid;
+  gap: var(--space-3);
+}
+@media (min-width: 960px) {
+  .app-shifts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* A checkbox with its words beside it (the fee-differs filter) */
+.app-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+  min-height: var(--control-md);
+}
+.app-check input {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  accent-color: var(--accent);
+}

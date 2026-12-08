@@ -6,12 +6,13 @@ import { BusesTab } from '@/components/admin/BusesTab';
 import { NamesTab } from '@/components/admin/NamesTab';
 import { PasswordTab } from '@/components/admin/PasswordTab';
 import { RejectedTab } from '@/components/admin/RejectedTab';
+import { VehiclesTab } from '@/components/admin/VehiclesTab';
 import { SegmentedControl } from '@/components/SegmentedControl';
 
-type Tab = 'buses' | 'officers' | 'rejected' | 'password';
-const isTab = (v: unknown): v is Tab => v === 'buses' || v === 'officers' || v === 'rejected' || v === 'password';
+type Tab = 'buses' | 'vehicles' | 'officers' | 'rejected' | 'password';
+const isTab = (v: unknown): v is Tab => v === 'buses' || v === 'vehicles' || v === 'officers' || v === 'rejected' || v === 'password';
 
-/** Buses, officer names, rejected uploads and the counter password (`/admin/manage/:tab`). */
+/** Buses, vehicles, officer names, rejected uploads and the counter password (`/admin/manage/:tab`). */
 export default function ManageScreen() {
   const { tab } = useParams();
   const navigate = useNavigate();
@@ -26,6 +27,7 @@ export default function ManageScreen() {
           label={t('admin.tabs')}
           segments={[
             { key: 'buses', label: t('admin.manage.tabBuses') },
+            { key: 'vehicles', label: t('admin.manage.tabVehicles') },
             { key: 'officers', label: t('admin.manage.tabNames') },
             { key: 'rejected', label: t('admin.manage.tabRejected') },
             { key: 'password', label: t('admin.manage.tabPassword') },
@@ -35,6 +37,7 @@ export default function ManageScreen() {
         />
         <div role="tabpanel" className="app-manage app-stack">
           {tab === 'buses' && <BusesTab />}
+          {tab === 'vehicles' && <VehiclesTab />}
           {tab === 'officers' && <NamesTab />}
           {tab === 'rejected' && <RejectedTab />}
           {tab === 'password' && <PasswordTab />}
