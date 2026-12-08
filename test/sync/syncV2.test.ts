@@ -13,7 +13,7 @@ import { createVehicleRepo } from '@/repos/vehicleRepo';
 import { useSessionStore } from '@/state/session';
 import { createOutbox } from '@/sync/outbox';
 import { applyPushResults, buildPushRequest, createSyncEngine, ingestPull } from '@/sync/syncEngine';
-import type { PullFeeRow, PullResponse, ServerEntry, ServerPass } from '@/sync/types';
+import type { PullFeeRow, PullResponse, PullVehicle, ServerEntry, ServerPass } from '@/sync/types';
 import { VT, seedFees, seedTypes } from '../helpers/feeFixtures';
 import { BASE, createFakeSyncServer } from '../helpers/fakeSyncServer';
 import { fakeClock, openTestDb, pending } from '../helpers/testDb';
@@ -504,7 +504,7 @@ describe('pull v2', () => {
 
   it('writes only the vehicles that changed; an unchanged list writes no vehicle row', async () => {
     const c = await setup();
-    const list = Array.from({ length: 300 }, (_, i) => ({
+    const list: PullVehicle[] = Array.from({ length: 300 }, (_, i) => ({
       id: `veh-${i}`,
       regNo: `JH01AA${String(i).padStart(4, '0')}`,
       vehicleTypeId: VT.car,
