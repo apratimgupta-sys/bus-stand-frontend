@@ -72,6 +72,8 @@
     "entryLine": "{{type}} · {{tickets}}",
     "ticketsCount_one": "{{count}} ticket",
     "ticketsCount_other": "{{count}} tickets",
+    "entryCount_one": "{{count}} entry",
+    "entryCount_other": "{{count}} entries",
     "busesCount_one": "{{count}} bus",
     "busesCount_other": "{{count}} buses",
     "colBus": "Bus",

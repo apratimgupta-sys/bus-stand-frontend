@@ -10,6 +10,7 @@ import { EntriesList } from '@/components/EntriesList';
 import { Icon } from '@/components/Icon';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SegmentedControl } from '@/components/SegmentedControl';
+import { ShiftTotals } from '@/components/ShiftTotals';
 import { SignOutButton } from '@/components/SignOutButton';
 import { StorageBanner } from '@/components/StorageBanner';
 import { SyncBadge } from '@/components/SyncBadge';
@@ -20,7 +21,10 @@ import { useDutyOfficer } from '@/state/useDutyOfficer';
 
 type View = 'entries' | 'bus';
 
-/** Today: day totals, the entries (or totals by bus) and the New entry button. `?view=bus` shows By bus. */
+/**
+ * Today: day totals and per-shift totals, the entries (or totals by bus) and the New entry button.
+ * `?view=bus` shows By bus.
+ */
 export default function TodayScreen() {
   const { db, duty } = useServices();
   const [params, setParams] = useSearchParams();
@@ -52,7 +56,19 @@ export default function TodayScreen() {
         <InstallBanner />
         <ClockBanner />
         <StorageBanner />
-        {day.view && (view === 'bus' ? <ByBusSummaries view={day.view} /> : <TotalsCard view={day.view} />)}
+        {day.view &&
+          (view === 'bus' ? (
+            <ByBusSummaries view={day.view} />
+          ) : (
+            <>
+              <TotalsCard view={day.view} />
+              <ShiftTotals
+                rows={day.view.byShift.map((r) => ({ shift: r.shift, count: r.entryCount, amountPaise: r.amountPaise }))}
+                countLabel={(count) => t('counter.entryCount', { count })}
+                testIdPrefix="entry-shift"
+              />
+            </>
+          ))}
         <SegmentedControl<View>
           label={t('counter.today')}
           segments={[

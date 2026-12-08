@@ -1,7 +1,7 @@
 import { istDate } from '@/core/businessDate';
 import { DayLockedError, NotFoundError, ValidationError } from '@/core/errors';
 import { newId } from '@/core/ids';
-import { shiftOf } from '@/core/shift';
+import { SHIFTS, isShift, shiftOf, type Shift } from '@/core/shift';
 import type { BusStandDb } from '@/db/client';
 import { runTx } from '@/db/runTx';
 import type { Bus, Entry, Officer } from '@/db/schema';
@@ -40,6 +40,14 @@ export interface DayView {
   amountPaise: number;
   /** Highest amount first. */
   byBus: BusTotal[];
+  /** Always both shifts, morning first (voided entries left out). */
+  byShift: EntryShiftTotal[];
+}
+
+export interface EntryShiftTotal {
+  shift: Shift;
+  entryCount: number;
+  amountPaise: number;
 }
 
 export function createEntryRepo(db: BusStandDb, now: () => Date = () => new Date()) {
@@ -193,12 +201,22 @@ export function createEntryRepo(db: BusStandDb, now: () => Date = () => new Date
         g.amountPaise += e.amountPaise;
         groups.set(e.busId, g);
       }
+      const byShift = new Map<Shift, EntryShiftTotal>(SHIFTS.map((s) => [s, { shift: s, entryCount: 0, amountPaise: 0 }]));
+      for (const e of live) {
+        // A row written by an older tab may lack its shift: take it from its device time.
+        const total = byShift.get(isShift(e.shift) ? e.shift : shiftOf(new Date(e.deviceCreatedAt)));
+        if (total) {
+          total.entryCount += 1;
+          total.amountPaise += e.amountPaise;
+        }
+      }
       return {
         entries: rows,
         entryCount: live.length,
         tickets: live.reduce((s, e) => s + e.tickets, 0),
         amountPaise: live.reduce((s, e) => s + e.amountPaise, 0),
         byBus: [...groups.values()].sort((a, b) => b.amountPaise - a.amountPaise),
+        byShift: [...byShift.values()],
       };
     },
   };

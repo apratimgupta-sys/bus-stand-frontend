@@ -49,6 +49,38 @@ describe('Today screen', () => {
     expect(screen.getByRole('link', { name: en.counter.newEntry })).toHaveAttribute('href', '/entry/new');
   });
 
+  it('shows Morning and Evening totals (entries and amount), voided entries left out', async () => {
+    const db = openTestDb();
+    const env = await counterEnv(db);
+    vi.setSystemTime(new Date('2026-12-03T03:00:00Z')); // 08:30 IST, morning
+    await env.entries.create({ busId: env.inter.id, officerId: env.officer.id, tickets: 10, amountPaise: 300000 });
+    vi.setSystemTime(new Date('2026-12-03T07:29:59Z')); // 12:59:59 IST, still morning
+    await env.entries.create({ busId: env.intra.id, officerId: env.officer.id, tickets: 2, amountPaise: 50050 });
+    vi.setSystemTime(new Date('2026-12-03T07:30:00Z')); // 13:00 IST, evening
+    await env.entries.create({ busId: env.inter.id, officerId: env.officer.id, tickets: 5, amountPaise: 150000 });
+    const voided = await env.entries.create({ busId: env.inter.id, officerId: env.officer.id, tickets: 9, amountPaise: 999900 });
+    await env.entries.voidEntry(voided.id, 'Entered twice', env.officer.id);
+    vi.setSystemTime(new Date(NOW));
+    renderApp('/', { db });
+
+    const morning = await screen.findByTestId('entry-shift-morning');
+    expect(within(morning).getByText(en.pass.morning)).toBeInTheDocument();
+    expect(within(morning).getByText('2 entries')).toBeInTheDocument();
+    expect(within(morning).getByText('₹ 3,500.50')).toBeInTheDocument();
+    const evening = screen.getByTestId('entry-shift-evening');
+    expect(within(evening).getByText(en.pass.evening)).toBeInTheDocument();
+    expect(within(evening).getByText('1 entry')).toBeInTheDocument();
+    expect(within(evening).getByText('₹ 1,500.00')).toBeInTheDocument();
+  });
+
+  it('shows both shifts at zero before any entry', async () => {
+    await setup();
+    const morning = await screen.findByTestId('entry-shift-morning');
+    expect(within(morning).getByText('0 entries')).toBeInTheDocument();
+    expect(within(morning).getByText('₹ 0.00')).toBeInTheDocument();
+    expect(within(screen.getByTestId('entry-shift-evening')).getByText('0 entries')).toBeInTheDocument();
+  });
+
   it('lists entries newest first with time, type, tickets, amount and status', async () => {
     const db = openTestDb();
     const env = await counterEnv(db);

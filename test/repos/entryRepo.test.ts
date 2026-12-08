@@ -263,11 +263,34 @@ describe('entryRepo.getDay', () => {
     ]);
   });
 
+  it('byShift: the stored shift, or the device time for a row an older tab wrote without one', async () => {
+    const s = await setup(); // 10:00 IST
+    const a = await s.entries.create({ busId: s.busA.id, officerId: s.off.id, tickets: 1, amountPaise: 100 });
+    const b = await s.entries.create({ busId: s.busA.id, officerId: s.off.id, tickets: 1, amountPaise: 200 });
+    await s.db.entries.update(a.id, { shift: 'evening' }); // as the server filed it
+    await s.db.entries.update(b.id, { shift: undefined as never }); // written by a stale tab
+    const { byShift } = await s.entries.getDay('2026-12-03');
+    expect(byShift).toEqual([
+      { shift: 'morning', entryCount: 1, amountPaise: 200 },
+      { shift: 'evening', entryCount: 1, amountPaise: 100 },
+    ]);
+  });
+
   it('only returns the requested date', async () => {
     const s = await setup();
     await s.entries.create({ busId: s.busA.id, officerId: s.off.id, tickets: 1, amountPaise: 1 });
     const day = await s.entries.getDay('2026-12-02');
-    expect(day).toEqual({ entries: [], entryCount: 0, tickets: 0, amountPaise: 0, byBus: [] });
+    expect(day).toEqual({
+      entries: [],
+      entryCount: 0,
+      tickets: 0,
+      amountPaise: 0,
+      byBus: [],
+      byShift: [
+        { shift: 'morning', entryCount: 0, amountPaise: 0 },
+        { shift: 'evening', entryCount: 0, amountPaise: 0 },
+      ],
+    });
   });
 });
 
