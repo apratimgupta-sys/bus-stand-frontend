@@ -8,9 +8,22 @@ import { LoadGate } from './LoadGate';
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** The registration or name in the payload, else the tickets and amount, else nothing to show. */
+/** A vehicle pass: the fee charged and when, else the void reason (sync contract 7.1 payloads). */
+function passLine(p: Record<string, unknown>): string | null {
+  if (typeof p.feePaise === 'number') {
+    const at = typeof p.deviceCreatedAt === 'string' ? new Date(p.deviceCreatedAt) : null;
+    return at && !Number.isNaN(at.getTime())
+      ? t('admin.rejected.passDetail', { fee: formatPaise(p.feePaise), when: dayMonthTime(at) })
+      : t('admin.rejected.passFee', { fee: formatPaise(p.feePaise) });
+  }
+  if (typeof p.voidReason === 'string' && p.voidReason.trim()) return t('admin.rejected.voidDetail', { reason: p.voidReason.trim() });
+  return null;
+}
+
+/** The registration or name in the payload, else the tickets and amount (or a pass's fee), else nothing to show. */
 function detailLine(item: RejectedItem): string {
   const p = item.payload;
+  if (item.kind === 'pass') return passLine(p) ?? t('admin.rejected.noDetail');
   if (typeof p.regNo === 'string') return p.regNo;
   if (typeof p.name === 'string') return p.name;
   if (typeof p.tickets === 'number' && typeof p.amountPaise === 'number') {
@@ -27,6 +40,7 @@ function Card({ item }: { item: RejectedItem }) {
         <span className="app-flag app-flag--code">{item.code}</span>
       </div>
       <span>{detailLine(item)}</span>
+      {item.kind === 'pass' && item.op === 'create' && <span className="ds-field__hint">{t('admin.rejected.passNotCounted')}</span>}
       <span className="ds-field__hint">{t('admin.rejected.deviceLine', { when: dayMonthTime(new Date(item.at)), device: item.deviceId.slice(-4) })}</span>
     </li>
   );

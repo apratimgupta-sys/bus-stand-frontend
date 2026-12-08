@@ -526,6 +526,27 @@ describe('admin manage', () => {
     expect(calls('GET', '/api/admin/rejected-items')[0]?.query.toString()).toBe(''); // everything the server keeps
   });
 
+  it('Rejected tab shows vehicles and vehicle passes readably', async () => {
+    const dev = '0193abcd-ef01-7000-8000-00000000a1b2';
+    server.state.rejected.push(
+      { id: 1, itemId: 'veh-1', kind: 'vehicle', op: 'create', code: 'VALIDATION', deviceId: dev, payload: { id: 'veh-1', regNo: 'JH 01 BAD', vehicleTypeId: 'vt-car' }, at: '2026-12-03T08:30:00Z' },
+      { id: 2, itemId: 'pass-1', kind: 'pass', op: 'create', code: 'VALIDATION', deviceId: dev, payload: { op: 'create', id: 'pass-1', vehicleId: 'veh-1', officerId: 'o1', vehicleTypeId: 'vt-car', feePaise: 5000, deviceCreatedAt: '2026-12-03T08:00:00.000Z' }, at: '2026-12-03T08:30:00Z' },
+      { id: 3, itemId: 'pass-2', kind: 'pass', op: 'void', code: 'DAY_LOCKED', deviceId: dev, payload: { op: 'void', id: 'pass-2', voidReason: 'Entered twice' }, at: '2026-12-03T08:30:00Z' },
+    );
+    renderAdmin('/admin/manage/rejected');
+    const vehicle = within(await screen.findByTestId('rejected-1'));
+    expect(vehicle.getByText(a.rejected.titleVehicleCreate)).toBeInTheDocument();
+    expect(vehicle.getByText('JH 01 BAD')).toBeInTheDocument();
+    const pass = within(screen.getByTestId('rejected-2'));
+    expect(pass.getByText(a.rejected.titlePassCreate)).toBeInTheDocument();
+    expect(pass.getByText('Fee ₹ 50.00 · 3 Dec, 13:30')).toBeInTheDocument();
+    expect(pass.getByText(a.rejected.passNotCounted)).toBeInTheDocument();
+    const voided = within(screen.getByTestId('rejected-3'));
+    expect(voided.getByText(a.rejected.titlePassVoid)).toBeInTheDocument();
+    expect(voided.getByText('Void reason: Entered twice')).toBeInTheDocument();
+    expect(voided.queryByText(a.rejected.passNotCounted)).toBeNull();
+  });
+
   it('Rejected tab says so when there are none', async () => {
     renderAdmin('/admin/manage/rejected');
     expect(await screen.findByText(a.rejected.empty)).toBeInTheDocument();
