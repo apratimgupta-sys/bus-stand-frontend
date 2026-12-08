@@ -47,4 +47,18 @@ describe('database versionchange', () => {
     await newer.delete();
     vi.unstubAllGlobals();
   });
+
+  it('in a service worker (no location.reload) it closes the connection and does not throw', async () => {
+    vi.stubGlobal('location', {}); // a WorkerLocation has no reload
+    const name = `vc-sw-${Date.now()}`;
+    const old = openDb(name);
+    await old.open();
+    const newer = new Dexie(name);
+    newer.version(3).stores({ kv: 'key' });
+    await expect(newer.open()).resolves.toBeDefined();
+    expect(old.isOpen()).toBe(false);
+    newer.close();
+    await newer.delete();
+    vi.unstubAllGlobals();
+  });
 });
