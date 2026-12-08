@@ -119,6 +119,9 @@ export default function NewPassScreen() {
     setBusy(true);
     setFailed(null);
     setSaved(false);
+    // After a plain Save the screen is left: the guard stays held until it unmounts, because the
+    // navigation runs in a transition and the old form can still take a second tap meanwhile.
+    let leaving = false;
     try {
       await passes.create({ vehicleId: vehicle.id, officerId: officer.id });
       syncScheduler.nudge();
@@ -131,13 +134,16 @@ export default function NewPassScreen() {
           regInput.current?.focus();
         }
       } else {
+        leaving = true;
         void navigate('/pass', { replace: true });
       }
     } catch (e) {
       if (alive.current) setFailed(e instanceof ValidationError && e.field === NO_FEES ? 'noFees' : 'failed');
     } finally {
-      inFlight.current = false;
-      if (alive.current) setBusy(false);
+      if (!leaving) {
+        inFlight.current = false;
+        if (alive.current) setBusy(false);
+      }
     }
   }
 

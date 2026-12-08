@@ -28,7 +28,7 @@ type Failure = 'locked' | 'failed';
 
 /**
  * The entry form shared by New entry and Edit. `onSubmit` resolves when the entry is stored; with
- * `next` the form clears and stays, otherwise the caller leaves the screen.
+ * `next` the form clears and stays, otherwise the caller leaves the screen (the form stays busy until then).
  */
 export function EntryForm({
   title,
@@ -98,8 +98,12 @@ export function EntryForm({
     setBusy(true);
     setFailed(null);
     setSaved(false);
+    // After a plain Save the caller leaves the screen: the guard stays held until the form unmounts,
+    // because the navigation runs in a transition and the old form can still take a second tap meanwhile.
+    let leaving = false;
     try {
       await onSubmit({ busId: bus.id, tickets: tk.value, amountPaise: am.value }, next);
+      leaving = !next;
       if (next && alive.current) {
         setTickets('');
         setAmount('');
@@ -113,8 +117,10 @@ export function EntryForm({
       // After IST midnight the day is closed for good: retrying cannot work, so say so.
       if (alive.current) setFailed(e instanceof DayLockedError ? 'locked' : 'failed');
     } finally {
-      inFlight.current = false;
-      if (alive.current) setBusy(false);
+      if (!leaving) {
+        inFlight.current = false;
+        if (alive.current) setBusy(false);
+      }
     }
   }
 

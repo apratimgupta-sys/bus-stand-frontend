@@ -4,7 +4,8 @@ import en from '@/i18n/en.json';
 import { resetSyncForTests, syncScheduler } from '@/sync/syncScheduler';
 import { pathOf, renderApp } from '../helpers/counterEnv';
 import { doubleClick } from '../helpers/doubleClick';
-import { VT } from '../helpers/feeFixtures';
+import { holdNavigation } from '../helpers/holdNavigation';
+import { VT, seedFeeCache } from '../helpers/feeFixtures';
 import { passEnv } from '../helpers/passEnv';
 import { openTestDb } from '../helpers/testDb';
 
@@ -148,6 +149,28 @@ describe('New pass', () => {
     expect((await db.outbox.toArray()).filter((r) => r.kind === 'passCreate')).toHaveLength(1);
   });
 
+  it('a second tap after Save stored the pass, while the screen is still leaving, saves nothing', async () => {
+    const { db, router, container } = await open();
+    await pick('jh01', 'JH01CC1111');
+    const nav = holdNavigation(router);
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(nav.held).toHaveLength(1));
+    expect(await db.passes.count()).toBe(1);
+
+    // The form is still on screen: a tap (or Enter) must not store a second pass.
+    expect(saveBtn()).toBeDisabled();
+    fireEvent.submit(container.querySelector('form')!);
+    fireEvent.click(saveBtn());
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(await db.passes.count()).toBe(1);
+    expect((await db.outbox.toArray()).filter((r) => r.kind === 'passCreate')).toHaveLength(1);
+
+    await nav.release();
+    expect(pathOf(router)).toBe('/pass');
+  });
+
   it('a double tap on Save & next saves once', async () => {
     const { db } = await open();
     await pick('jh01', 'JH01CC1111');
@@ -175,5 +198,9 @@ describe('New pass', () => {
     expect(await db.passes.count()).toBe(0);
     expect(regField()).toHaveValue('jh01'); // the form is kept as it was
     expect(screen.getByTestId('pass-type')).toBeInTheDocument();
+    // the guard is released: once the fee list is back, Save works
+    await seedFeeCache(db);
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(db.passes.count()).resolves.toBe(1));
   });
 });

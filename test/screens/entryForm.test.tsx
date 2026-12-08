@@ -4,6 +4,7 @@ import en from '@/i18n/en.json';
 import { resetSyncForTests, syncScheduler } from '@/sync/syncScheduler';
 import { counterEnv, pathOf, renderApp } from '../helpers/counterEnv';
 import { doubleClick } from '../helpers/doubleClick';
+import { holdNavigation } from '../helpers/holdNavigation';
 import { openTestDb } from '../helpers/testDb';
 
 const nudge = vi.spyOn(syncScheduler, 'nudge');
@@ -78,6 +79,44 @@ describe('New entry', () => {
     expect(await db.entries.count()).toBe(1);
     expect((await db.outbox.toArray()).filter((r) => r.kind === 'entryCreate')).toHaveLength(outboxBefore + 1);
     expect(nudge).toHaveBeenCalledTimes(1);
+  });
+
+  it('a second tap after Save stored the entry, while the screen is still leaving, saves nothing', async () => {
+    const { db, router, container } = await open();
+    await fill('42', '100');
+    const nav = holdNavigation(router);
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(nav.held).toHaveLength(1));
+    expect(await db.entries.count()).toBe(1);
+
+    // The form is still on screen: a tap (or Enter) must not store a second entry.
+    expect(saveBtn()).toBeDisabled();
+    fireEvent.submit(container.querySelector('form')!);
+    fireEvent.click(saveBtn());
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(await db.entries.count()).toBe(1);
+    expect((await db.outbox.toArray()).filter((r) => r.kind === 'entryCreate')).toHaveLength(1);
+    expect(nudge).toHaveBeenCalledTimes(1);
+
+    await nav.release();
+    expect(pathOf(router)).toBe('/');
+  });
+
+  it('a failed save releases the guard: Save works again', async () => {
+    const { db, env, router } = await open();
+    await fill('42', '100');
+    const bus = (await db.buses.get(env.inter.id))!;
+    await db.buses.delete(bus.id); // the store refuses the entry once
+    fireEvent.click(saveBtn());
+    expect(await screen.findByText(en.entry.saveFailed)).toBeInTheDocument();
+    expect(await db.entries.count()).toBe(0);
+    await db.buses.put(bus);
+    expect(saveBtn()).toBeEnabled();
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(pathOf(router)).toBe('/'));
+    expect(await db.entries.count()).toBe(1);
   });
 
   it('double tap on Save & next saves once', async () => {
