@@ -676,6 +676,7 @@ export function createMockApi(opts: { now?: () => Date } = {}) {
         if (!reason || !Number.isInteger(body?.amountPaise)) return problem(route, 400, 'VALIDATION');
         d.amountPaise = body!.amountPaise as number;
         d.note = typeof body?.note === 'string' ? body.note : null;
+        d.expectedAtRecordingPaise = shiftRow(d.date, d.shift).expectedPaise; // re-snapshot, as the server (7.4)
         d.updatedAt = now().toISOString();
         return json(route, 200, d);
       }

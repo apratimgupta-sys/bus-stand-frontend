@@ -175,6 +175,19 @@ describe('shift summary: correct a deposit', () => {
     expect(server.callsTo('PUT', '/api/admin/deposits/dep-morning')[0]?.body).toEqual({ amountPaise: 105000, note: 'Bank slip 17', reason: 'Slip misread' });
   });
 
+  it('a correction clears "Changed since deposit" (the server re-snapshots the expected cash)', async () => {
+    server.state.deposits.push(deposit('morning', 100000, 100000)); // a ₹ 50.00 pass came in after the deposit
+    renderAdmin('/admin');
+    const m = await card('morning');
+    expect(m.getByText('Changed since deposit: +₹ 50.00')).toBeInTheDocument();
+    click(m.getByRole('button', { name: sh.correct }));
+    type(screen.getByLabelText(sh.amountLabel), '1050');
+    type(screen.getByLabelText(sh.reasonLabel), 'Late pass paid in');
+    click(screen.getByRole('button', { name: sh.save }));
+    await waitFor(() => expect(m.getByText(sh.settled)).toBeInTheDocument());
+    expect(m.queryByText(/Changed since deposit/)).toBeNull();
+  });
+
   it('a note that is cleared is sent as no note', async () => {
     server.state.deposits.push(deposit('morning', 100000, 105000));
     renderAdmin('/admin');

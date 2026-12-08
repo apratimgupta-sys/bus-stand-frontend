@@ -314,6 +314,9 @@ export function createFakeAdminServer() {
       if (!reason || typeof body?.amountPaise !== 'number') return problem(400, 'VALIDATION');
       d.amountPaise = body.amountPaise;
       d.note = typeof body.note === 'string' && body.note.trim() ? body.note.trim() : null;
+      // As the server (contract 7.4): a correction re-snapshots the expected cash.
+      const { tickets, passes } = expectedFor(d.date, d.shift);
+      d.expectedAtRecordingPaise = tickets + passes;
       d.updatedAt = new Date(Date.now()).toISOString();
       return HttpResponse.json(d);
     }
