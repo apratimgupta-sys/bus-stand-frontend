@@ -55,6 +55,8 @@ export function createFakeSyncServer(opts: { businessDate: string; token?: strin
     /** Every push body received, in order. */
     pushes: [] as PushRequest[],
     pulls: 0,
+    /** The `v` query value of every pull, in order (null when absent). */
+    pullVersions: [] as (string | null)[],
     /** Queued answers for the next pushes/pulls; null = answer normally. */
     pushFaults: [] as (PushFault | null)[],
     pullFaults: [] as (PushFault | null)[],
@@ -319,6 +321,9 @@ export function createFakeSyncServer(opts: { businessDate: string; token?: strin
         .toISOString()
         .slice(0, 10);
       const inWindow = (d: string) => d === state.businessDate || d === yesterday;
+      // A v2 server answers v2 only when asked with ?v=2 (contract section 7.2).
+      const v2 = state.v2 && new URL(request.url).searchParams.get('v') === '2';
+      state.pullVersions.push(new URL(request.url).searchParams.get('v'));
       const body: PullResponse = {
         serverTime: state.serverTime ? state.serverTime() : new Date().toISOString(),
         businessDate: state.businessDate,
@@ -326,9 +331,9 @@ export function createFakeSyncServer(opts: { businessDate: string; token?: strin
         officers: [...state.officers.values()].filter((o) => o.isActive).map(({ id, name }) => ({ id, name })),
         entries: [...state.entries.values()]
           .filter((e) => inWindow(e.businessDate))
-          .map((e) => (state.v2 ? { ...wireEntry(e), shift: shiftOf(new Date(e.deviceCreatedAt)) } : wireEntry(e))),
+          .map((e) => (v2 ? { ...wireEntry(e), shift: shiftOf(new Date(e.deviceCreatedAt)) } : wireEntry(e))),
       };
-      if (state.v2) {
+      if (v2) {
         Object.assign(body, {
           vehicleTypes: state.vehicleTypes.map((t) => ({ ...t })),
           feeHistory: state.feeHistory.map((f) => ({ ...f })),

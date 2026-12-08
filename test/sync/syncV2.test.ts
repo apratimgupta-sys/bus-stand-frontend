@@ -493,6 +493,69 @@ describe('pull v2', () => {
     expect(all.new).toMatchObject({ regKey: 'MH12ZZ9999', isActive: true });
   });
 
+  it('asks for the v2 members with v=2 on every pull', async () => {
+    const c = await setup();
+    await ready(c);
+    await c.engine.runOnce();
+    expect(c.fake.state.pullVersions.length).toBeGreaterThanOrEqual(2);
+    expect(c.fake.state.pullVersions.every((v) => v === '2')).toBe(true);
+    expect(await c.db.vehicleTypes.count()).toBe(5);
+  });
+
+  it('writes only the vehicles that changed; an unchanged list writes no vehicle row', async () => {
+    const c = await setup();
+    const list = Array.from({ length: 300 }, (_, i) => ({
+      id: `veh-${i}`,
+      regNo: `JH01AA${String(i).padStart(4, '0')}`,
+      vehicleTypeId: VT.car,
+      isActive: true,
+    }));
+    await ingestPull(c.db, pull({ vehicles: list }), () => new Date('2026-12-08T04:30:00Z'));
+    expect(await c.db.vehicles.count()).toBe(300);
+
+    // Same list later: nothing rewritten.
+    await ingestPull(c.db, pull({ vehicles: list }), () => new Date('2026-12-08T05:30:00Z'));
+    const stamps = new Set((await c.db.vehicles.toArray()).map((v) => v.updatedAt));
+    expect([...stamps]).toEqual(['2026-12-08T04:30:00.000Z']);
+
+    // One renamed, one retyped, one new, one gone: only those rows are written.
+    const next = list.slice(1).map((v) =>
+      v.id === 'veh-5' ? { ...v, regNo: 'JH 01 AA 0005' } : v.id === 'veh-6' ? { ...v, vehicleTypeId: VT.tempo } : v,
+    );
+    next.push({ id: 'veh-new', regNo: 'BR01ZZ0001', vehicleTypeId: VT.goods, isActive: true });
+    await ingestPull(c.db, pull({ vehicles: next }), () => new Date('2026-12-08T06:30:00Z'));
+    const rowsNow = await c.db.vehicles.toArray();
+    const touched = rowsNow.filter((v) => v.updatedAt === '2026-12-08T06:30:00.000Z').map((v) => v.id).sort();
+    expect(touched).toEqual(['veh-5', 'veh-6', 'veh-new']);
+    expect(await c.db.vehicles.get('veh-0')).toMatchObject({ isActive: false });
+    expect(await c.db.vehicles.get('veh-5')).toMatchObject({ regNo: 'JH 01 AA 0005', regKey: 'JH01AA0005', isActive: true });
+    expect(await c.db.vehicles.get('veh-6')).toMatchObject({ vehicleTypeId: VT.tempo });
+  });
+
+  it('two vehicles that swap registrations are both rewritten', async () => {
+    const c = await setup();
+    const a = { id: 'a', regNo: 'JH01AA0001', vehicleTypeId: VT.car, isActive: true };
+    const b = { id: 'b', regNo: 'JH01AA0002', vehicleTypeId: VT.car, isActive: true };
+    await ingestPull(c.db, pull({ vehicles: [a, b] }));
+    await ingestPull(c.db, pull({ vehicles: [{ ...a, regNo: b.regNo }, { ...b, regNo: a.regNo }] }));
+    expect(await c.db.vehicles.get('a')).toMatchObject({ regKey: 'JH01AA0002', isActive: true });
+    expect(await c.db.vehicles.get('b')).toMatchObject({ regKey: 'JH01AA0001', isActive: true });
+  });
+
+  it('a synced vehicle the server no longer lists stays active while a pending pass uses it', async () => {
+    const c = await setup();
+    await c.db.vehicleTypes.bulkPut(seedTypes);
+    await c.db.feeHistory.bulkPut(seedFees);
+    const off = await c.officers.add('Rakesh Kumar');
+    const v = await c.vehicles.add({ regNo: 'JH01CD5678', vehicleTypeId: VT.car });
+    await c.outbox.remove((await rows(c)).map((r) => r.id));
+    await c.passes.create({ vehicleId: v.id, officerId: off.id });
+
+    await ingestPull(c.db, pull({ officers: [{ id: off.id, name: 'Rakesh Kumar' }], vehicles: [] }));
+
+    expect(await c.db.vehicles.get(v.id)).toMatchObject({ isActive: true });
+  });
+
   it('officers used only by pending passes stay active', async () => {
     const c = await setup();
     await c.db.vehicleTypes.bulkPut(seedTypes);

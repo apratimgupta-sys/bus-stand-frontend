@@ -23,6 +23,7 @@ import { withSyncLock, type SyncLock } from './lock';
 import { noteFailure, pendingRows, remapId, remapTables } from './outbox';
 import type {
   PullResponse,
+  PullVehicle,
   PushRequest,
   PushResponse,
   PushResult,
@@ -408,7 +409,8 @@ function checkPullV2(pull: Partial<PullResponse>): void {
 const parkedKey = (id: string) => ` ${id}`;
 
 /**
- * Applies a pull snapshot in one transaction and returns the number of server entries in it.
+ * Applies a pull snapshot and returns the number of server entries in it. Everything but vehicles is
+ * applied in one transaction; vehicles follow in their own step (ingestVehicles).
  * - Clock: stores serverTime minus the device's time at receipt (when serverTime can be read).
  * - Buses: all upserted. A server bus whose key a not-yet-pushed local bus holds is left until that bus
  *   is pushed and merged into it.
@@ -421,9 +423,10 @@ const parkedKey = (id: string) => ` ${id}`;
  * v2 members, each only when the server sends it (an older server leaves the local copy alone):
  * - Vehicle types and fee history: replaced as a whole. Passes keep their own type and fee snapshots.
  * - Vehicles (active ones only): upserted as buses are; local ones not listed are made inactive unless
- *   a pending outbox item refers to them.
+ *   a pending outbox item refers to them. Only rows that differ are written (see ingestVehicles).
  * - Passes of today and yesterday: as entries.
- * The outbox is read inside the same transaction, so an item saved while the pull was on the wire wins.
+ * The outbox is read inside the same transaction as the writes, so an item saved while the pull was on
+ * the wire wins.
  */
 export async function ingestPull(db: BusStandDb, raw: unknown, now: () => Date = () => new Date()): Promise<number> {
   const pull = checkPull(raw);
@@ -432,7 +435,9 @@ export async function ingestPull(db: BusStandDb, raw: unknown, now: () => Date =
   const days = [pull.businessDate, addDays(pull.businessDate, -1)];
   const serverMs = typeof pull.serverTime === 'string' ? Date.parse(normaliseInstant(pull.serverTime)) : NaN;
 
-  const tables = [db.buses, db.officers, db.entries, db.kv, db.outbox, db.vehicles, db.passes, db.vehicleTypes, db.feeHistory];
+  // Vehicles are not in this transaction: the list grows with every registration ever seen, so they
+  // get their own diff-and-write step below (ingestVehicles) that keeps the outbox free meanwhile.
+  const tables = [db.buses, db.officers, db.entries, db.kv, db.outbox, db.passes, db.vehicleTypes, db.feeHistory];
   await runTx(db, tables, async (tx) => {
     const t = tablesOf(tx);
     if (Number.isFinite(serverMs)) {
@@ -448,11 +453,6 @@ export async function ingestPull(db: BusStandDb, raw: unknown, now: () => Date =
         .map((x) => x.p.officerId as string),
     ]);
     const pendingEntries = new Set(pending.filter((x) => isEntryKind(x.kind)).map((x) => x.p.id as string));
-    const pendingVehicleCreates = new Set(pending.filter((x) => x.kind === 'vehicle').map((x) => x.p.id as string));
-    const vehiclesInUse = new Set([
-      ...pendingVehicleCreates,
-      ...pending.filter((x) => isPassKind(x.kind) && x.p.vehicleId).map((x) => x.p.vehicleId as string),
-    ]);
     const pendingPasses = new Set(pending.filter((x) => isPassKind(x.kind)).map((x) => x.p.id as string));
 
     // --- buses
@@ -541,34 +541,6 @@ export async function ingestPull(db: BusStandDb, raw: unknown, now: () => Date =
       );
     }
 
-    // --- v2: vehicles (as buses; the server lists active ones only)
-    if (pull.vehicles) {
-      const serverVehicleIds = new Set(pull.vehicles.map((v) => v.id));
-      const vehicleBefore = new Map(
-        (await t.vehicles.bulkGet([...serverVehicleIds])).filter((v): v is Vehicle => !!v).map((v) => [v.id, v]),
-      );
-      for (const id of vehicleBefore.keys()) await t.vehicles.update(id, { regKey: parkedKey(id) });
-      for (const v of pull.vehicles) {
-        const key = regKey(v.regNo);
-        const holder = await t.vehicles.where('regKey').equals(key).filter((x) => x.id !== v.id).first();
-        const before = vehicleBefore.get(v.id);
-        if (holder && pendingVehicleCreates.has(holder.id)) {
-          // The push will merge the local vehicle into this one; keep the local key holder until then.
-          if (before) {
-            await t.vehicles.update(v.id, { regKey: before.regKey, vehicleTypeId: v.vehicleTypeId, isActive: v.isActive, updatedAt: at });
-          }
-          continue;
-        }
-        if (holder) await t.vehicles.update(holder.id, { regKey: parkedKey(holder.id), isActive: false });
-        const fields = { regNo: v.regNo, regKey: key, vehicleTypeId: v.vehicleTypeId, isActive: v.isActive, updatedAt: at };
-        const current = await t.vehicles.get(v.id);
-        await t.vehicles.put(current ? { ...current, ...fields } : { id: v.id, ...fields, createdAt: at });
-      }
-      await t.vehicles
-        .filter((v) => v.isActive && !serverVehicleIds.has(v.id) && !vehiclesInUse.has(v.id))
-        .modify({ isActive: false });
-    }
-
     // --- v2: passes (as entries)
     if (pull.passes) {
       const serverPassIds = new Set(pull.passes.map((p) => p.id));
@@ -583,7 +555,72 @@ export async function ingestPull(db: BusStandDb, raw: unknown, now: () => Date =
       await t.passes.bulkDelete(stalePasses);
     }
   });
+  if (pull.vehicles) await ingestVehicles(db, pull.vehicles, at);
   return pull.entries.length;
+}
+
+/**
+ * Applies the pull's vehicle list (active vehicles only) as buses are applied: upserted, and local
+ * ones not listed made inactive unless a pending outbox item refers to them.
+ *
+ * The list holds every registration ever seen, so it is not rewritten on every pull: the local table
+ * is read once, outside any write transaction, and compared in memory. Only server vehicles that are
+ * new or differ, and local active ones the server no longer lists, are written, in a short
+ * transaction that re-reads those rows and the outbox, so a vehicle saved while this ran is still
+ * protected. A pull that changes nothing opens no write transaction at all.
+ */
+async function ingestVehicles(db: BusStandDb, server: PullVehicle[], at: string): Promise<void> {
+  const local = await db.vehicles.toArray();
+  const byId = new Map(local.map((v) => [v.id, v]));
+  const serverIds = new Set(server.map((v) => v.id));
+  const changed = server.filter((v) => {
+    const l = byId.get(v.id);
+    return (
+      !l || l.regNo !== v.regNo || l.regKey !== regKey(v.regNo) || l.vehicleTypeId !== v.vehicleTypeId || l.isActive !== v.isActive
+    );
+  });
+  const unlisted = local.filter((v) => v.isActive && !serverIds.has(v.id)).map((v) => v.id);
+  if (changed.length === 0 && unlisted.length === 0) return;
+
+  await runTx(db, [db.vehicles, db.outbox], async (tx) => {
+    const t = tablesOf(tx);
+    const pending = (await t.outbox.where('kind').anyOf(['vehicle', ...PASS_KINDS]).toArray()).map((r) => ({
+      kind: r.kind,
+      p: payloadOf(r),
+    }));
+    const pendingVehicleCreates = new Set(pending.filter((x) => x.kind === 'vehicle').map((x) => x.p.id as string));
+    const vehiclesInUse = new Set([
+      ...pendingVehicleCreates,
+      ...pending.filter((x) => isPassKind(x.kind) && x.p.vehicleId).map((x) => x.p.vehicleId as string),
+    ]);
+
+    const vehicleBefore = new Map(
+      (await t.vehicles.bulkGet(changed.map((v) => v.id))).filter((v): v is Vehicle => !!v).map((v) => [v.id, v]),
+    );
+    // Park the keys of rows about to be rewritten, so that two vehicles can swap registrations.
+    for (const id of vehicleBefore.keys()) await t.vehicles.update(id, { regKey: parkedKey(id) });
+    for (const v of changed) {
+      const key = regKey(v.regNo);
+      const holder = await t.vehicles.where('regKey').equals(key).filter((x) => x.id !== v.id).first();
+      const before = vehicleBefore.get(v.id);
+      if (holder && pendingVehicleCreates.has(holder.id)) {
+        // The push will merge the local vehicle into this one; keep the local key holder until then.
+        if (before) {
+          await t.vehicles.update(v.id, { regKey: before.regKey, vehicleTypeId: v.vehicleTypeId, isActive: v.isActive, updatedAt: at });
+        }
+        continue;
+      }
+      if (holder) await t.vehicles.update(holder.id, { regKey: parkedKey(holder.id), isActive: false });
+      const fields = { regNo: v.regNo, regKey: key, vehicleTypeId: v.vehicleTypeId, isActive: v.isActive, updatedAt: at };
+      await t.vehicles.put(before ? { ...before, ...fields } : { id: v.id, ...fields, createdAt: at });
+    }
+
+    for (const v of await t.vehicles.bulkGet(unlisted)) {
+      if (v && v.isActive && !serverIds.has(v.id) && !vehiclesInUse.has(v.id)) {
+        await t.vehicles.update(v.id, { isActive: false });
+      }
+    }
+  });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -673,7 +710,8 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     }
 
     try {
-      const snapshot = await api.get<PullResponse>('/api/sync/pull');
+      // v=2 opts in to the vehicle pass members (contract section 7.2); without it the server sends v1 only.
+      const snapshot = await api.get<PullResponse>('/api/sync/pull?v=2');
       counts.pulled = await ingestPull(db, snapshot, now);
     } catch (e) {
       const stop = classify(e);

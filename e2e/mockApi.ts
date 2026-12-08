@@ -532,14 +532,20 @@ export function createMockApi(opts: { now?: () => Date } = {}) {
       if (role !== 'Officer') return problem(route, 403, 'FORBIDDEN');
       state.pulls++;
       const yesterday = istDate(new Date(now().getTime() - 86_400_000));
-      return json(route, 200, {
+      // The v2 members only when asked for with ?v=2 (contract section 7.2), as the real server.
+      const v2 = u.searchParams.get('v') === '2';
+      const v1 = {
         serverTime: now().toISOString(),
         businessDate: state.businessDate,
         buses: [...state.buses.values()],
         officers: [...state.officers.values()].filter((o) => o.isActive).map(({ id, name }) => ({ id, name })),
         entries: [...state.entries.values()]
           .filter((e) => e.businessDate === state.businessDate || e.businessDate === yesterday)
-          .map((e) => ({ ...e, shift: shiftOf(new Date(e.deviceCreatedAt)) })),
+          .map((e) => (v2 ? { ...e, shift: shiftOf(new Date(e.deviceCreatedAt)) } : e)),
+      };
+      if (!v2) return json(route, 200, v1);
+      return json(route, 200, {
+        ...v1,
         vehicleTypes: [...state.vehicleTypes.values()].sort((a, b) => a.sortOrder - b.sortOrder),
         feeHistory: [...state.feeHistory].reverse(),
         vehicles: [...state.vehicles.values()].filter((v) => v.isActive),
