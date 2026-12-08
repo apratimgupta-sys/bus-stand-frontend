@@ -180,50 +180,6 @@ describe('passRepo.voidPass', () => {
   });
 });
 
-describe('passRepo.update', () => {
-  it('moving a pass to another vehicle takes that vehicle type and its listed fee', async () => {
-    const s = await setup();
-    const p = await s.passes.create({ vehicleId: s.car.id, officerId: s.off.id });
-    await clearOutbox(s.db);
-
-    expect(await s.passes.update(p.id, { vehicleId: s.car.id }, s.off.id)).toEqual(p); // nothing differs
-    expect(await pending(s.db)).toEqual([]);
-
-    const moved = await s.passes.update(p.id, { vehicleId: s.tempo.id }, s.off.id);
-    expect(moved).toMatchObject({
-      vehicleId: s.tempo.id,
-      regNoSnapshot: 'BR06AB1111',
-      vehicleTypeId: VT.tempo,
-      vehicleTypeNameSnapshot: 'Tempo',
-      feePaise: 2000,
-      shift: 'morning',
-      businessDate: TODAY,
-      syncState: 'pending',
-    });
-    const items = await payloads(s.db);
-    expect(items.map((x) => x.kind)).toEqual(['passUpdate']);
-    expect(items[0]!.p).toEqual({
-      op: 'update',
-      opId: items[0]!.id,
-      id: p.id,
-      officerId: s.off.id,
-      vehicleId: s.tempo.id,
-      vehicleTypeId: VT.tempo,
-      feePaise: 2000,
-    });
-  });
-
-  it('refuses a voided pass and a pass of an earlier day', async () => {
-    const s = await setup();
-    const p = await s.passes.create({ vehicleId: s.car.id, officerId: s.off.id });
-    await s.passes.voidPass(p.id, 'dup', s.off.id);
-    expect(await field(s.passes.update(p.id, { vehicleId: s.tempo.id }, s.off.id))).toBe('pass');
-    const q = await s.passes.create({ vehicleId: s.car.id, officerId: s.off.id });
-    s.clock.set('2026-12-09T04:30:00Z');
-    await expect(s.passes.update(q.id, { vehicleId: s.tempo.id }, s.off.id)).rejects.toBeInstanceOf(DayLockedError);
-  });
-});
-
 describe('passRepo.getDay', () => {
   it('lists the day newest first and totals non-voided passes by type and shift', async () => {
     const s = await setup('2026-12-08T03:00:00Z'); // 08:30 IST

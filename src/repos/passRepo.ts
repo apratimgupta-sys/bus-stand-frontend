@@ -16,11 +16,6 @@ export interface NewPass {
   officerId: string;
 }
 
-export interface PassChanges {
-  /** Another vehicle: the pass takes its type and that type's listed fee for the pass's date. */
-  vehicleId?: string;
-}
-
 export interface PassTypeTotal {
   vehicleTypeId: string;
   vehicleTypeName: string;
@@ -131,51 +126,6 @@ export function createPassRepo(db: BusStandDb, now: () => Date = () => new Date(
           now,
         );
         return pass;
-      });
-    },
-
-    /**
-     * Same-day change of vehicle (`officerId` is the officer on duty). The pass takes the new vehicle's
-     * type and that type's listed fee for the pass's date; business date, shift and officer never change.
-     * Returns the pass unchanged when nothing differs.
-     */
-    async update(id: string, changes: PassChanges, officerId: string): Promise<Pass> {
-      return runTx(db, writeTables(), async (tx) => {
-        const current = await load(id);
-        if (current.businessDate !== today()) throw new DayLockedError(current.businessDate);
-        if (changes.vehicleId === undefined) return current;
-        const vehicleId = await canonicalId(db, db.vehicles, changes.vehicleId);
-        if (vehicleId === current.vehicleId) return current;
-        if (current.isVoided) throw new ValidationError('pass', 'A voided pass cannot be changed');
-        const onDuty = await requireOfficer(officerId);
-        const vehicle = await requireVehicle(vehicleId);
-        const { name, feePaise } = await charge(vehicle.vehicleTypeId, current.businessDate);
-
-        await db.passes.update(id, {
-          vehicleId: vehicle.id,
-          regNoSnapshot: vehicle.regNo,
-          vehicleTypeId: vehicle.vehicleTypeId,
-          vehicleTypeNameSnapshot: name,
-          feePaise,
-          syncState: 'pending',
-          updatedAt: now().toISOString(),
-        });
-        // Type and fee are always sent with a new vehicle: they are what the device charged.
-        await enqueue(
-          tx,
-          'passUpdate',
-          {
-            op: 'update',
-            opId: newId(),
-            id,
-            officerId: onDuty.id,
-            vehicleId: vehicle.id,
-            vehicleTypeId: vehicle.vehicleTypeId,
-            feePaise,
-          },
-          now,
-        );
-        return load(id);
       });
     },
 
