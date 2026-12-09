@@ -2,56 +2,67 @@ import { t } from 'i18next';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { useServices } from '@/app/services';
-import { AddVehicleSheet } from '@/components/AddVehicleSheet';
 import { BackHeader } from '@/components/BackHeader';
 import { Icon } from '@/components/Icon';
-import { VehicleSearchField } from '@/components/VehicleSearchField';
+import { RegField } from '@/components/RegField';
+import { RelistDialog } from '@/components/RelistDialog';
+import { TypeTiles } from '@/components/TypeTiles';
 import { istDate } from '@/core/businessDate';
 import { dayMonthTime } from '@/core/display';
-import { regKey } from '@/core/keys';
+import { ValidationError } from '@/core/errors';
 import { formatPaise } from '@/core/money';
-import type { Vehicle } from '@/db/schema';
+import { checkReg } from '@/core/regNo';
+import type { Vehicle, VehicleType } from '@/db/schema';
 import { createFeeRepo } from '@/repos/feeRepo';
 import { NO_FEES, createPassRepo } from '@/repos/passRepo';
-import { ValidationError } from '@/core/errors';
+import { createVehicleRepo } from '@/repos/vehicleRepo';
 import { useDutyOfficer } from '@/state/useDutyOfficer';
 import { syncScheduler } from '@/sync/syncScheduler';
 
-interface Charge {
-  typeName: string;
-  /** Null when the fee list has no fee for the type today. */
-  feePaise: number | null;
+type Failure = 'noFees' | 'failed' | 'reg';
+
+/** The vehicle is listed under another type: asked before saving. */
+interface Relist {
+  vehicle: Vehicle;
+  next: boolean;
 }
 
-type Failure = 'noFees' | 'failed';
-
 /**
- * New pass: pick the vehicle (or add it with a type), see its type and the fee read-only, save.
+ * New pass: pick the type (its fee shows at once), type the registration, save. An unknown number
+ * becomes a vehicle when the pass is saved; a listed vehicle of another type asks which type counts.
  * Saved on this device first; the background sync uploads it.
  */
 export default function NewPassScreen() {
   const { db, duty } = useServices();
   const navigate = useNavigate();
   const passes = useMemo(() => createPassRepo(db), [db]);
+  const vehicles = useMemo(() => createVehicleRepo(db), [db]);
   const fees = useMemo(() => createFeeRepo(db), [db]);
   const officer = useDutyOfficer(duty);
 
-  const [vehicle, setVehicle] = useState<Vehicle | null>(null);
-  const [query, setQuery] = useState('');
-  /** The officer changed the registration after a vehicle was chosen; the choice was dropped. */
-  const [unpicked, setUnpicked] = useState(false);
-  const [chargeFor, setChargeFor] = useState<(Charge & { vehicleId: string }) | null>(null);
-  const charge = vehicle && chargeFor?.vehicleId === vehicle.id ? chargeFor : null;
+  const [types, setTypes] = useState<VehicleType[]>([]);
+  const [typeId, setTypeId] = useState<string | null>(null);
+  const [feeFor, setFeeFor] = useState<{ typeId: string; feePaise: number | null } | null>(null);
+  const [reg, setReg] = useState('');
+  /** Set by leaving the field or by Save: the registration is checked and its problem shown. */
+  const [touched, setTouched] = useState(false);
+  const [useAnyway, setUseAnyway] = useState(false);
+  /** A suggestion was tapped and the text not changed since: the list is closed. */
+  const [picked, setPicked] = useState(false);
+  const [suggestions, setSuggestions] = useState<{ q: string; rows: Vehicle[] } | null>(null);
+  const [match, setMatch] = useState<{ key: string; vehicle: Vehicle | null } | null>(null);
   const [hasFees, setHasFees] = useState<boolean | undefined>(undefined);
+  const [relist, setRelist] = useState<Relist | null>(null);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false); // set synchronously: a second click before re-render must not save twice
   const alive = useRef(true);
   const [failed, setFailed] = useState<Failure | null>(null);
   const [saved, setSaved] = useState(false);
   const [openedAt] = useState(() => new Date());
-  /** The typed text the Add vehicle sheet opened with, or null while it is closed. */
-  const [adding, setAdding] = useState<string | null>(null);
-  const regInput = useRef<HTMLInputElement>(null);
+  const tiles = useRef<HTMLFieldSetElement>(null);
+
+  const check = checkReg(reg);
+  const key = check.key;
 
   // StrictMode runs effect, cleanup, effect: the body must set the flag back to true.
   useEffect(() => {
@@ -69,76 +80,127 @@ export default function NewPassScreen() {
       .then((v) => {
         if (live) setHasFees(v);
       });
+    fees
+      .types()
+      .catch((): VehicleType[] => [])
+      .then((rows) => {
+        if (live) setTypes(rows);
+      });
     return () => {
       live = false;
     };
   }, [fees]);
 
-  // The type and fee shown are the ones Save will charge: today's fee for the vehicle's type.
+  // The fee shown is the one Save will charge: today's fee for the chosen type.
   useEffect(() => {
-    if (!vehicle) return;
+    if (typeId === null) return;
     let live = true;
-    (async () => {
-      const type = (await fees.types()).find((x) => x.id === vehicle.vehicleTypeId);
-      const feePaise = await fees.currentFee(vehicle.vehicleTypeId, istDate(new Date()));
-      if (live) setChargeFor({ vehicleId: vehicle.id, typeName: type?.name ?? '', feePaise });
-    })().catch(() => {
-      if (live) setChargeFor({ vehicleId: vehicle.id, typeName: '', feePaise: null });
-    });
+    fees
+      .currentFee(typeId, istDate(new Date()))
+      .catch(() => null)
+      .then((feePaise) => {
+        if (live) setFeeFor({ typeId, feePaise });
+      });
     return () => {
       live = false;
     };
-  }, [fees, vehicle]);
+  }, [fees, typeId]);
+
+  // Suggestions from 2 characters; newer searches win.
+  useEffect(() => {
+    if (key.length < 2) return;
+    let live = true;
+    vehicles
+      .suggest(reg)
+      .catch((): Vehicle[] => [])
+      .then((rows) => {
+        if (live) setSuggestions({ q: reg, rows });
+      });
+    return () => {
+      live = false;
+    };
+  }, [vehicles, reg, key]);
+
+  // The exact match (inactive vehicles count) decides the hint, not the suggestion list.
+  useEffect(() => {
+    if (key === '') return;
+    let live = true;
+    vehicles
+      .findByKey(key)
+      .catch(() => undefined)
+      .then((v) => {
+        if (live && v !== undefined) setMatch({ key, vehicle: v });
+      });
+    return () => {
+      live = false;
+    };
+  }, [vehicles, key]);
 
   if (officer === undefined) return null;
   if (officer === null) return <Navigate to="/duty" replace />;
 
-  // The chosen vehicle must stay the one on screen: typing another registration drops it.
-  function changeQuery(q: string) {
-    setQuery(q);
-    setSaved(false);
-    if (vehicle && regKey(q) !== regKey(vehicle.regNo)) {
-      setVehicle(null);
-      setUnpicked(true);
-    }
-  }
+  const typeName = (id: string) => types.find((x) => x.id === id)?.name ?? '';
+  const charge = typeId !== null && feeFor?.typeId === typeId ? feeFor : null;
+  const noFees = hasFees === false || (charge !== null && charge.feePaise === null) || failed === 'noFees';
+  const ready = typeId !== null && charge !== null && charge.feePaise !== null && hasFees !== false;
+  const shownSuggestions = key.length >= 2 && !picked && suggestions?.q === reg ? suggestions.rows : [];
+  const newVehicle = key !== '' && match?.key === key && match.vehicle === null;
 
-  function select(v: Vehicle) {
-    setVehicle(v);
-    setUnpicked(false);
+  const formatBad = check.format === null && key !== '' && !useAnyway;
+  const problem = !touched ? null : key === '' ? t('pass.errEmpty') : formatBad ? t('pass.errFormat') : failed === 'reg' ? t('pass.errReg') : null;
+
+  function changeReg(v: string) {
+    setReg(v);
+    setPicked(false);
+    setUseAnyway(false);
     setSaved(false);
     setFailed(null);
   }
 
-  const noFees = hasFees === false || (vehicle !== null && charge !== null && charge.feePaise === null) || failed === 'noFees';
-  const ready = vehicle !== null && charge !== null && charge.feePaise !== null && hasFees !== false;
-
-  async function submit(next: boolean) {
-    if (inFlight.current || !ready || busy || !vehicle || !officer) return;
-    inFlight.current = true;
-    setBusy(true);
-    setFailed(null);
+  function pick(v: Vehicle) {
+    setReg(v.regNo);
+    setPicked(true);
+    setUseAnyway(false);
     setSaved(false);
+    setFailed(null);
+  }
+
+  /** Stores the pass (and the vehicle when new, or its new type). `leaving`: the guard stays held until the screen is gone. */
+  async function store(vehicleTypeId: string, relistIt: boolean, next: boolean) {
+    if (!officer) return;
     // After a plain Save the screen is left: the guard stays held until it unmounts, because the
     // navigation runs in a transition and the old form can still take a second tap meanwhile.
     let leaving = false;
     try {
-      await passes.create({ vehicleId: vehicle.id, officerId: officer.id });
+      await passes.createWithVehicle({
+        regNo: check.format ? check.canonical : key,
+        vehicleTypeId,
+        officerId: officer.id,
+        relist: relistIt || undefined,
+      });
       syncScheduler.nudge();
       if (next) {
         if (alive.current) {
-          setVehicle(null);
-          setQuery('');
-          setUnpicked(false);
+          setRelist(null);
+          setTypeId(null);
+          setReg('');
+          setTouched(false);
+          setUseAnyway(false);
+          setPicked(false);
           setSaved(true);
-          regInput.current?.focus();
+          tiles.current?.querySelector<HTMLElement>('input')?.focus();
         }
       } else {
         leaving = true;
+        setRelist(null);
         void navigate('/pass', { replace: true });
       }
     } catch (e) {
-      if (alive.current) setFailed(e instanceof ValidationError && e.field === NO_FEES ? 'noFees' : 'failed');
+      if (alive.current) {
+        setRelist(null);
+        setFailed(e instanceof ValidationError ? (e.field === NO_FEES ? 'noFees' : e.field === 'regNo' ? 'reg' : 'failed') : 'failed');
+        if (e instanceof ValidationError && e.field === 'regNo') setTouched(true);
+      }
     } finally {
       if (!leaving) {
         inFlight.current = false;
@@ -147,13 +209,44 @@ export default function NewPassScreen() {
     }
   }
 
-  // A vehicle from the Add vehicle sheet (new, or the existing one with the same key) comes back selected.
-  const picked = (v: Vehicle, isNew: boolean) => {
-    if (isNew) syncScheduler.nudge();
-    setAdding(null);
-    setQuery(v.regNo);
-    select(v);
-  };
+  async function submit(next: boolean) {
+    if (inFlight.current || !ready || busy || relist || typeId === null) return;
+    setTouched(true);
+    if (key === '' || formatBad) return;
+    inFlight.current = true;
+    setBusy(true);
+    setFailed(null);
+    setSaved(false);
+    let found: Vehicle | null;
+    try {
+      found = await vehicles.findByKey(key);
+    } catch {
+      inFlight.current = false;
+      if (alive.current) {
+        setBusy(false);
+        setFailed('failed');
+      }
+      return;
+    }
+    if (found && found.vehicleTypeId !== typeId) {
+      // Asked first: nothing is stored until the officer answers.
+      inFlight.current = false;
+      if (alive.current) {
+        setBusy(false);
+        setRelist({ vehicle: found, next });
+      }
+      return;
+    }
+    await store(typeId, false, next);
+  }
+
+  /** An answer in the dialog: one pass, whichever button, however often it is tapped. */
+  async function answer(change: boolean) {
+    if (inFlight.current || !relist || typeId === null) return;
+    inFlight.current = true;
+    setBusy(true);
+    await store(change ? typeId : relist.vehicle.vehicleTypeId, change, relist.next);
+  }
 
   return (
     <main className="ds-root app-screen">
@@ -177,36 +270,39 @@ export default function NewPassScreen() {
               </span>
             </div>
           )}
-          <VehicleSearchField
-            query={query}
-            onQueryChange={changeQuery}
-            selectedId={vehicle?.id ?? null}
-            onSelect={select}
-            onAddVehicle={setAdding}
-            inputRef={regInput}
-          />
-          {unpicked && !vehicle && (
-            <p className="ds-field__error" role="alert">
-              {t('pass.pickVehicle')}
-            </p>
-          )}
 
-          {vehicle && charge && (
+          <TypeTiles
+            legend={t('pass.typeLabel')}
+            options={types.filter((x) => x.isActive).map((x) => ({ id: x.id, name: x.name }))}
+            value={typeId}
+            onChange={(id) => {
+              setTypeId(id);
+              setSaved(false);
+              setFailed(null);
+            }}
+            groupRef={tiles}
+          />
+
+          {charge && charge.feePaise !== null && (
             <div className="ds-card ds-card--detail">
-              <div className="ds-fields-2">
-                <div className="ds-stat" data-testid="pass-type">
-                  <span className="ds-stat__label">
-                    {t('pass.typeLabel')}
-                  </span>
-                  <span className="ds-stat__value">{charge.typeName}</span>
-                </div>
-                <div className="ds-stat" data-testid="pass-fee">
-                  <span className="ds-stat__label">{t('pass.feeLabel')}</span>
-                  <span className="ds-stat__value ds-stat__value--money">{charge.feePaise === null ? '–' : formatPaise(charge.feePaise)}</span>
-                </div>
+              <div className="ds-stat" data-testid="pass-fee">
+                <span className="ds-stat__label">{t('pass.feeLabel')}</span>
+                <span className="ds-stat__value ds-stat__value--money">{formatPaise(charge.feePaise)}</span>
               </div>
             </div>
           )}
+
+          <RegField
+            value={reg}
+            onChange={changeReg}
+            onBlur={() => setTouched(true)}
+            suggestions={shownSuggestions}
+            typeNames={new Map(types.map((x) => [x.id, x.name]))}
+            onPick={pick}
+            error={problem}
+            onUseAnyway={touched && formatBad ? () => setUseAnyway(true) : null}
+            newVehicle={newVehicle}
+          />
 
           {failed === 'failed' && (
             <p className="ds-field__error" role="alert">
@@ -234,8 +330,18 @@ export default function NewPassScreen() {
         </footer>
       </form>
 
-      {adding !== null && (
-        <AddVehicleSheet initialReg={adding} onAdded={(v) => picked(v, true)} onUseExisting={(v) => picked(v, false)} onCancel={() => setAdding(null)} />
+      {relist && typeId !== null && (
+        <RelistDialog
+          reg={relist.vehicle.regNo}
+          listed={typeName(relist.vehicle.vehicleTypeId)}
+          chosen={typeName(typeId)}
+          busy={busy}
+          onChange={() => void answer(true)}
+          onKeep={() => void answer(false)}
+          onCancel={() => {
+            if (!inFlight.current) setRelist(null);
+          }}
+        />
       )}
     </main>
   );
