@@ -142,6 +142,28 @@ describe('New pass: type first', () => {
     expect(rows[0]).toMatchObject({ regNoSnapshot: 'ZZ99998', vehicleTypeId: VT.car, feePaise: 5000 });
   });
 
+  it('a picked listed vehicle skips the format check even when its number is odd; editing the text checks again', async () => {
+    const { db, env, router } = await open();
+    const odd = await env.vehicles.add({ regNo: 'JH 01 X', vehicleTypeId: VT.car });
+    await chooseType('Car', '₹ 50.00');
+    type(regField(), 'jh01x');
+    fireEvent.click(await screen.findByRole('button', { name: /^JH.?01.?X/ }));
+    fireEvent.blur(regField());
+    await act(async () => {});
+    expect(screen.queryByText(en.pass.errFormat)).toBeNull();
+    type(regField(), 'JH01XY'); // edited: the normal check applies again
+    fireEvent.blur(regField());
+    expect(await screen.findByText(en.pass.errFormat)).toBeInTheDocument();
+    type(regField(), 'JH01X');
+    fireEvent.click(await screen.findByRole('button', { name: /^JH.?01.?X/ }));
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(pathOf(router)).toBe('/pass'));
+    const rows = await passRows(db);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ vehicleId: odd.id });
+    expect(await db.vehicles.count()).toBe(4);
+  });
+
   it('a new number saves the vehicle (canonical form, chosen type) and the pass together, queued in order', async () => {
     const { db, router } = await open();
     await chooseType('Goods vehicle', '₹ 50.00');

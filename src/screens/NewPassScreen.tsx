@@ -160,7 +160,7 @@ export default function NewPassScreen() {
   function pick(v: Vehicle) {
     setReg(v.regNo);
     setPicked(true);
-    setUseAnyway(false);
+    setUseAnyway(true); // already listed: no format check until the text is edited
     setSaved(false);
     setFailed(null);
   }
