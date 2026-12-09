@@ -24,23 +24,17 @@ async function openPasses(page: Page): Promise<void> {
 }
 
 /**
- * New pass: pick a vehicle already in the list, or add it first with a type. Saves and returns to the
- * Vehicle Pass home. Returns the fee shown for the pass before saving.
+ * New pass, type first: the type tile, the registration, Save pass. A registration not on the list is
+ * added with its type when the pass is saved. Returns to the Vehicle Pass home. Returns the fee shown
+ * for the pass before saving.
  */
-async function addPass(page: Page, reg: string, newVehicleType?: string): Promise<string> {
+async function addPass(page: Page, reg: string, type: string): Promise<string> {
   await page.getByRole('link', { name: 'New pass' }).click();
-  await page.getByLabel('Vehicle registration number').fill(reg);
-  if (newVehicleType) {
-    await page.getByRole('button', { name: '+ Add vehicle' }).click();
-    const sheet = page.getByRole('dialog');
-    await sheet.getByRole('radio', { name: newVehicleType, exact: true }).check();
-    await sheet.getByRole('button', { name: 'Add vehicle', exact: true }).click();
-  } else {
-    await page.getByRole('button', { name: new RegExp(reg, 'i') }).first().click();
-  }
+  await page.getByRole('radio', { name: type, exact: true }).check();
   const fee = page.getByTestId('pass-fee');
   await expect(fee).toContainText('₹');
   const shown = ((await fee.textContent()) ?? '').replace('Fee', '').trim();
+  await page.getByLabel('Vehicle registration number').fill(reg);
   await page.getByRole('button', { name: 'Save pass' }).click();
   await expect(page.getByRole('link', { name: 'New pass' })).toBeVisible();
   return shown;
@@ -56,9 +50,9 @@ test('passes made offline survive a reload and reach the server exactly once, ev
   await openPasses(page);
 
   await context.setOffline(true);
-  expect(await addPass(page, 'JH05ZZ0001')).toBe('₹ 50.00'); // goods vehicle, from the vehicle list the pull brought
-  expect(await addPass(page, 'JH10AB4321', 'Tempo')).toBe('₹ 20.00'); // a vehicle added offline
-  expect(await addPass(page, 'JH10AB4321')).toBe('₹ 20.00'); // and used again
+  expect(await addPass(page, 'JH05ZZ0001', 'Goods vehicle')).toBe('₹ 50.00'); // a listed goods vehicle, from the vehicle list the pull brought
+  expect(await addPass(page, 'JH10AB4321', 'Tempo')).toBe('₹ 20.00'); // a new vehicle, added offline with the pass
+  expect(await addPass(page, 'JH10AB4321', 'Tempo')).toBe('₹ 20.00'); // and listed now: used again, no new vehicle
   await expect(page.getByLabel('Waiting to upload')).toHaveCount(3);
   await expect(page.getByRole('button', { name: /\d+ waiting/ })).toBeVisible();
 
@@ -84,6 +78,70 @@ test('passes made offline survive a reload and reach the server exactly once, ev
   expect([...api.state.passes.values()].map((p) => p.feePaise).sort((a, b) => a - b)).toEqual([2000, 2000, 5000]);
   expect([...api.state.passes.values()].every((p) => p.shift === 'morning' && p.businessDate === DAY)).toBe(true);
   expect(api.state.vehicles.size).toBe(2); // the seeded one and the one added offline, once
+});
+
+test('three new vehicles made offline through the new flow each reach the server once', async ({ page, context }) => {
+  const api = await startAtTenIst(context);
+
+  await startDuty(page);
+  await expect(page.getByRole('button', { name: 'All synced' })).toBeVisible();
+  await waitForServiceWorkerControl(page);
+  await openPasses(page);
+
+  await context.setOffline(true);
+  expect(await addPass(page, 'JH10AB0001', 'Tempo')).toBe('₹ 20.00');
+  expect(await addPass(page, 'JH10AB0002', 'Car')).toBe('₹ 50.00');
+  expect(await addPass(page, 'JH10AB0003', 'Goods vehicle')).toBe('₹ 50.00');
+  await expect(page.getByLabel('Waiting to upload')).toHaveCount(3);
+
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'New pass' })).toBeVisible();
+  await expect(page.getByLabel('Waiting to upload')).toHaveCount(3);
+  expect(api.state.passes.size).toBe(0);
+  expect(api.state.vehicles.size).toBe(0);
+
+  await context.setOffline(false);
+  await expect(page.getByRole('button', { name: 'All synced' })).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByLabel('Uploaded')).toHaveCount(3);
+
+  expect(api.state.passes.size).toBe(3);
+  expect(api.state.vehicles.size).toBe(3);
+  expect(new Set(api.pushedPassCreateIds()).size).toBe(3);
+  expect([...api.state.passes.values()].map((p) => p.regNoSnapshot).sort()).toEqual(['JH10AB0001', 'JH10AB0002', 'JH10AB0003']);
+  expect([...api.state.vehicles.values()].map((v) => v.regNo).sort()).toEqual(['JH10AB0001', 'JH10AB0002', 'JH10AB0003']);
+  expect(api.pushedSetTypes()).toHaveLength(0);
+});
+
+test('"Change to" on a listed vehicle made offline syncs one setType and the vehicle takes the new type', async ({ page, context }) => {
+  const api = await startAtTenIst(context);
+  const listed = api.seedVehicle({ regNo: 'JH05ZZ0001', vehicleTypeId: TYPE_IDS.goods });
+
+  await startDuty(page);
+  await expect(page.getByRole('button', { name: 'All synced' })).toBeVisible();
+  await waitForServiceWorkerControl(page);
+  await openPasses(page);
+
+  await context.setOffline(true);
+  await page.getByRole('link', { name: 'New pass' }).click();
+  await page.getByRole('radio', { name: 'Car', exact: true }).check();
+  await page.getByLabel('Vehicle registration number').fill('JH05ZZ0001');
+  await page.getByRole('button', { name: 'Save pass' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'Listed as Goods vehicle' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Change to Car' }).click();
+  await expect(page.getByRole('link', { name: 'New pass' })).toBeVisible();
+  await expect(page.getByLabel('Waiting to upload')).toHaveCount(1);
+  expect(api.state.vehicles.get(listed.id)?.vehicleTypeId).toBe(TYPE_IDS.goods);
+
+  await context.setOffline(false);
+  await expect(page.getByRole('button', { name: 'All synced' })).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByLabel('Uploaded')).toHaveCount(1);
+
+  expect(api.pushedSetTypes()).toHaveLength(1);
+  expect(api.state.setTypeOps).toHaveLength(1);
+  expect(api.state.vehicles.size).toBe(1);
+  expect(api.state.vehicles.get(listed.id)?.vehicleTypeId).toBe(TYPE_IDS.car);
+  expect([...api.state.passes.values()].map((p) => [p.regNoSnapshot, p.vehicleTypeId])).toEqual([['JH05ZZ0001', TYPE_IDS.car]]);
 });
 
 test('a fee change in Settings applies to the next pass, not to the ones already made', async ({ page, context }) => {

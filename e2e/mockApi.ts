@@ -56,7 +56,7 @@ interface PushBody {
   officers: { id: string; name: string }[];
   buses: { id: string; regNo: string; busType: number }[];
   entries: PushEntryItem[];
-  vehicles?: { id: string; regNo: string; vehicleTypeId: string; createdAt?: string }[] | null;
+  vehicles?: { op?: string; id: string; regNo: string; vehicleTypeId: string; officerId?: string; createdAt?: string }[] | null;
   passes?: PushEntryItem[] | null;
 }
 
@@ -179,6 +179,8 @@ export function createMockApi(opts: { now?: () => Date } = {}) {
     vehicles: new Map<string, Vehicle>(),
     /** Ids of merged vehicles -> the canonical vehicle. */
     vehicleAliases: new Map<string, string>(),
+    /** Applied vehicle setType ops that changed a type (no-ops are not recorded), like the server's audit rows. */
+    setTypeOps: [] as { id: string; vehicleTypeId: string; officerId?: string }[],
     passes: new Map<string, Pass>(),
     deposits: [] as Deposit[],
     /** When true, the next push is applied but its answer is lost (the connection drops): the phone retries. */
@@ -205,6 +207,9 @@ export function createMockApi(opts: { now?: () => Date } = {}) {
       .sort((a, b) => (a.effectiveFrom === b.effectiveFrom ? a.createdAt.localeCompare(b.createdAt) : a.effectiveFrom.localeCompare(b.effectiveFrom)));
     return rows.length ? rows[rows.length - 1]!.feePaise : null;
   }
+
+  /** Vehicle setType items in push bodies, over all pushes (a retried push repeats them). */
+  const pushedSetTypes = () => state.pushes.flatMap((p) => (p.vehicles ?? []).filter((v) => v.op === 'setType'));
 
   const canonicalVehicle = (id: string): Vehicle | undefined => state.vehicles.get(state.vehicleAliases.get(id) ?? id);
 
@@ -372,6 +377,23 @@ export function createMockApi(opts: { now?: () => Date } = {}) {
       results.push({ id, status: 'accepted' });
     }
     for (const v of body.vehicles ?? []) {
+      if (v.op === 'setType') {
+        // Contract §7: idempotent, no op id; the id may be a merged alias; any known type, active or not.
+        const target = canonicalVehicle(String(v.id ?? ''));
+        if (!target || !state.vehicleTypes.has(String(v.vehicleTypeId ?? ''))) results.push({ id: v.id, status: 'rejected', code: 'VALIDATION' });
+        else {
+          if (target.vehicleTypeId !== v.vehicleTypeId) {
+            target.vehicleTypeId = v.vehicleTypeId;
+            state.setTypeOps.push({ id: target.id, vehicleTypeId: v.vehicleTypeId, officerId: v.officerId });
+          }
+          results.push({ id: v.id, status: 'accepted' });
+        }
+        continue;
+      }
+      if (v.op !== undefined && v.op !== 'create') {
+        results.push({ id: v.id, status: 'rejected', code: 'VALIDATION' });
+        continue;
+      }
       const key = regKey(String(v.regNo ?? ''));
       const same = [...state.vehicles.values()].find((x) => regKey(x.regNo) === key);
       if (state.vehicles.has(v.id) || state.vehicleAliases.has(v.id)) results.push({ id: v.id, status: 'duplicate' });
@@ -695,7 +717,7 @@ export function createMockApi(opts: { now?: () => Date } = {}) {
     await context.route(`${API}/**`, (route) => handle(route));
   }
 
-  return { state, install, seedEntry, seedVehicle, seedPass, pushedCreateIds, pushedPassCreateIds, feeOn };
+  return { state, install, seedEntry, seedVehicle, seedPass, pushedCreateIds, pushedPassCreateIds, pushedSetTypes, feeOn };
 }
 
 export type MockApi = ReturnType<typeof createMockApi>;

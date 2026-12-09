@@ -6,6 +6,7 @@ import { TypeRadios } from '@/components/TypeRadios';
 import { MAX_REG_NO } from '@/core/limits';
 import type { AdminVehicle } from '@/repos/adminRepo';
 import { useAdminLoad, useAdminRepo } from '@/state/useAdmin';
+import { useRegFormat } from './useRegCheck';
 import { LoadGate } from './LoadGate';
 import { OfflineNotice } from './OfflineNotice';
 import { StartingNotice } from './StartingNotice';
@@ -30,13 +31,14 @@ function VehicleEditor({
 
   const reg = regNo.trim();
   const invalid = reg.length === 0 || reg.length > MAX_REG_NO;
+  const fmt = useRegFormat(regNo, vehicle.regNo);
   const changes: { regNo?: string; vehicleTypeId?: string } = {};
-  if (reg !== vehicle.regNo) changes.regNo = reg;
+  if (fmt.edited && !invalid && fmt.value !== vehicle.regNo) changes.regNo = fmt.value;
   if (typeId !== vehicle.vehicleTypeId) changes.vehicleTypeId = typeId;
 
   function submit() {
     if (gate.blocked || busy) return;
-    if (invalid) return;
+    if (invalid || fmt.blocked) return;
     if (Object.keys(changes).length === 0) return onCancel();
     save(
       () => repo.updateVehicle(vehicle.id, changes),
@@ -69,6 +71,7 @@ function VehicleEditor({
           autoCapitalize="characters"
           spellCheck={false}
         />
+        {fmt.warning}
       </div>
       <TypeRadios legend={t('admin.pass.typeLabel')} options={types.map((ty) => ({ id: ty.id, name: ty.name }))} value={typeId} onChange={setTypeId} />
       {gate.netFail && <OfflineNotice onRetry={retry} />}
@@ -82,7 +85,7 @@ function VehicleEditor({
         <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={onCancel}>
           {t('admin.manage.cancel')}
         </button>
-        <button type="submit" className="ds-btn ds-btn--primary ds-btn--sm" disabled={busy || gate.blocked || invalid}>
+        <button type="submit" className="ds-btn ds-btn--primary ds-btn--sm" disabled={busy || gate.blocked || invalid || fmt.blocked}>
           {t('admin.manage.saveChanges')}
         </button>
       </div>

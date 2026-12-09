@@ -7,6 +7,7 @@ import { amountError } from '@/core/entryInput';
 import { MAX_REASON, MAX_REG_NO } from '@/core/limits';
 import { formatPaise } from '@/core/money';
 import type { AdminPass, AdminResult, PassChanges } from '@/repos/adminRepo';
+import { useRegFormat } from './useRegCheck';
 import { OfflineNotice } from './OfflineNotice';
 import { StartingNotice } from './StartingNotice';
 import { useSave } from './useSave';
@@ -42,15 +43,16 @@ export function PassCorrectionForm({ pass, types, actions }: { pass: AdminPass; 
   const am = amountError(fee, t);
   const reg = regNo.trim();
   const regProblem = reg.length === 0 || reg.length > MAX_REG_NO ? t('admin.pass.errReg', { max: MAX_REG_NO }) : null;
+  const fmt = useRegFormat(regNo, pass.regNoSnapshot);
   const trimmed = reason.trim();
   const reasonOk = trimmed.length > 0 && trimmed.length <= MAX_REASON && !reason.includes('\u0000');
 
   const changes: PassChanges = {};
   if (typeId !== pass.vehicleTypeId) changes.vehicleTypeId = typeId;
-  if (reg !== pass.regNoSnapshot && regProblem === null) changes.regNo = reg;
+  if (fmt.edited && regProblem === null && fmt.value !== pass.regNoSnapshot) changes.regNo = fmt.value;
   if (am.value !== null && am.value !== pass.feePaise) changes.feePaise = am.value;
   const changed = Object.keys(changes).length > 0;
-  const valuesOk = am.value !== null && am.value > 0 && regProblem === null;
+  const valuesOk = am.value !== null && am.value > 0 && regProblem === null && !fmt.blocked;
   const canSave = reasonOk && changed && valuesOk && !busy && !gate.blocked;
   const canVoid = reasonOk && !busy && !gate.blocked;
 
@@ -110,6 +112,7 @@ export function PassCorrectionForm({ pass, types, actions }: { pass: AdminPass; 
             {regProblem}
           </p>
         )}
+        {fmt.warning}
       </div>
       <div className="ds-field">
         <label htmlFor={ids.fee} className="ds-label">

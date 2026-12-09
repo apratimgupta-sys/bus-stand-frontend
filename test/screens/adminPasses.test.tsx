@@ -136,7 +136,28 @@ describe('admin pass correction', () => {
     type(reasonField(), 'Wrong vehicle picked');
     click(button(p.save));
     await waitFor(() => expect(putCalls()).toHaveLength(1));
-    expect(putCalls()[0]?.body).toEqual({ vehicleTypeId: VT.car, regNo: 'jh 09 zz 0001', reason: 'Wrong vehicle picked', updatedAt: '2026-12-03T09:00:05.654321+00:00' });
+    expect(putCalls()[0]?.body).toEqual({ vehicleTypeId: VT.car, regNo: 'JH09ZZ0001', reason: 'Wrong vehicle picked', updatedAt: '2026-12-03T09:00:05.654321+00:00' });
+  });
+
+  it('warns about an unknown registration format and saves the key after Use anyway; editing resets it', async () => {
+    await openEdit();
+    type(screen.getByLabelText(p.regLabel), 'a b c');
+    expect(screen.getByText(en.pass.errFormat)).toBeInTheDocument();
+    type(reasonField(), 'Odd plate');
+    expect(button(p.save)).toBeDisabled();
+    click(button(en.pass.useAnyway));
+    expect(screen.queryByText(en.pass.errFormat)).toBeNull();
+    click(button(p.save));
+    await waitFor(() => expect(putCalls()).toHaveLength(1));
+    expect(putCalls()[0]?.body).toMatchObject({ regNo: 'ABC' });
+  });
+
+  it('editing the registration again brings the warning back', async () => {
+    await openEdit();
+    type(screen.getByLabelText(p.regLabel), 'ABC');
+    click(button(en.pass.useAnyway));
+    type(screen.getByLabelText(p.regLabel), 'ABCD');
+    expect(screen.getByText(en.pass.errFormat)).toBeInTheDocument();
   });
 
   it('converts rupees exactly and refuses more than two decimals', async () => {
@@ -308,6 +329,28 @@ describe('manage: vehicles', () => {
     click(button(m.saveChanges));
     await waitFor(() => expect(server.callsTo('PUT', `/api/admin/vehicles/${PASS.veh3}`)).toHaveLength(1));
     expect(server.callsTo('PUT', `/api/admin/vehicles/${PASS.veh3}`)[0]?.body).toEqual({ regNo: 'JH03TT0000' });
+  });
+
+  it('warns about an unknown format; Use anyway then saves the key; a valid number saves canonical', async () => {
+    await openTab();
+    click(button(`${m.edit} JH01CC1111`));
+    type(screen.getByLabelText(m.regLabel), 'a b c');
+    expect(screen.getByText(en.pass.errFormat)).toBeInTheDocument();
+    expect(button(m.saveChanges)).toBeDisabled();
+    click(button(en.pass.useAnyway));
+    expect(button(m.saveChanges)).toBeEnabled();
+    click(button(m.saveChanges));
+    await waitFor(() => expect(server.callsTo('PUT', `/api/admin/vehicles/${PASS.veh1}`)).toHaveLength(1));
+    expect(server.callsTo('PUT', `/api/admin/vehicles/${PASS.veh1}`)[0]?.body).toEqual({ regNo: 'ABC' });
+  });
+
+  it('sends the canonical registration for a valid number', async () => {
+    await openTab();
+    click(button(`${m.edit} JH03TT3333`));
+    type(screen.getByLabelText(m.regLabel), 'jh 03 tt 7');
+    click(button(m.saveChanges));
+    await waitFor(() => expect(server.callsTo('PUT', `/api/admin/vehicles/${PASS.veh3}`)).toHaveLength(1));
+    expect(server.callsTo('PUT', `/api/admin/vehicles/${PASS.veh3}`)[0]?.body).toEqual({ regNo: 'JH03TT0007' });
   });
 
   it('a registration another vehicle uses (409) is explained', async () => {
