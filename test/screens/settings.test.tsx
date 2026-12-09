@@ -70,7 +70,7 @@ describe('settings: fee list', () => {
     renderAdmin('/settings');
     await loaded();
     const items = within(screen.getByRole('list', { name: s.historyTitle })).getAllByRole('listitem');
-    expect(items).toHaveLength(7);
+    expect(items).toHaveLength(2); // the seeded starting fees are not listed
     expect(items.slice(0, 2).map((li) => li.getAttribute('data-testid'))).toEqual(['fee-history-fee-b', 'fee-history-fee-a']); // 3 Dec 10:30, then 2 Dec 15:30 IST
     const b = within(screen.getByTestId('fee-history-fee-b'));
     expect(b.getByText('Tempo from 3 Dec')).toBeInTheDocument();
@@ -80,7 +80,8 @@ describe('settings: fee list', () => {
     expect(a.getByText('Car from 10 Dec')).toBeInTheDocument();
     expect(a.getByText('Rakesh Kumar · 2 Dec, 15:30')).toBeInTheDocument();
     expect(a.getByText('Reason: Toll revision')).toBeInTheDocument();
-    expect(within(screen.getByTestId('fee-history-fee-car')).getByText(/^System · /)).toBeInTheDocument();
+    expect(screen.queryByTestId('fee-history-fee-car')).toBeNull();
+    expect(screen.queryByText(/^System · /)).toBeNull();
   });
 });
 

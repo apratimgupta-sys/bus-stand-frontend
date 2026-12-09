@@ -38,6 +38,8 @@ export function FeeTable({
   onToggleActive: (type: FeeType) => void;
 }) {
   const typeName = new Map(list.types.map((ty) => [ty.id, ty.name]));
+  // The seeded starting fees are not changes anyone made; they stay out of the history.
+  const changes = list.history.filter((r) => r.changedByRole !== 'System');
   return (
     <div className="ds-fees">
       <div>
@@ -70,11 +72,11 @@ export function FeeTable({
           );
         })}
       </div>
-      {list.history.length === 0 ? (
+      {changes.length === 0 ? (
         <p className="ds-field__hint app-empty">{t('settings.historyEmpty')}</p>
       ) : (
         <ul className="ds-fees__history" aria-label={t('settings.historyTitle')}>
-          {newestChangeFirst(list.history).map((r) => (
+          {newestChangeFirst(changes).map((r) => (
             <li key={r.id} data-testid={`fee-history-${r.id}`}>
               <span>{t('settings.historyRow', { type: typeName.get(r.vehicleTypeId) ?? '', date: feeDate(r.effectiveFrom, today) })}</span>
               <b>{formatPaise(r.feePaise)}</b>
