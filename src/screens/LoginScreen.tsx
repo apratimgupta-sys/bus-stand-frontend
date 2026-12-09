@@ -132,11 +132,6 @@ export default function LoginScreen() {
 
         <InstallBanner />
 
-        <div className="ds-banner ds-banner--info">
-          <Icon name="info" />
-          <p className="app-banner-text">{t('login.offlineInfo')}</p>
-        </div>
-
         <p className="app-login__foot">
           <span>{t('login.roles')}</span>
           <span>{t('login.version')}</span>

@@ -36,7 +36,6 @@ export function EntriesList({ entries }: { entries: Entry[] }) {
           </Link>
         ))}
       </div>
-      <p className="app-legend">{t('counter.legend')}</p>
     </>
   );
 }

@@ -30,7 +30,6 @@ export function PassList({ passes }: { passes: Pass[] }) {
           </Link>
         ))}
       </div>
-      <p className="app-legend">{t('counter.legend')}</p>
     </>
   );
 }

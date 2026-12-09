@@ -2,7 +2,6 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '@/i18n/en.json';
 import { SERVER_CLOCK_OFFSET_KEY } from '@/db/kvKeys';
-import { usePersistenceStore } from '@/pwa/storage';
 import { useSessionStore } from '@/state/session';
 import { createSyncScheduler, resetSyncForTests, syncScheduler, useSyncStatus } from '@/sync/syncScheduler';
 import { counterEnv, fakeAuth, pathOf, renderApp } from '../helpers/counterEnv';
@@ -103,7 +102,6 @@ describe('Today screen', () => {
     expect(within(total('entries')).getByText('2')).toBeInTheDocument();
     expect(within(total('tickets')).getByText('43')).toBeInTheDocument();
     expect(within(total('collected')).getByText('₹ 15,300.00')).toBeInTheDocument();
-    expect(screen.getByText(en.counter.legend.replace(/\s+/g, ' '))).toBeInTheDocument();
     expect(rowA).toHaveAttribute('href', `/entry/${a.id}`);
   });
 
@@ -254,16 +252,6 @@ describe('sync badge, banners', () => {
     await waitFor(() => expect(screen.queryByText(en.counter.phoneDateWrong)).toBeNull());
   });
 
-  it('StorageBanner shows only when the browser refused persistent storage', async () => {
-    await setup();
-    await screen.findByText('All synced');
-    expect(screen.queryByText(en.storage.denied)).toBeNull();
-    act(() => usePersistenceStore.setState({ status: 'granted' }));
-    expect(screen.queryByText(en.storage.denied)).toBeNull();
-    act(() => usePersistenceStore.setState({ status: 'denied' }));
-    const banner = screen.getByText('This browser may clear saved entries. Install the app or allow storage to keep them safe.');
-    expect(banner.closest('.ds-banner')).toHaveClass('ds-banner--warn');
-  });
 });
 
 describe('day rollover', () => {

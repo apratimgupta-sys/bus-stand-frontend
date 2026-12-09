@@ -17,7 +17,6 @@
     "password": "Password",
     "signIn": "Sign in",
     "signingIn": "Signing in…",
-    "offlineInfo": "After the first sign-in, entries can be made without internet. They upload when this device is back online.",
     "version": "v1.0",
     "expired": "Session expired — sign in again. Unsynced entries are kept.",
     "errorWrongCredentials": "Username or password is incorrect",
@@ -61,7 +60,6 @@
     "collectedLabel": "Collected",
     "newEntry": "New entry",
     "emptyToday": "No entries yet today",
-    "legend": "◷ waiting  ✓ synced  △ needs admin",
     "statusPending": "Waiting to upload",
     "statusSynced": "Uploaded",
     "statusNeedsAdmin": "Needs admin",
@@ -176,9 +174,6 @@
     "dow4": "Thu",
     "dow5": "Fri",
     "dow6": "Sat"
-  },
-  "storage": {
-    "denied": "This browser may clear saved entries. Install the app or allow storage to keep them safe."
   },
   "admin": {
     "label": "Admin",

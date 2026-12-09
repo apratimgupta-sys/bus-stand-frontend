@@ -10,7 +10,6 @@ import { PassList } from '@/components/PassList';
 import { PassTotals } from '@/components/PassTotals';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SignOutButton } from '@/components/SignOutButton';
-import { StorageBanner } from '@/components/StorageBanner';
 import { SyncBadge } from '@/components/SyncBadge';
 import { dayMonth } from '@/core/display';
 import { usePassDay } from '@/state/usePassDay';
@@ -43,7 +42,6 @@ export default function PassTodayScreen() {
         <ModuleSwitch current="pass" />
         <InstallBanner />
         <ClockBanner />
-        <StorageBanner />
         {day.hasFees === false && (
           <div className="ds-banner ds-banner--info" role="status">
             <Icon name="clock" />

@@ -25,7 +25,7 @@ beforeEach(() => useSessionStore.setState({ state: 'signedOut', ready: true }));
 describe('login screen', () => {
   it('shows the static content from en.json', async () => {
     renderLogin(vi.fn());
-    for (const s of [en.login.org, en.login.title, en.login.subtitle, en.login.offlineInfo, en.login.version]) {
+    for (const s of [en.login.org, en.login.title, en.login.subtitle, en.login.version]) {
       expect(await screen.findByText(s)).toBeInTheDocument();
     }
     expect(screen.getByRole('heading', { name: en.login.title })).toBeInTheDocument();

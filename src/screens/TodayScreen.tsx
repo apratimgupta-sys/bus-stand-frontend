@@ -12,7 +12,6 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { ShiftTotals } from '@/components/ShiftTotals';
 import { SignOutButton } from '@/components/SignOutButton';
-import { StorageBanner } from '@/components/StorageBanner';
 import { SyncBadge } from '@/components/SyncBadge';
 import { TotalsCard } from '@/components/TotalsCard';
 import { dayMonth } from '@/core/display';
@@ -55,7 +54,6 @@ export default function TodayScreen() {
         <ModuleSwitch current="entries" />
         <InstallBanner />
         <ClockBanner />
-        <StorageBanner />
         {day.view &&
           (view === 'bus' ? (
             <ByBusSummaries view={day.view} />
