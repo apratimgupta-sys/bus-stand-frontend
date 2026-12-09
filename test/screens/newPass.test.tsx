@@ -44,15 +44,28 @@ const passRows = (db: Awaited<ReturnType<typeof open>>['db']) => db.passes.toArr
 const kinds = async (db: Awaited<ReturnType<typeof open>>['db'], kind: string) => (await db.outbox.toArray()).filter((r) => r.kind === kind);
 
 describe('New pass: type first', () => {
-  it('shows the officer and time, the active type tiles and the offline helper; Save waits for a type', async () => {
+  it('shows the officer and time, the active type tiles and the offline helper; Save waits for a type and says so', async () => {
     await open();
     expect(screen.getByText('Rakesh Kumar · 3 Dec, 14:00')).toBeInTheDocument();
     expect(screen.getByText(en.pass.helper)).toBeInTheDocument();
     expect(await screen.findAllByRole('radio')).toHaveLength(5);
     for (const n of ['Bus (intrastate)', 'Bus (interstate)', 'Car', 'Goods vehicle', 'Tempo']) expect(tile(n)).not.toBeChecked();
     expect(screen.queryByTestId('pass-fee')).toBeNull();
+    // Save stays disabled with a visible reason, which the buttons point to.
     expect(saveBtn()).toBeDisabled();
     expect(nextBtn()).toBeDisabled();
+    const hint = screen.getByText(en.pass.chooseType);
+    expect(saveBtn()).toHaveAttribute('aria-describedby', hint.id);
+    expect(nextBtn()).toHaveAttribute('aria-describedby', hint.id);
+    // A number typed first does not enable Save; choosing the type does, and the hint goes.
+    type(regField(), 'JH01CC1111');
+    await act(async () => {});
+    expect(saveBtn()).toBeDisabled();
+    expect(screen.getByText(en.pass.chooseType)).toBeInTheDocument();
+    await chooseType('Car', '₹ 50.00');
+    expect(saveBtn()).toBeEnabled();
+    expect(screen.queryByText(en.pass.chooseType)).toBeNull();
+    expect(saveBtn()).not.toHaveAttribute('aria-describedby');
   });
 
   it('inactive types get no tile', async () => {
@@ -195,6 +208,9 @@ describe('New pass: type first', () => {
 });
 
 describe('New pass: the listed type differs', () => {
+  // Goods vehicle is ₹50 today and Tempo ₹20: each button says what that answer charges.
+  const CHANGE = 'Change to Goods vehicle · ₹50';
+  const KEEP = 'Keep Tempo · ₹20';
   async function toDialog() {
     const ctx = await open();
     await chooseType('Goods vehicle', '₹ 50.00');
@@ -204,18 +220,19 @@ describe('New pass: the listed type differs', () => {
     return { ...ctx, dialog };
   }
 
-  it('asks with the exact copy and saves nothing yet', async () => {
+  it('asks with the exact copy, each button with its fee, and saves nothing yet', async () => {
     const { db, dialog } = await toDialog();
     expect(within(dialog).getByText('JH03TT3333 is listed as Tempo. Change it to Goods vehicle?')).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Change to Goods vehicle' })).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Keep Tempo' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: CHANGE })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: KEEP })).toBeInTheDocument();
     expect(await db.passes.count()).toBe(0);
   });
 
   it('Change relists the vehicle and charges the chosen type and fee', async () => {
     const { db, env, router, dialog } = await toDialog();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Change to Goods vehicle' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: CHANGE }));
     await waitFor(() => expect(pathOf(router)).toBe('/pass'));
+    expect(await screen.findByRole('status')).toHaveTextContent('Pass saved: Goods vehicle · ₹50');
     const rows = await passRows(db);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ vehicleId: env.tempo.id, vehicleTypeId: VT.goods, feePaise: 5000 });
@@ -223,10 +240,12 @@ describe('New pass: the listed type differs', () => {
     expect(await kinds(db, 'vehicleType')).toHaveLength(1);
   });
 
-  it('Keep charges the listed type and fee and leaves the vehicle alone', async () => {
+  it('Keep charges the listed type and fee, says so on the pass list, and leaves the vehicle alone', async () => {
     const { db, env, router, dialog } = await toDialog();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Keep Tempo' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: KEEP }));
     await waitFor(() => expect(pathOf(router)).toBe('/pass'));
+    // The officer chose Goods vehicle (₹50) but kept Tempo: the amount to collect is ₹20.
+    expect(await screen.findByRole('status')).toHaveTextContent('Pass saved: Tempo · ₹20');
     const rows = await passRows(db);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ vehicleId: env.tempo.id, vehicleTypeId: VT.tempo, feePaise: 2000 });
@@ -246,7 +265,7 @@ describe('New pass: the listed type differs', () => {
 
   it('a double tap on Change saves one pass', async () => {
     const { db, dialog } = await toDialog();
-    await doubleClick(within(dialog).getByRole('button', { name: 'Change to Goods vehicle' }));
+    await doubleClick(within(dialog).getByRole('button', { name: CHANGE }));
     await waitFor(() => expect(db.passes.count()).resolves.toBe(1));
     await act(async () => {});
     expect(await db.passes.count()).toBe(1);
@@ -255,7 +274,7 @@ describe('New pass: the listed type differs', () => {
 
   it('a double tap on Keep saves one pass', async () => {
     const { db, dialog } = await toDialog();
-    await doubleClick(within(dialog).getByRole('button', { name: 'Keep Tempo' }));
+    await doubleClick(within(dialog).getByRole('button', { name: KEEP }));
     await waitFor(() => expect(db.passes.count()).resolves.toBe(1));
     await act(async () => {});
     expect(await db.passes.count()).toBe(1);
@@ -266,9 +285,9 @@ describe('New pass: the listed type differs', () => {
     await chooseType('Goods vehicle', '₹ 50.00');
     type(regField(), 'JH03TT3333');
     fireEvent.click(nextBtn());
-    fireEvent.click(await within(await screen.findByRole('dialog')).findByRole('button', { name: 'Keep Tempo' }));
+    fireEvent.click(await within(await screen.findByRole('dialog')).findByRole('button', { name: KEEP }));
     await waitFor(() => expect(db.passes.count()).resolves.toBe(1));
-    expect(await screen.findByText(en.pass.savedNext)).toBeInTheDocument();
+    expect(await screen.findByRole('status')).toHaveTextContent('Pass saved: Tempo · ₹20');
     expect(regField()).toHaveValue('');
     expect(screen.queryByRole('radio', { checked: true })).toBeNull();
   });
@@ -281,13 +300,14 @@ describe('New pass: saving', () => {
     type(regField(), 'JH01CC1111');
     fireEvent.click(nextBtn());
     await waitFor(() => expect(db.passes.count()).resolves.toBe(1));
-    expect(await screen.findByText(en.pass.savedNext)).toBeInTheDocument();
+    expect(await screen.findByRole('status')).toHaveTextContent('Pass saved: Car · ₹50');
     expect(pathOf(router)).toBe('/pass/new');
     expect(regField()).toHaveValue('');
     expect(screen.queryByRole('radio', { checked: true })).toBeNull();
     expect(screen.queryByTestId('pass-fee')).toBeNull();
     expect(screen.queryByText(en.pass.errEmpty)).toBeNull();
     expect(saveBtn()).toBeDisabled();
+    expect(screen.getByText(en.pass.chooseType)).toBeInTheDocument(); // the next pass needs a type again
     expect(screen.getAllByRole('radio')).toContain(document.activeElement);
     await chooseType('Tempo', '₹ 20.00');
     type(regField(), 'JH03TT3333');

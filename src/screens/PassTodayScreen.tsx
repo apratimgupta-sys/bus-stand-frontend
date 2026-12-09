@@ -1,5 +1,5 @@
 import { t } from 'i18next';
-import { Link, Navigate } from 'react-router';
+import { Link, Navigate, useLocation } from 'react-router';
 import { useServices } from '@/app/services';
 import { ClockBanner } from '@/components/ClockBanner';
 import { DutyLink } from '@/components/DutyLink';
@@ -12,14 +12,20 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { SignOutButton } from '@/components/SignOutButton';
 import { SyncBadge } from '@/components/SyncBadge';
 import { dayMonth } from '@/core/display';
+import { formatRupeesShort } from '@/core/money';
 import { usePassDay } from '@/state/usePassDay';
 import { useDutyOfficer } from '@/state/useDutyOfficer';
+import type { SavedPass } from './NewPassScreen';
 
-/** Vehicle Pass home: day totals (count and fees, per type and per shift), today's passes and New pass. */
+/**
+ * Vehicle Pass home: day totals (count and fees, per type and per shift), today's passes and New pass.
+ * After a plain Save on New pass it says what that pass charged (type and fee).
+ */
 export default function PassTodayScreen() {
   const { db, duty } = useServices();
   const day = usePassDay(db);
   const officer = useDutyOfficer(duty);
+  const savedPass = (useLocation().state as { savedPass?: SavedPass } | null)?.savedPass;
 
   // A pull switched the officer off while this screen was open: pick again.
   if (officer === null) return <Navigate to="/duty" replace />;
@@ -42,6 +48,12 @@ export default function PassTodayScreen() {
         <ModuleSwitch current="pass" />
         <InstallBanner />
         <ClockBanner />
+        {savedPass && (
+          <p className="ds-field__hint app-saved" role="status">
+            <Icon name="check" size={16} strokeWidth={2.4} className="ds-glyph--ok" />
+            {t('pass.savedPass', { type: savedPass.type, fee: formatRupeesShort(savedPass.feePaise) })}
+          </p>
+        )}
         {day.hasFees === false && (
           <div className="ds-banner ds-banner--info" role="status">
             <Icon name="clock" />

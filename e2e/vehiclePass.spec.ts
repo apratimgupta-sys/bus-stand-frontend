@@ -128,8 +128,11 @@ test('"Change to" on a listed vehicle made offline syncs one setType and the veh
   await page.getByRole('button', { name: 'Save pass' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading', { name: 'Listed as Goods vehicle' })).toBeVisible();
-  await dialog.getByRole('button', { name: 'Change to Car' }).click();
+  // Each answer shows what it charges: Car ₹50, Goods vehicle ₹50.
+  await expect(dialog.getByRole('button', { name: 'Keep Goods vehicle · ₹50', exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Change to Car · ₹50', exact: true }).click();
   await expect(page.getByRole('link', { name: 'New pass' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Pass saved' })).toHaveText('Pass saved: Car · ₹50');
   await expect(page.getByLabel('Waiting to upload')).toHaveCount(1);
   expect(api.state.vehicles.get(listed.id)?.vehicleTypeId).toBe(TYPE_IDS.goods);
 
