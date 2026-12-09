@@ -141,6 +141,7 @@ export function buildPushRequest(rows: OutboxRow[], deviceId: string): { body: P
   const busRows = rows.filter((r) => r.kind === 'bus');
   const entryRows = rows.filter((r) => isEntryKind(r.kind));
   const vehicleRows = rows.filter((r) => r.kind === 'vehicle');
+  const vehicleTypeRows = rows.filter((r) => r.kind === 'vehicleType');
   const passRows = rows.filter((r) => isPassKind(r.kind));
   const body: PushRequest = {
     deviceId,
@@ -148,9 +149,11 @@ export function buildPushRequest(rows: OutboxRow[], deviceId: string): { body: P
     buses: busRows.map(payloadOf),
     entries: entryRows.map(payloadOf),
   };
-  if (vehicleRows.length > 0) body.vehicles = vehicleRows.map(payloadOf);
+  // setType ops follow the creates in the same list: the vehicle they change may be created in this push.
+  const vehicleItems = [...vehicleRows, ...vehicleTypeRows];
+  if (vehicleItems.length > 0) body.vehicles = vehicleItems.map(payloadOf);
   if (passRows.length > 0) body.passes = passRows.map(payloadOf);
-  return { body, order: [...officerRows, ...busRows, ...entryRows, ...vehicleRows, ...passRows] };
+  return { body, order: [...officerRows, ...busRows, ...entryRows, ...vehicleItems, ...passRows] };
 }
 
 function checkResults(order: OutboxRow[], results: unknown): PushResult[] {
@@ -305,6 +308,9 @@ export async function applyPushResults(
 
       if (r.status === 'rejected') {
         rejected++;
+        // A refused relist is only dropped: the vehicle stays listed and its passes stand; the next
+        // pull brings the server's type back (nothing pending protects ours any more).
+        if (row.kind === 'vehicleType') continue;
         if (isMasterKind(row.kind)) {
           // Refused for good: keep the row for the entries/passes that name it, but stop offering it.
           // Entries and passes saved on it come back rejected too.
@@ -584,13 +590,16 @@ async function ingestVehicles(db: BusStandDb, server: PullVehicle[], at: string)
 
   await runTx(db, [db.vehicles, db.outbox], async (tx) => {
     const t = tablesOf(tx);
-    const pending = (await t.outbox.where('kind').anyOf(['vehicle', ...PASS_KINDS]).toArray()).map((r) => ({
+    const pending = (await t.outbox.where('kind').anyOf(['vehicle', 'vehicleType', ...PASS_KINDS]).toArray()).map((r) => ({
       kind: r.kind,
       p: payloadOf(r),
     }));
     const pendingVehicleCreates = new Set(pending.filter((x) => x.kind === 'vehicle').map((x) => x.p.id as string));
+    // A relist not yet sent: the local type stays on top until the server has it.
+    const pendingTypes = new Set(pending.filter((x) => x.kind === 'vehicleType').map((x) => x.p.id as string));
     const vehiclesInUse = new Set([
       ...pendingVehicleCreates,
+      ...pendingTypes,
       ...pending.filter((x) => isPassKind(x.kind) && x.p.vehicleId).map((x) => x.p.vehicleId as string),
     ]);
 
@@ -606,12 +615,18 @@ async function ingestVehicles(db: BusStandDb, server: PullVehicle[], at: string)
       if (holder && pendingVehicleCreates.has(holder.id)) {
         // The push will merge the local vehicle into this one; keep the local key holder until then.
         if (before) {
-          await t.vehicles.update(v.id, { regKey: before.regKey, vehicleTypeId: v.vehicleTypeId, isActive: v.isActive, updatedAt: at });
+          await t.vehicles.update(v.id, {
+            regKey: before.regKey,
+            vehicleTypeId: pendingTypes.has(v.id) ? before.vehicleTypeId : v.vehicleTypeId,
+            isActive: v.isActive,
+            updatedAt: at,
+          });
         }
         continue;
       }
       if (holder) await t.vehicles.update(holder.id, { regKey: parkedKey(holder.id), isActive: false });
-      const fields = { regNo: v.regNo, regKey: key, vehicleTypeId: v.vehicleTypeId, isActive: v.isActive, updatedAt: at };
+      const typeId = pendingTypes.has(v.id) && before ? before.vehicleTypeId : v.vehicleTypeId;
+      const fields = { regNo: v.regNo, regKey: key, vehicleTypeId: typeId, isActive: v.isActive, updatedAt: at };
       await t.vehicles.put(before ? { ...before, ...fields } : { id: v.id, ...fields, createdAt: at });
     }
 

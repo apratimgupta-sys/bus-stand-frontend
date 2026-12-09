@@ -44,6 +44,7 @@ const ID_FIELDS: Record<OutboxKind, string[]> = {
   entryUpdate: ['busId', 'officerId'],
   entryVoid: ['officerId'],
   vehicle: ['id'],
+  vehicleType: ['id', 'officerId'],
   passCreate: ['vehicleId', 'officerId'],
   passUpdate: ['vehicleId', 'officerId'],
   passVoid: ['officerId'],

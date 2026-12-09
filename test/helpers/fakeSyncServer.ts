@@ -191,7 +191,16 @@ export function createFakeSyncServer(opts: { businessDate: string; token?: strin
 
   /** Vehicles, then passes (contract 7.1), after the v1 arrays. */
   function processV2(body: PushRequest, results: PushResult[]): void {
-    for (const v of (body.vehicles ?? []) as { id: string; regNo: string; vehicleTypeId: string }[]) {
+    for (const v of (body.vehicles ?? []) as { op?: string; id: string; regNo: string; vehicleTypeId: string }[]) {
+      if (v.op === 'setType') {
+        const target = state.vehicles.get(resolveVehicle(v.id));
+        if (!target || !typeName(v.vehicleTypeId)) results.push({ id: v.id, status: 'rejected', code: 'VALIDATION' });
+        else {
+          target.vehicleTypeId = v.vehicleTypeId;
+          results.push({ id: v.id, status: 'accepted' });
+        }
+        continue;
+      }
       if (state.vehicles.has(v.id)) results.push({ id: v.id, status: 'duplicate' });
       else if (state.vehicleAlias.has(v.id)) {
         results.push({ id: v.id, status: 'duplicate', canonicalId: state.vehicleAlias.get(v.id) });

@@ -101,6 +101,7 @@ export type OutboxKind =
   | 'entryUpdate'
   | 'entryVoid'
   | 'vehicle'
+  | 'vehicleType'
   | 'passCreate'
   | 'passUpdate'
   | 'passVoid';

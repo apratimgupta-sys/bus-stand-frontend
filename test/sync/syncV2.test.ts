@@ -603,3 +603,115 @@ describe('pull v2', () => {
     expect(await c.db.entries.count()).toBe(0);
   });
 });
+
+describe('vehicle relisting', () => {
+  it('setType items go in vehicles[] after the creates, with the pass items after them', async () => {
+    const c = await setup();
+    const { off } = await ready(c);
+    const old = await c.vehicles.add({ regNo: 'JH01CD5678', vehicleTypeId: VT.car });
+    await c.outbox.remove((await rows(c)).map((r) => r.id));
+    await c.vehicles.setType(old.id, VT.goods, off.id);
+    const fresh = await c.vehicles.add({ regNo: 'BR06AB1111', vehicleTypeId: VT.tempo });
+    const p = await c.passes.create({ vehicleId: fresh.id, officerId: off.id });
+
+    const { body, order } = buildPushRequest(await rows(c), 'dev-1');
+
+    expect(body.vehicles).toEqual([
+      expect.objectContaining({ id: fresh.id, regNo: 'BR06AB1111' }),
+      { op: 'setType', id: old.id, vehicleTypeId: VT.goods, officerId: off.id },
+    ]);
+    expect(body.passes!.map((x) => (x as { id: string }).id)).toEqual([p.id]);
+    expect(order.map((r) => r.kind)).toEqual(['vehicle', 'vehicleType', 'passCreate']);
+  });
+
+  it('end to end: a new number with a pass, then a relist, reach the server and come back from the pull', async () => {
+    const c = await setup();
+    const { off } = await ready(c);
+    const first = await c.passes.createWithVehicle({ regNo: 'jh05xy12', vehicleTypeId: VT.car, officerId: off.id });
+    expect((await c.engine.runOnce()).kind).toBe('done');
+    expect(c.fake.state.vehicles.get(first.vehicle.id)).toMatchObject({ regNo: 'JH05XY0012', vehicleTypeId: VT.car });
+    expect(c.fake.state.passes.get(first.pass.id)).toMatchObject({ vehicleId: first.vehicle.id, feePaise: 5000 });
+
+    await c.passes.createWithVehicle({ regNo: 'JH05XY0012', vehicleTypeId: VT.goods, officerId: off.id, relist: true });
+    const out = await c.engine.runOnce();
+
+    expect(out).toMatchObject({ kind: 'done', rejected: 0 });
+    expect(await rows(c)).toEqual([]);
+    expect(c.fake.state.vehicles.get(first.vehicle.id)?.vehicleTypeId).toBe(VT.goods);
+    expect((await c.db.vehicles.get(first.vehicle.id))?.vehicleTypeId).toBe(VT.goods);
+  });
+
+  it('a pull while a setType waits keeps the local type; once it is sent the server type shows', async () => {
+    const c = await setup();
+    const { off } = await ready(c);
+    const v = await c.vehicles.add({ regNo: 'JH01CD5678', vehicleTypeId: VT.car });
+    await c.engine.runOnce();
+    await c.vehicles.setType(v.id, VT.goods, off.id);
+    const serverList = [{ id: v.id, regNo: 'JH01CD5678', vehicleTypeId: VT.car, isActive: true }];
+
+    await ingestPull(c.db, pull({ officers: [{ id: off.id, name: 'Rakesh Kumar' }], vehicles: serverList }));
+    expect(await c.db.vehicles.get(v.id)).toMatchObject({ vehicleTypeId: VT.goods, isActive: true });
+    expect(await rows(c)).toHaveLength(1);
+
+    await c.outbox.remove((await rows(c)).map((r) => r.id));
+    await ingestPull(c.db, pull({ officers: [{ id: off.id, name: 'Rakesh Kumar' }], vehicles: serverList }));
+    expect(await c.db.vehicles.get(v.id)).toMatchObject({ vehicleTypeId: VT.car });
+  });
+
+  it('a pending setType keeps its vehicle active when the pull no longer lists it', async () => {
+    const c = await setup();
+    const { off } = await ready(c);
+    const v = await c.vehicles.add({ regNo: 'JH01CD5678', vehicleTypeId: VT.car });
+    await c.engine.runOnce();
+    await c.vehicles.setType(v.id, VT.goods, off.id);
+    await ingestPull(c.db, pull({ officers: [{ id: off.id, name: 'Rakesh Kumar' }], vehicles: [] }));
+    expect(await c.db.vehicles.get(v.id)).toMatchObject({ isActive: true, vehicleTypeId: VT.goods });
+  });
+
+  it('a merge remaps a pending setType (id and officer), here from a lost merged answer', async () => {
+    const c = await setup();
+    const { off } = await ready(c);
+    const v = await c.vehicles.add({ regNo: 'JH01CD5678', vehicleTypeId: VT.car });
+    await c.vehicles.setType(v.id, VT.goods, off.id);
+    const [vehicleRow] = await rows(c);
+
+    await applyPushResults(c.db, [vehicleRow!], [{ id: v.id, status: 'merged', canonicalId: 'srv-veh' }]);
+
+    expect(await payloadsOf(c)).toEqual([
+      { kind: 'vehicleType', p: { op: 'setType', id: 'srv-veh', vehicleTypeId: VT.goods, officerId: off.id } },
+    ]);
+    expect(await c.db.vehicles.get('srv-veh')).toMatchObject({ regKey: 'JH01CD5678' });
+  });
+
+  it('an officer merge remaps the officerId of a pending setType', async () => {
+    const c = await setup();
+    const { off } = await ready(c);
+    const v = await c.vehicles.add({ regNo: 'JH01CD5678', vehicleTypeId: VT.car });
+    await c.vehicles.setType(v.id, VT.goods, off.id);
+    await c.outbox.remapId(off.id, 'srv-off');
+    const items = await payloadsOf(c);
+    expect(items.find((x) => x.kind === 'vehicleType')?.p).toMatchObject({ id: v.id, officerId: 'srv-off' });
+  });
+
+  it('a rejected setType is dropped without hiding the vehicle or touching its passes; the pull restores the server type', async () => {
+    const c = await setup();
+    const { off } = await ready(c);
+    const v = await c.vehicles.add({ regNo: 'JH01CD5678', vehicleTypeId: VT.car });
+    await c.engine.runOnce();
+    const r = await c.passes.createWithVehicle({ regNo: 'JH01CD5678', vehicleTypeId: VT.goods, officerId: off.id, relist: true });
+    const all = await rows(c);
+    expect(all.map((x) => x.kind)).toEqual(['vehicleType', 'passCreate']);
+
+    const counts = await applyPushResults(c.db, all, [
+      { id: v.id, status: 'rejected', code: 'VALIDATION' },
+      { id: r.pass.id, status: 'accepted' },
+    ]);
+
+    expect(counts).toEqual({ pushed: 1, merged: 0, rejected: 1 });
+    expect(await rows(c)).toEqual([]);
+    expect(await c.db.vehicles.get(v.id)).toMatchObject({ isActive: true });
+    expect(await c.passes.get(r.pass.id)).toMatchObject({ syncState: 'synced', vehicleTypeId: VT.goods });
+    await ingestPull(c.db, pull({ officers: [{ id: off.id, name: 'Rakesh Kumar' }], vehicles: [{ id: v.id, regNo: 'JH01CD5678', vehicleTypeId: VT.car, isActive: true }] }));
+    expect(await c.db.vehicles.get(v.id)).toMatchObject({ vehicleTypeId: VT.car });
+  });
+});

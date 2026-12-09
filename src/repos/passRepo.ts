@@ -1,19 +1,41 @@
+import type { Transaction } from 'dexie';
 import { istDate } from '@/core/businessDate';
 import { DayLockedError, NotFoundError, ValidationError } from '@/core/errors';
 import { feeFor } from '@/core/fees';
 import { newId } from '@/core/ids';
+import { regKey } from '@/core/keys';
 import { SHIFTS, shiftOf, type Shift } from '@/core/shift';
 import type { BusStandDb } from '@/db/client';
 import { runTx } from '@/db/runTx';
 import type { Officer, Pass, Vehicle } from '@/db/schema';
+import { checkReg } from '@/core/regNo';
+import { MAX_REG_NO } from '@/core/limits';
 import { canonicalId } from './canonical';
 import { enqueue } from './outboxWrite';
-import { checkReason } from './validate';
+import { checkReason, checkText } from './validate';
+import { findVehicleByInput } from './vehicleRepo';
 
 export interface NewPass {
   vehicleId: string;
   /** The officer on duty, who collected the fee. */
   officerId: string;
+}
+
+export interface NewPassWithVehicle {
+  /** As typed; saved in its canonical form (zero-padded serial) when the format is recognised. */
+  regNo: string;
+  /** The type of the pass; also the vehicle's type when it is new, or when `relist` is set. */
+  vehicleTypeId: string;
+  officerId: string;
+  /** List an existing vehicle as `vehicleTypeId` from now on (queues a setType). */
+  relist?: boolean;
+}
+
+export interface PassWithVehicle {
+  pass: Pass;
+  vehicle: Vehicle;
+  /** False when the number was already on the device. */
+  vehicleCreated: boolean;
 }
 
 export interface PassTypeTotal {
@@ -64,6 +86,53 @@ export function createPassRepo(db: BusStandDb, now: () => Date = () => new Date(
     return v;
   }
 
+  async function requireActiveType(typeId: string) {
+    const type = await db.vehicleTypes.get(typeId);
+    if (!type || !type.isActive) throw new ValidationError('vehicleTypeId', 'Unknown or deactivated vehicle type');
+    return type;
+  }
+
+  /** Inserts the pass for `vehicle` (already stored) with `typeId`'s fee, and its outbox item. */
+  async function insertPass(tx: Transaction, vehicle: Vehicle, typeId: string, officer: Officer): Promise<Pass> {
+    const at = now();
+    const businessDate = istDate(at);
+    const { name, feePaise } = await charge(typeId, businessDate);
+    const pass: Pass = {
+      id: newId(),
+      vehicleId: vehicle.id,
+      regNoSnapshot: vehicle.regNo,
+      vehicleTypeId: typeId,
+      vehicleTypeNameSnapshot: name,
+      feePaise,
+      feeDiffers: false,
+      officerId: officer.id,
+      officerNameSnapshot: officer.name,
+      businessDate,
+      shift: shiftOf(at),
+      deviceCreatedAt: at.toISOString(),
+      isVoided: false,
+      voidReason: null,
+      syncState: 'pending',
+      updatedAt: at.toISOString(),
+    };
+    await db.passes.add(pass);
+    await enqueue(
+      tx,
+      'passCreate',
+      {
+        op: 'create',
+        id: pass.id,
+        vehicleId: pass.vehicleId,
+        officerId: pass.officerId,
+        vehicleTypeId: pass.vehicleTypeId,
+        feePaise: pass.feePaise,
+        deviceCreatedAt: pass.deviceCreatedAt,
+      },
+      now,
+    );
+    return pass;
+  }
+
   async function requireOfficer(officerId: string): Promise<Officer> {
     const o = await db.officers.get(await canonicalId(db, db.officers, officerId));
     if (!o) throw new ValidationError('officerId', 'Unknown officer');
@@ -89,43 +158,49 @@ export function createPassRepo(db: BusStandDb, now: () => Date = () => new Date(
       return runTx(db, writeTables(), async (tx) => {
         const vehicle = await requireVehicle(input.vehicleId);
         const officer = await requireOfficer(input.officerId);
-        const at = now();
-        const businessDate = istDate(at);
-        const { name, feePaise } = await charge(vehicle.vehicleTypeId, businessDate);
-        const pass: Pass = {
-          id: newId(),
-          vehicleId: vehicle.id,
-          regNoSnapshot: vehicle.regNo,
-          vehicleTypeId: vehicle.vehicleTypeId,
-          vehicleTypeNameSnapshot: name,
-          feePaise,
-          feeDiffers: false,
-          officerId: officer.id,
-          officerNameSnapshot: officer.name,
-          businessDate,
-          shift: shiftOf(at),
-          deviceCreatedAt: at.toISOString(),
-          isVoided: false,
-          voidReason: null,
-          syncState: 'pending',
-          updatedAt: at.toISOString(),
-        };
-        await db.passes.add(pass);
-        await enqueue(
-          tx,
-          'passCreate',
-          {
-            op: 'create',
-            id: pass.id,
-            vehicleId: pass.vehicleId,
-            officerId: pass.officerId,
-            vehicleTypeId: pass.vehicleTypeId,
-            feePaise: pass.feePaise,
-            deviceCreatedAt: pass.deviceCreatedAt,
-          },
-          now,
-        );
-        return pass;
+        return insertPass(tx, vehicle, vehicle.vehicleTypeId, officer);
+      });
+    },
+
+    /**
+     * The new-pass flow: finds the vehicle by number (any saved spelling) or creates it as `vehicleTypeId`,
+     * lists an existing one as that type when `relist` is set, then records the pass with that type's fee
+     * for today (IST). One transaction, so nothing is kept when the fee list is missing (NO_FEES).
+     */
+    async createWithVehicle(input: NewPassWithVehicle): Promise<PassWithVehicle> {
+      const typed = checkText('regNo', input.regNo, MAX_REG_NO);
+      const check = checkReg(typed);
+      if (check.key.length === 0) throw new ValidationError('regNo');
+      return runTx(db, writeTables(), async (tx) => {
+        const type = await requireActiveType(input.vehicleTypeId);
+        const officer = await requireOfficer(input.officerId);
+        let vehicle = await findVehicleByInput(db, typed);
+        const vehicleCreated = !vehicle;
+        if (!vehicle) {
+          const at = now().toISOString();
+          vehicle = {
+            id: newId(),
+            regNo: check.canonical,
+            regKey: regKey(check.canonical),
+            vehicleTypeId: type.id,
+            isActive: true,
+            createdAt: at,
+            updatedAt: at,
+          };
+          await db.vehicles.add(vehicle);
+          await enqueue(
+            tx,
+            'vehicle',
+            { id: vehicle.id, regNo: vehicle.regNo, vehicleTypeId: vehicle.vehicleTypeId, createdAt: at },
+            now,
+          );
+        } else if (input.relist && vehicle.vehicleTypeId !== type.id) {
+          vehicle = { ...vehicle, vehicleTypeId: type.id, updatedAt: now().toISOString() };
+          await db.vehicles.put(vehicle);
+          await enqueue(tx, 'vehicleType', { op: 'setType', id: vehicle.id, vehicleTypeId: type.id, officerId: officer.id }, now);
+        }
+        const pass = await insertPass(tx, vehicle, type.id, officer);
+        return { pass, vehicle, vehicleCreated };
       });
     },
 

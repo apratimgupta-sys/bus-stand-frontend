@@ -226,4 +226,89 @@ describe('passRepo.getDay', () => {
     });
     expect(await s.passes.get('nope')).toBeNull();
   });
+
+  describe('createWithVehicle', () => {
+    it('a new number: vehicle and pass with their outbox items, one transaction, in order', async () => {
+      const s = await setup();
+      const r = await s.passes.createWithVehicle({ regNo: 'jh 05 xy 12', vehicleTypeId: VT.goods, officerId: s.off.id });
+
+      expect(r.vehicleCreated).toBe(true);
+      expect(r.vehicle).toMatchObject({ regNo: 'JH05XY0012', regKey: 'JH05XY0012', vehicleTypeId: VT.goods, isActive: true });
+      expect(r.pass).toMatchObject({
+        vehicleId: r.vehicle.id,
+        regNoSnapshot: 'JH05XY0012',
+        vehicleTypeId: VT.goods,
+        vehicleTypeNameSnapshot: 'Goods vehicle',
+        feePaise: 5000,
+        syncState: 'pending',
+      });
+      expect(await s.db.passes.get(r.pass.id)).toEqual(r.pass);
+      expect((await payloads(s.db)).map((x) => x.kind)).toEqual(['vehicle', 'passCreate']);
+    });
+
+    it('the registration stays as typed when it has no known format ("Use anyway")', async () => {
+      const s = await setup();
+      const r = await s.passes.createWithVehicle({ regNo: 'x-1', vehicleTypeId: VT.car, officerId: s.off.id });
+      expect(r.vehicle.regNo).toBe('X1');
+    });
+
+    it('a number typed without zeros reuses the vehicle saved either way and creates only a pass', async () => {
+      const s = await setup();
+      const old = await s.vehicles.add({ regNo: 'JH01AB123', vehicleTypeId: VT.car });
+      await clearOutbox(s.db);
+      const a = await s.passes.createWithVehicle({ regNo: 'JH01AB0123', vehicleTypeId: VT.car, officerId: s.off.id });
+      const b = await s.passes.createWithVehicle({ regNo: 'jh01ab123', vehicleTypeId: VT.car, officerId: s.off.id });
+      expect([a.vehicleCreated, b.vehicleCreated]).toEqual([false, false]);
+      expect([a.vehicle.id, b.vehicle.id]).toEqual([old.id, old.id]);
+      expect((await payloads(s.db)).map((x) => x.kind)).toEqual(['passCreate', 'passCreate']);
+    });
+
+    it('an existing vehicle keeps its type unless relist is set; the pass takes the chosen type either way', async () => {
+      const s = await setup();
+      const plain = await s.passes.createWithVehicle({ regNo: 'JH01CD5678', vehicleTypeId: VT.tempo, officerId: s.off.id });
+      expect(plain.pass).toMatchObject({ vehicleTypeId: VT.tempo, feePaise: 2000 });
+      expect((await s.db.vehicles.get(s.car.id))?.vehicleTypeId).toBe(VT.car);
+      expect((await payloads(s.db)).map((x) => x.kind)).toEqual(['passCreate']);
+    });
+
+    it('relist changes the local type and queues setType before the pass', async () => {
+      const s = await setup();
+      const r = await s.passes.createWithVehicle({ regNo: 'JH01CD5678', vehicleTypeId: VT.tempo, officerId: s.off.id, relist: true });
+      expect(r.vehicleCreated).toBe(false);
+      expect((await s.db.vehicles.get(s.car.id))?.vehicleTypeId).toBe(VT.tempo);
+      const items = await payloads(s.db);
+      expect(items.map((x) => x.kind)).toEqual(['vehicleType', 'passCreate']);
+      expect(items[0]!.p).toEqual({ op: 'setType', id: s.car.id, vehicleTypeId: VT.tempo, officerId: s.off.id });
+    });
+
+    it('relist on a new number just creates the vehicle with that type (no setType)', async () => {
+      const s = await setup();
+      await s.passes.createWithVehicle({ regNo: 'JH05XY0012', vehicleTypeId: VT.tempo, officerId: s.off.id, relist: true });
+      expect((await payloads(s.db)).map((x) => x.kind)).toEqual(['vehicle', 'passCreate']);
+    });
+
+    it('with no fee for the type nothing is written, not even the vehicle', async () => {
+      const s = await setup(NOW, { fees: false });
+      await clearOutbox(s.db);
+      expect(
+        await field(s.passes.createWithVehicle({ regNo: 'JH05XY0012', vehicleTypeId: VT.car, officerId: s.off.id })),
+      ).toBe('NO_FEES');
+      expect(await s.db.vehicles.where('regKey').equals('JH05XY0012').count()).toBe(0);
+      expect(await pending(s.db)).toHaveLength(0);
+      // a relist is rolled back too
+      expect(
+        await field(s.passes.createWithVehicle({ regNo: 'JH01CD5678', vehicleTypeId: VT.tempo, officerId: s.off.id, relist: true })),
+      ).toBe('vehicleTypeId');
+      expect((await s.db.vehicles.get(s.car.id))?.vehicleTypeId).toBe(VT.car);
+    });
+
+    it('refuses a blank number, an unknown officer and a deactivated type', async () => {
+      const s = await setup();
+      expect(await field(s.passes.createWithVehicle({ regNo: ' -- ', vehicleTypeId: VT.car, officerId: s.off.id }))).toBe('regNo');
+      expect(await field(s.passes.createWithVehicle({ regNo: 'JH05XY0012', vehicleTypeId: VT.car, officerId: 'nope' }))).toBe('officerId');
+      await s.db.vehicleTypes.update(VT.car, { isActive: false });
+      expect(await field(s.passes.createWithVehicle({ regNo: 'JH05XY0012', vehicleTypeId: VT.car, officerId: s.off.id }))).toBe('vehicleTypeId');
+      expect(await pending(s.db)).toHaveLength(0);
+    });
+  });
 });

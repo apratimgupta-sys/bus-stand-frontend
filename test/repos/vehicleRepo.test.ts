@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ValidationError } from '@/core/errors';
+import { createOfficerRepo } from '@/repos/officerRepo';
 import { createVehicleRepo } from '@/repos/vehicleRepo';
 import { VT, seedFeeCache } from '../helpers/feeFixtures';
 import { fakeClock, openTestDb, pending } from '../helpers/testDb';
@@ -97,5 +98,72 @@ describe('vehicleRepo', () => {
     expect((await s.vehicles.search('jh')).map((v) => v.id)).toEqual([a.id]);
     expect((await s.vehicles.search('11')).map((v) => v.id)).toEqual([b.id]);
     expect((await s.vehicles.search('')).map((v) => v.id)).toEqual([b.id, a.id]); // by registration key
+  });
+
+  describe('relisting and lookup', () => {
+    async function withOfficer() {
+      const s = await setup();
+      const off = await createOfficerRepo(s.db, s.clock.now).add('Rakesh Kumar');
+      await s.db.outbox.clear();
+      return { ...s, off };
+    }
+
+    it('setType changes the local type and queues one vehicleType item, together', async () => {
+      const s = await withOfficer();
+      const v = await s.vehicles.add({ regNo: 'JH01CD5678', vehicleTypeId: VT.car });
+      await s.db.outbox.clear();
+      s.clock.advanceMs(60_000);
+
+      await s.vehicles.setType(v.id, VT.goods, s.off.id);
+
+      expect(await s.db.vehicles.get(v.id)).toMatchObject({ vehicleTypeId: VT.goods, updatedAt: '2026-12-08T04:31:00.000Z' });
+      const rows = await pending(s.db);
+      expect(rows.map((r) => r.kind)).toEqual(['vehicleType']);
+      expect(JSON.parse(rows[0]!.payloadJson)).toEqual({ op: 'setType', id: v.id, vehicleTypeId: VT.goods, officerId: s.off.id });
+    });
+
+    it('setType to the type it already has queues nothing; unknown vehicle, type or officer are refused', async () => {
+      const s = await withOfficer();
+      const v = await s.vehicles.add({ regNo: 'JH01CD5678', vehicleTypeId: VT.car });
+      await s.db.outbox.clear();
+      await s.vehicles.setType(v.id, VT.car, s.off.id);
+      expect(await pending(s.db)).toHaveLength(0);
+      expect(await field(s.vehicles.setType('nope', VT.goods, s.off.id))).toBe('vehicleId');
+      expect(await field(s.vehicles.setType(v.id, 'nope', s.off.id))).toBe('vehicleTypeId');
+      expect(await field(s.vehicles.setType(v.id, VT.goods, 'nope'))).toBe('officerId');
+      expect(await pending(s.db)).toHaveLength(0);
+    });
+
+    it('findByKey finds inactive vehicles too; suggest lists active ones, prefix matches first', async () => {
+      const s = await withOfficer();
+      const a = await s.vehicles.add({ regNo: 'BR06AB1111', vehicleTypeId: VT.car });
+      await s.vehicles.add({ regNo: 'JH01AB1234', vehicleTypeId: VT.car });
+      await s.vehicles.add({ regNo: 'JH05XY0001', vehicleTypeId: VT.car });
+      await s.vehicles.add({ regNo: 'MH12AB9999', vehicleTypeId: VT.car });
+      await s.db.vehicles.update(a.id, { isActive: false });
+
+      expect((await s.vehicles.findByKey('BR06AB1111'))?.id).toBe(a.id);
+      expect(await s.vehicles.findByKey('ZZ99ZZ9999')).toBeNull();
+      // 'AB': substring matches only, key order; the inactive one is left out
+      expect((await s.vehicles.suggest('ab')).map((v) => v.regKey)).toEqual(['JH01AB1234', 'MH12AB9999']);
+      // 'JH0': prefix matches before substring ones
+      expect((await s.vehicles.suggest('jh0')).map((v) => v.regKey)).toEqual(['JH01AB1234', 'JH05XY0001']);
+      expect((await s.vehicles.suggest('1', 2)).map((v) => v.regKey)).toEqual(['JH01AB1234', 'JH05XY0001']);
+      expect(await s.vehicles.suggest('  ')).toEqual([]);
+    });
+
+    it('suggest puts a prefix match ahead of an earlier substring match', async () => {
+      const s = await withOfficer();
+      await s.vehicles.add({ regNo: 'AA01B1234', vehicleTypeId: VT.car }); // contains B1, key order first
+      await s.vehicles.add({ regNo: 'B1ZZ0001', vehicleTypeId: VT.car });
+      expect((await s.vehicles.suggest('b1')).map((v) => v.regKey)).toEqual(['B1ZZ0001', 'AA01B1234']);
+    });
+
+    it('findByKey also finds the number saved without the leading zeros', async () => {
+      const s = await withOfficer();
+      const v = await s.vehicles.add({ regNo: 'JH01AB123', vehicleTypeId: VT.car });
+      expect((await s.vehicles.findByKey('JH01AB0123'))?.id).toBe(v.id);
+      expect((await s.vehicles.findByKey('JH01AB123'))?.id).toBe(v.id);
+    });
   });
 });
