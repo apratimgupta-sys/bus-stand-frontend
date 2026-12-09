@@ -15,7 +15,7 @@ describe('checkReg accepts every spec example', () => {
     ['MHVAAB0123', 'vintage', 'MHVAAB0123'],
     ['T1123JH0123A', 'temporary', 'T1123JH0123A'],
     ['JH01C0001TC0001', 'trade', 'JH01C0001TC0001'],
-    ['JH01TC123', 'trade', 'JH01TC123'],
+    ['JH01TC123', 'trade', 'JH01TC0123'],
     ['24B123456Z', 'armed', '24B123456Z'],
     ['199CD99', 'diplomatic', '199CD99'],
     ['1AUN12', 'diplomatic', '1AUN12'],
@@ -64,4 +64,30 @@ test('STATE_CODES has the listed codes', () => {
   expect(STATE_CODES.has('JH')).toBe(true);
   expect(STATE_CODES.has('OR')).toBe(true);
   expect(STATE_CODES.has('JN')).toBe(false);
+});
+
+describe('fix round 1: padding equivalence and series-less', () => {
+  const same: [string, string, string][] = [
+    ['JH01AB123', 'JH01AB0123', 'state'],
+    ['JH01123', 'JH010123', 'state'],
+    ['22BH12AA', '22BH0012AA', 'bh'],
+    ['MHVAAB12', 'MHVAAB0012', 'vintage'],
+    ['JH01TC123', 'JH01TC0123', 'trade'],
+    ['JH01C0001TC1', 'JH01C0001TC0001', 'trade'],
+  ];
+  test.each(same)('%s == %s', (a, b, format) => {
+    expect(checkReg(a).canonical).toBe(b);
+    expect(checkReg(b).canonical).toBe(b);
+    expect(checkReg(a).format).toBe(format);
+  });
+  test('series-less state', () => {
+    expect(checkReg('JH011234').canonical).toBe('JH011234');
+    expect(checkReg('JH01').format).toBeNull();
+    expect(checkReg('JH12').format).toBeNull();
+  });
+  test('TC followed by letters is a state series', () => {
+    const r = checkReg('JH01TCA123');
+    expect(r.format).toBe('state');
+    expect(r.canonical).toBe('JH01TCA0123');
+  });
 });
