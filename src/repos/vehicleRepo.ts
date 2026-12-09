@@ -2,7 +2,7 @@ import { ValidationError } from '@/core/errors';
 import { newId } from '@/core/ids';
 import { regKey } from '@/core/keys';
 import { MAX_REG_NO } from '@/core/limits';
-import { checkReg } from '@/core/regNo';
+import { keySpellings } from '@/core/regNo';
 import type { BusStandDb } from '@/db/client';
 import { runTx } from '@/db/runTx';
 import type { Vehicle } from '@/db/schema';
@@ -10,27 +10,8 @@ import { canonicalId } from './canonical';
 import { enqueue } from './outboxWrite';
 import { checkText } from './validate';
 
-/**
- * Keys a number may have been saved under: the typed key, the canonical (zero-padded) key, and for
- * state, BH and vintage numbers every padding of the serial in between, since rows saved before the
- * format check keep the spelling they were typed in. Most likely first.
- */
-export function keyVariants(input: string): string[] {
-  const check = checkReg(input);
-  if (check.key.length === 0) return [];
-  const out = [check.canonical, check.key];
-  if (check.format === 'state' || check.format === 'bh' || check.format === 'vintage') {
-    const m =
-      check.format === 'bh'
-        ? /^(\d{2}BH)(\d{4})([A-Z]{1,2})$/.exec(check.canonical)
-        : /^(.*?)(\d{4})()$/.exec(check.canonical);
-    if (m) {
-      const serial = String(Number(m[2]));
-      for (let len = serial.length; len <= 4; len++) out.push(`${m[1]}${serial.padStart(len, '0')}${m[3]}`);
-    }
-  }
-  return [...new Set(out)];
-}
+/** Keys a number may have been saved under (see `keySpellings`). */
+export const keyVariants = keySpellings;
 
 /** The vehicle (active or not) saved under any spelling of this number, or null. */
 export async function findVehicleByInput(db: BusStandDb, input: string): Promise<Vehicle | null> {

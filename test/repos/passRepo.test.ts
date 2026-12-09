@@ -263,6 +263,19 @@ describe('passRepo.getDay', () => {
       expect((await payloads(s.db)).map((x) => x.kind)).toEqual(['passCreate', 'passCreate']);
     });
 
+    it.each([
+      ['trade', 'JH01TC123', 'JH01TC0123'],
+      ['series-less state', 'JH01123', 'JH010123'],
+    ])('a %s number saved unpadded is reused when typed padded', async (_n, saved, typed) => {
+      const s = await setup();
+      const old = await s.vehicles.add({ regNo: saved, vehicleTypeId: VT.car });
+      await clearOutbox(s.db);
+      const r = await s.passes.createWithVehicle({ regNo: typed, vehicleTypeId: VT.car, officerId: s.off.id });
+      expect(r.vehicleCreated).toBe(false);
+      expect(r.vehicle.id).toBe(old.id);
+      expect((await payloads(s.db)).map((x) => x.kind)).toEqual(['passCreate']);
+    });
+
     it('an existing vehicle keeps its type unless relist is set; the pass takes the chosen type either way', async () => {
       const s = await setup();
       const plain = await s.passes.createWithVehicle({ regNo: 'JH01CD5678', vehicleTypeId: VT.tempo, officerId: s.off.id });

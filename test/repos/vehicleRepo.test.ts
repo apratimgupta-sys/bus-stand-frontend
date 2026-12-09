@@ -159,6 +159,17 @@ describe('vehicleRepo', () => {
       expect((await s.vehicles.suggest('b1')).map((v) => v.regKey)).toEqual(['B1ZZ0001', 'AA01B1234']);
     });
 
+    it.each([
+      ['trade (older)', 'JH01TC123', 'JH01TC0123'],
+      ['trade (2022+)', 'JH01A1234TC12', 'JH01A1234TC0012'],
+      ['series-less state', 'JH01123', 'JH010123'],
+    ])('findByKey finds a %s number saved unpadded by the padded spelling and back', async (_n, saved, padded) => {
+      const s = await withOfficer();
+      const v = await s.vehicles.add({ regNo: saved, vehicleTypeId: VT.car });
+      expect((await s.vehicles.findByKey(padded))?.id).toBe(v.id);
+      expect((await s.vehicles.findByKey(saved))?.id).toBe(v.id);
+    });
+
     it('findByKey also finds the number saved without the leading zeros', async () => {
       const s = await withOfficer();
       const v = await s.vehicles.add({ regNo: 'JH01AB123', vehicleTypeId: VT.car });
