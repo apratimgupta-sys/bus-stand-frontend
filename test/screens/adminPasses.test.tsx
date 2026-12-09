@@ -139,6 +139,20 @@ describe('admin pass correction', () => {
     expect(putCalls()[0]?.body).toEqual({ vehicleTypeId: VT.car, regNo: 'JH09ZZ0001', reason: 'Wrong vehicle picked', updatedAt: '2026-12-03T09:00:05.654321+00:00' });
   });
 
+  // Saved before the format check: an unpadded number (valid format, not canonical) or an odd one.
+  it.each(['JH02BB222', 'JH 02 X'])('an untouched legacy registration %j is neither warned about nor sent', async (legacy) => {
+    server.state.passes.find((x) => x.id === PASS.p2)!.regNoSnapshot = legacy;
+    await openEdit();
+    expect((screen.getByLabelText(p.regLabel) as HTMLInputElement).value).toBe(legacy);
+    expect(screen.queryByText(en.pass.errFormat)).toBeNull();
+    type(screen.getByLabelText(p.feeLabel), '150');
+    type(reasonField(), 'Fee list fee applies');
+    expect(screen.queryByText(en.pass.errFormat)).toBeNull();
+    click(button(p.save));
+    await waitFor(() => expect(putCalls()).toHaveLength(1));
+    expect(putCalls()[0]?.body).toEqual({ feePaise: 15000, reason: 'Fee list fee applies', updatedAt: '2026-12-03T09:00:05.654321+00:00' });
+  });
+
   it('warns about an unknown registration format and saves the key after Use anyway; editing resets it', async () => {
     await openEdit();
     type(screen.getByLabelText(p.regLabel), 'a b c');
@@ -342,6 +356,18 @@ describe('manage: vehicles', () => {
     click(button(m.saveChanges));
     await waitFor(() => expect(server.callsTo('PUT', `/api/admin/vehicles/${PASS.veh1}`)).toHaveLength(1));
     expect(server.callsTo('PUT', `/api/admin/vehicles/${PASS.veh1}`)[0]?.body).toEqual({ regNo: 'ABC' });
+  });
+
+  it.each(['JH03TT333', 'JH 03 X'])('an untouched legacy registration %j is neither warned about nor sent', async (legacy) => {
+    server.state.vehicles.find((v) => v.id === PASS.veh3)!.regNo = legacy;
+    renderAdmin('/admin/manage/vehicles');
+    click(await screen.findByRole('button', { name: `${m.edit} ${legacy}` }));
+    expect(screen.getByLabelText(m.regLabel)).toHaveValue(legacy);
+    click(screen.getByRole('radio', { name: 'Goods vehicle' }));
+    expect(screen.queryByText(en.pass.errFormat)).toBeNull();
+    click(button(m.saveChanges));
+    await waitFor(() => expect(server.callsTo('PUT', `/api/admin/vehicles/${PASS.veh3}`)).toHaveLength(1));
+    expect(server.callsTo('PUT', `/api/admin/vehicles/${PASS.veh3}`)[0]?.body).toEqual({ vehicleTypeId: VT.goods });
   });
 
   it('sends the canonical registration for a valid number', async () => {
