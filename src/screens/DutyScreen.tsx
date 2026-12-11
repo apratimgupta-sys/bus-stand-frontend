@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { useServices } from '@/app/services';
 import { Icon } from '@/components/Icon';
 import { SignOutButton } from '@/components/SignOutButton';
+import { COUNTER_HOME } from '@/config/features';
 import { ValidationError } from '@/core/errors';
 import { nameKey } from '@/core/keys';
 import type { Officer } from '@/db/schema';
@@ -65,7 +66,7 @@ export default function DutyScreen() {
     setBusy(true);
     try {
       await duty.set(officer.id);
-      void navigate('/');
+      void navigate(COUNTER_HOME);
     } catch {
       setError(t('duty.errorGeneric'));
       setBusy(false);
@@ -80,7 +81,7 @@ export default function DutyScreen() {
       const officer = await officerRepo.add(name);
       await duty.set(officer.id);
       syncScheduler.nudge();
-      void navigate('/');
+      void navigate(COUNTER_HOME);
     } catch (e) {
       setError(messageFor(e, name));
       setBusy(false);

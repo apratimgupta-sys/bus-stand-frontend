@@ -136,6 +136,8 @@ export function createFakeAdminServer() {
     fees: [] as FFee[],
     deposits: [] as FDeposit[],
     vehicles: [] as FVehicle[],
+    /** Features:TicketEntries on the server: ticket money counts in the expected cash (off: vehicle passes only). */
+    ticketsCounted: true,
     /** The server's business date (IST). */
     today: '2026-12-03',
     calls: [] as Call[],
@@ -273,7 +275,7 @@ export function createFakeAdminServer() {
         date,
         shifts: (['morning', 'evening'] as const).map((shift) => {
           const { tickets, passes } = expectedFor(date, shift);
-          const expected = tickets + passes;
+          const expected = (s.ticketsCounted ? tickets : 0) + passes;
           const deposit = s.deposits.find((d) => d.date === date && d.shift === shift) ?? null;
           return {
             shift,
@@ -298,7 +300,7 @@ export function createFakeAdminServer() {
         date,
         shift,
         amountPaise: body.amountPaise,
-        expectedAtRecordingPaise: tickets + passes,
+        expectedAtRecordingPaise: (s.ticketsCounted ? tickets : 0) + passes,
         note: typeof body.note === 'string' && body.note.trim() ? body.note.trim() : null,
         recordedAt: new Date(Date.now()).toISOString(),
         updatedAt: new Date(Date.now()).toISOString(),
@@ -316,7 +318,7 @@ export function createFakeAdminServer() {
       d.note = typeof body.note === 'string' && body.note.trim() ? body.note.trim() : null;
       // As the server (contract 7.4): a correction re-snapshots the expected cash.
       const { tickets, passes } = expectedFor(d.date, d.shift);
-      d.expectedAtRecordingPaise = tickets + passes;
+      d.expectedAtRecordingPaise = (s.ticketsCounted ? tickets : 0) + passes;
       d.updatedAt = new Date(Date.now()).toISOString();
       return HttpResponse.json(d);
     }

@@ -1,6 +1,7 @@
 import { t } from 'i18next';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { TICKET_ENTRIES_ENABLED } from '@/config/features';
 import { InstallBanner } from '@/components/InstallBanner';
 import { ModuleSwitch, type Module } from '@/components/ModuleSwitch';
 import { SignOutButton } from '@/components/SignOutButton';
@@ -38,7 +39,7 @@ export function DayShell({ module, extra = '', children }: { module: Module; ext
             <Link to="/settings" className="ds-btn ds-btn--on-dark ds-btn--sm">
               {t('admin.settingsLink')}
             </Link>
-            <Link to="/admin/manage/buses" className="ds-btn ds-btn--on-dark ds-btn--sm">
+            <Link to={TICKET_ENTRIES_ENABLED ? '/admin/manage/buses' : '/admin/manage/vehicles'} className="ds-btn ds-btn--on-dark ds-btn--sm">
               {t('admin.manageButton')}
             </Link>
             <SignOutButton className="ds-btn ds-btn--on-dark ds-btn--sm" />
@@ -49,7 +50,7 @@ export function DayShell({ module, extra = '', children }: { module: Module; ext
       </AdminHeader>
 
       <div className="app-wide app-body app-grow">
-        <ModuleSwitch current={module} to={{ entries: dayPath('entries', date), pass: dayPath('pass', date) }} />
+        {TICKET_ENTRIES_ENABLED && <ModuleSwitch current={module} to={{ entries: dayPath('entries', date), pass: dayPath('pass', date) }} />}
         <InstallBanner />
         <AdminNotices />
         <RejectedBanner date={date} />

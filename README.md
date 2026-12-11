@@ -67,6 +67,7 @@ The app has two modules, switched at the top of the home screen: **Ticket Entrie
 | Variable | Used by | Purpose | Example |
 | --- | --- | --- | --- |
 | `VITE_API_BASE_URL` | Build (Vite) | Base URL of the backend API. Baked into the bundle at build time. | `http://localhost:8080` in dev, `https://bus-stand-backend.onrender.com` in production |
+| `VITE_TICKET_ENTRIES` | Build (Vite) | `true` shows the Ticket Entries module (counter list and forms, Daily record module switch, Buses tab, tickets line in the shift summary). Unset or anything else: only Vehicle Pass is shown, and the counter starts on `/pass`. Ticket code, local data and sync are unchanged either way. Keep it equal to the backend's `Features__TicketEntries`, which decides whether tickets count in the expected cash. | unset (off) |
 
 ## Design system
 

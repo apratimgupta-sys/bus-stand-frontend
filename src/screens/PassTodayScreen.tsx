@@ -5,6 +5,7 @@ import { ClockBanner } from '@/components/ClockBanner';
 import { DutyLink } from '@/components/DutyLink';
 import { Icon } from '@/components/Icon';
 import { InstallBanner } from '@/components/InstallBanner';
+import { TICKET_ENTRIES_ENABLED } from '@/config/features';
 import { ModuleSwitch } from '@/components/ModuleSwitch';
 import { PassList } from '@/components/PassList';
 import { PassTotals } from '@/components/PassTotals';
@@ -39,7 +40,7 @@ export default function PassTodayScreen() {
       </ScreenHeader>
 
       <div className="app-column app-body">
-        <ModuleSwitch current="pass" />
+        {TICKET_ENTRIES_ENABLED && <ModuleSwitch current="pass" />}
         <InstallBanner />
         <ClockBanner />
         {day.hasFees === false && (

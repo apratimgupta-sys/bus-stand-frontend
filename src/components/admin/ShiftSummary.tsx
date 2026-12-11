@@ -1,6 +1,7 @@
 import { t } from 'i18next';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/Icon';
+import { TICKET_ENTRIES_ENABLED } from '@/config/features';
 import { formatPaise } from '@/core/money';
 import type { ShiftRow } from '@/repos/adminRepo';
 import { useAdminLoad, useAdminRepo } from '@/state/useAdmin';
@@ -48,10 +49,12 @@ function ShiftCard({ row, date, today, onChanged }: { row: ShiftRow; date: strin
             </span>
           </span>
         </div>
-        <div className="ds-shift__row ds-shift__row--part" data-testid="shift-tickets">
-          <span>{t('admin.shift.tickets')}</span>
-          <b>{formatPaise(row.ticketsPaise)}</b>
-        </div>
+        {TICKET_ENTRIES_ENABLED && (
+          <div className="ds-shift__row ds-shift__row--part" data-testid="shift-tickets">
+            <span>{t('admin.shift.tickets')}</span>
+            <b>{formatPaise(row.ticketsPaise)}</b>
+          </div>
+        )}
         <div className="ds-shift__row ds-shift__row--part" data-testid="shift-passes">
           <span>{t('admin.shift.passes')}</span>
           <b>{formatPaise(row.passesPaise)}</b>

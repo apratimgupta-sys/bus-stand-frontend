@@ -59,5 +59,7 @@ export default defineConfig({
     include: ['test/**/*.test.{ts,tsx}'],
     exclude: ['e2e/**', 'node_modules/**'],
     css: false,
+    // Ticket Entries on: the tests exercise their screens. Flag-off tests mock '@/config/features'.
+    env: { VITE_TICKET_ENTRIES: 'true' },
   },
 });

@@ -8,6 +8,7 @@ import { LoadGate } from '@/components/admin/LoadGate';
 import { OfflineNotice } from '@/components/admin/OfflineNotice';
 import { useSave } from '@/components/admin/useSave';
 import { BackHeader } from '@/components/BackHeader';
+import { COUNTER_HOME } from '@/config/features';
 import { AddTypeForm } from '@/components/settings/AddTypeForm';
 import { ChangeFeeForm } from '@/components/settings/ChangeFeeForm';
 import { FeeTable } from '@/components/settings/FeeTable';
@@ -141,7 +142,7 @@ export default function SettingsScreen() {
 
   return (
     <main className="ds-root app-screen">
-      {admin ? <AdminHeader title={t('settings.title')} backTo="/admin" /> : <BackHeader title={t('settings.title')} backTo="/" />}
+      {admin ? <AdminHeader title={t('settings.title')} backTo="/admin" /> : <BackHeader title={t('settings.title')} backTo={COUNTER_HOME} />}
       <div className={admin ? 'app-wide app-body app-grow' : 'app-column app-body app-grow'}>{content}</div>
     </main>
   );
