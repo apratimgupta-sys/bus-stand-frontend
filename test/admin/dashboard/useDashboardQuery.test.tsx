@@ -4,7 +4,7 @@ import { setupServer } from 'msw/node';
 import { useEffect, type ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createDashboardApi, exportUrl, type DashboardResponse } from '@/admin/dashboard/dashboardApi';
+import { createDashboardApi, exportUrl, saveBlob, type DashboardResponse } from '@/admin/dashboard/dashboardApi';
 import { filterFromParams, paramsFromFilter, useDashboardQuery } from '@/admin/dashboard/useDashboardQuery';
 import { createApiClient } from '@/api/apiClient';
 import { ServicesContext, type Services } from '@/app/services';
@@ -273,8 +273,24 @@ describe('exportCsv', () => {
     expect(requested).not.toContain('secret-token');
     expect(clicked).toEqual([{ download: 'passes_2026-12-05_2026-12-11.csv', href: 'blob:fake' }]);
     expect(create).toHaveBeenCalledTimes(1);
-    expect(revoke).toHaveBeenCalledWith('blob:fake');
+    expect(revoke).not.toHaveBeenCalled(); // not before the browser has started the download
     expect(document.querySelector('a[download]')).toBeNull();
+  });
+
+  it('revokes the object URL after a delay, not right after the click', () => {
+    vi.useFakeTimers();
+    try {
+      const revoke = vi.fn();
+      Object.assign(URL, { createObjectURL: () => 'blob:late', revokeObjectURL: revoke });
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+      saveBlob(new Blob(['x']), 'x.csv');
+      click.mockRestore();
+      expect(revoke).not.toHaveBeenCalled();
+      vi.runAllTimers();
+      expect(revoke).toHaveBeenCalledWith('blob:late');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('falls back to a name from the range, and maps a 400 to validation', async () => {

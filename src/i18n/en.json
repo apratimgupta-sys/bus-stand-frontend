@@ -461,6 +461,7 @@
         "down": "Down {{pct}} on the previous period",
         "flat": "No change on the previous period",
         "none": "No previous figure to compare",
+        "lastPeriod": "Last period: {{value}}",
         "tickets": "Tickets {{amount}}",
         "expected": "Expected {{amount}}",
         "notDeposited_one": "{{count}} shift not deposited",

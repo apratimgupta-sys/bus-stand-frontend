@@ -24,7 +24,7 @@ const ticketRoute = (path: string, element: ReactNode, elseTo = '/pass'): RouteO
   element: TICKET_ENTRIES_ENABLED ? element : <Navigate to={elseTo} replace />,
 });
 
-// The dashboard (and its charts) is its own chunk: the counter never downloads it.
+// The dashboard (and its charts) is its own chunk, so it stays out of the entry bundle and loads only when an admin opens it. The service worker still precaches it (about 10 kB gzip).
 const DashboardScreen = lazy(() => import('@/screens/admin/DashboardScreen'));
 
 function DashboardRoute() {

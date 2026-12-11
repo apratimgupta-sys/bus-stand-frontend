@@ -125,9 +125,9 @@ describe('dashboard: figures', () => {
     expect(tile(d.tiles.difference).getByText('Short ₹1,500')).toBeInTheDocument(); // the Short / excess tile says which, in words
     expect(screen.getByLabelText('Up 12% on the previous period')).toHaveTextContent('▲12%');
     expect(screen.getByLabelText('Up 3.8% on the previous period')).toHaveTextContent('▲3.8%');
-    // the previous Deposited and Short / excess are 0: nothing to compare
+    // the previous Deposited is 0: nothing to compare (Short / excess shows no percentage at all)
     const none = screen.getAllByLabelText(d.tiles.none);
-    expect(none).toHaveLength(2);
+    expect(none).toHaveLength(1);
     expect(none[0]).toHaveClass('ds-stat__delta--flat');
     expect(none[0]).toHaveTextContent('—');
     expect(screen.getAllByText('vs 20 Nov – 26 Nov')).toHaveLength(2);
@@ -183,23 +183,32 @@ describe('dashboard: figures', () => {
     expect(card.getByRole('row', { name: /Car/ })).toHaveTextContent('₹24,250');
   });
 
-  it('Short / excess says excess or settled in words, and shows a change when the net is short against a non-zero previous period', async () => {
+  it('Short / excess says short, excess or settled in words, with the previous period in words and no percentage', async () => {
     const kpis = (differencePaise: number) => ({ ...summary().kpis, differencePaise });
-    respond = () => HttpResponse.json(summary({ kpis: kpis(27_700) }));
-    const a = renderAdmin('/admin/dashboard');
-    await loaded();
-    expect(tile(d.tiles.difference).getByText('Excess ₹277')).toBeInTheDocument();
-    a.unmount();
-    respond = () => HttpResponse.json(summary({ kpis: kpis(0) }));
-    const b = renderAdmin('/admin/dashboard');
-    await loaded();
-    expect(tile(d.tiles.difference).getByText(d.tables.settled)).toBeInTheDocument();
-    b.unmount();
-    respond = () => HttpResponse.json(summary({ kpis: kpis(-150_000), previousKpis: { ...zero, differencePaise: -100_000 } }));
-    renderAdmin('/admin/dashboard');
-    await loaded();
-    expect(tile(d.tiles.difference).getByText('Short ₹1,500')).toBeInTheDocument();
-    expect(tile(d.tiles.difference).getByLabelText('Down 50% on the previous period')).toHaveTextContent('▼50%'); // -1,500 against -1,000: the shortfall grew, so the net fell
+    const prevOf = (differencePaise: number) => ({ ...zero, differencePaise });
+    const tileFor = async (now: number, before: number | null) => {
+      respond = () => HttpResponse.json(summary({ kpis: kpis(now), ...(before === null ? { previous: null } : { previousKpis: prevOf(before) }) }));
+      const view = renderAdmin('/admin/dashboard');
+      await loaded();
+      return { view, tile: tile(d.tiles.difference) };
+    };
+    let r = await tileFor(27_700, 0);
+    expect(r.tile.getByText('Excess ₹277')).toBeInTheDocument();
+    expect(r.tile.getByText('Last period: Settled')).toBeInTheDocument();
+    r.view.unmount();
+    r = await tileFor(0, 20_000);
+    expect(r.tile.getByText(d.tables.settled)).toBeInTheDocument();
+    expect(r.tile.getByText('Last period: Excess ₹200')).toBeInTheDocument();
+    r.view.unmount();
+    r = await tileFor(-150_000, -100_000); // the shortfall grew: no "Down 50%"
+    expect(r.tile.getByText('Short ₹1,500')).toBeInTheDocument();
+    expect(r.tile.getByText('Last period: Short ₹1,000')).toBeInTheDocument();
+    expect(r.tile.queryByRole('img')).toBeNull();
+    expect(r.tile.queryByText(/%/)).toBeNull();
+    r.view.unmount();
+    r = await tileFor(-150_000, null);
+    expect(r.tile.queryByText(/Last period/)).toBeNull();
+    expect(r.tile.getByText('—')).toBeInTheDocument();
   });
 
   it('the time series and busy hours tables match their data', async () => {
@@ -375,8 +384,46 @@ describe('dashboard: drill-downs', () => {
       );
     const { router } = renderAdmin('/admin/dashboard?from=2026-10-28&to=2026-11-17');
     await loaded();
-    click(screen.getByRole('button', { name: /^26 Oct: ₹10,000/ })); // the first bucket starts before the range
+    expect(screen.queryByRole('button', { name: /^26 Oct/ })).toBeNull(); // no label from before the range
+    expect(screen.getByRole('button', { name: /^2 Nov: ₹20,000/ })).toBeInTheDocument();
+    click(screen.getByRole('button', { name: /^28 Oct: ₹10,000/ })); // the first bucket starts before the range; its label is the range's first day
     await waitFor(() => expect(router.state.location.search).toBe('?from=2026-10-28&to=2026-11-01'));
+  });
+
+  it('the custom from and to follow the address: after a week drill-down and after Back', async () => {
+    respond = (q) =>
+      HttpResponse.json(
+        q.get('to') === '2026-11-01'
+          ? summary({ from: '2026-10-28', to: '2026-11-01', bucket: 'day' })
+          : summary({ from: '2026-10-28', to: '2026-11-17', bucket: 'week', series: [{ start: '2026-10-26', collectionPaise: 1_000_000, passes: 80 }, { start: '2026-11-02', collectionPaise: 2_000_000, passes: 150 }] }),
+      );
+    const { router } = renderAdmin('/admin/dashboard?from=2026-10-28&to=2026-11-17');
+    await loaded();
+    expect(screen.getByLabelText(d.range.to)).toHaveValue('2026-11-17');
+    click(screen.getByRole('button', { name: /^28 Oct: ₹10,000/ }));
+    await waitFor(() => expect(router.state.location.search).toBe('?from=2026-10-28&to=2026-11-01'));
+    expect(screen.getByLabelText(d.range.from)).toHaveValue('2026-10-28');
+    expect(screen.getByLabelText(d.range.to)).toHaveValue('2026-11-01');
+    await act(async () => {
+      await router.navigate(-1);
+    });
+    await waitFor(() => expect(router.state.location.search).toBe('?from=2026-10-28&to=2026-11-17'));
+    expect(screen.getByLabelText(d.range.to)).toHaveValue('2026-11-17');
+  });
+
+  it('a half-typed custom range survives a re-render, and a preset in the address closes the form', async () => {
+    const { router } = renderAdmin('/admin/dashboard?from=2026-11-01&to=2026-11-10');
+    await loaded();
+    fireEvent.change(screen.getByLabelText(d.range.from), { target: { value: '2026-11-03' } });
+    await act(async () => {
+      await router.navigate('/admin/dashboard?from=2026-11-01&to=2026-11-10', { replace: true }); // same period: nothing to follow
+    });
+    expect(screen.getByLabelText(d.range.from)).toHaveValue('2026-11-03');
+    await act(async () => {
+      await router.navigate('/admin/dashboard?range=30d');
+    });
+    await waitFor(() => expect(button(d.range['30d'])).toHaveAttribute('aria-pressed', 'true'));
+    expect(screen.queryByLabelText(d.range.from)).toBeNull();
   });
 
   it('a month bucket narrows the range to that month', async () => {

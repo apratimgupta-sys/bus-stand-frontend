@@ -95,8 +95,8 @@ export function StatTiles({ data, dim, depositsIgnoreFilters, tickets }: { data:
       <Tile
         label={d('difference')}
         value={difference(k.differencePaise)}
-        delta={<Delta curr={k.differencePaise} prev={prev(p.differencePaise)} />}
-        notes={[...(k.shiftsNotDeposited > 0 ? [t('admin.dashboard.tiles.notDeposited', { count: k.shiftsNotDeposited })] : []), ...depositNote]}
+        delta={null}
+        notes={[previous ? t('admin.dashboard.tiles.lastPeriod', { value: difference(p.differencePaise) }) : '—', ...(k.shiftsNotDeposited > 0 ? [t('admin.dashboard.tiles.notDeposited', { count: k.shiftsNotDeposited })] : []), ...depositNote]}
       />
     </div>
   );

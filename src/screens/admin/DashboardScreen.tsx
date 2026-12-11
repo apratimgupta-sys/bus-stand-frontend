@@ -54,7 +54,7 @@ function SkeletonCards() {
 /** The charts and tables of one summary. Colour follows the vehicle type (its place in the fee list), not its rank in the range. */
 function Cards({ data, dim, typeOrder, depositsIgnore, onBucket }: { data: DashboardResponse; dim: boolean; typeOrder: string[]; depositsIgnore: boolean; onBucket?: (index: number) => void }) {
   const c = (k: string) => t(`admin.dashboard.charts.${k}`);
-  const labels = data.series.map((s) => bucketLabel(s.start, data.bucket));
+  const labels = data.series.map((s) => bucketLabel(s.start, data.bucket, data));
   const series = [
     { values: data.series.map((s) => s.collectionPaise), valueLabel: c('collection'), format: 'rupees' as const, variant: 'bars' as const },
     { values: data.series.map((s) => s.passes), valueLabel: c('passes'), format: 'count' as const, variant: 'line' as const },

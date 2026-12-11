@@ -63,7 +63,7 @@ export const dashboardPath = (f: DashboardFilter) => `/api/admin/dashboard?${fil
 /** Path of the CSV export for a filter. The access token is sent as a header, never in this URL. */
 export const exportUrl = (f: DashboardFilter) => `/api/admin/passes/export?${filterQuery(f)}`;
 
-/** Starts a browser download of a blob: object URL, anchor click, revoke. */
+/** Starts a browser download of a blob: object URL, anchor click, then a delayed revoke (Safari and some Firefox versions cancel a download whose URL is revoked at once). */
 export function saveBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -75,7 +75,7 @@ export function saveBlob(blob: Blob, filename: string): void {
     a.click();
   } finally {
     a.remove();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
   }
 }
 

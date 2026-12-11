@@ -23,6 +23,17 @@ export function RangeBar({
   const [from, setFrom] = useState(filter.from);
   const [to, setTo] = useState(filter.to);
   const [error, setError] = useState<string | null>(null);
+  // The address is the truth: when the period in it changes (a bucket drill-down, Back, Forward), the form follows it.
+  // An edit in progress is kept until then, because typing does not change the address.
+  const urlKey = `${filter.range}|${filter.from}|${filter.to}`;
+  const [seenKey, setSeenKey] = useState(urlKey);
+  if (seenKey !== urlKey) {
+    setSeenKey(urlKey);
+    setFrom(filter.from);
+    setTo(filter.to);
+    setError(null);
+    setOpen(false);
+  }
   const showCustom = open || custom;
   const errorId = useId();
   const fromId = useId();
