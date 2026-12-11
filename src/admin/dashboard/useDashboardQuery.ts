@@ -9,7 +9,7 @@ import { DEFAULT_PRESET, PRESETS, presetRange, validateCustom, type RangePreset 
 
 export type DashboardState = 'loading' | 'ready' | 'empty' | 'error' | 'offline';
 
-const LOAD_RETRY_MS = 1_000;
+export const LOAD_RETRY_MS = 1_000;
 
 const isPreset = (v: string | null): v is RangePreset => v !== null && (PRESETS as readonly string[]).includes(v);
 
@@ -47,9 +47,13 @@ export function paramsFromFilter(f: DashboardFilter, base: URLSearchParams = new
   return p;
 }
 
-/** The range has nothing to show: no passes and no deposits. */
+/** The range has nothing to show: no passes, voids, issues, tickets, expected cash or deposits. */
 export function isEmpty(d: DashboardResponse): boolean {
-  return d.kpis.passes === 0 && d.kpis.depositedPaise === 0 && d.deposits.every((x) => x.depositedPaise === null);
+  return (
+    Object.values(d.kpis).every((v) => v === 0) &&
+    d.issues.length === 0 &&
+    d.deposits.every((x) => x.expectedPaise === 0 && !x.depositedPaise)
+  );
 }
 
 /**
@@ -86,8 +90,13 @@ export function useDashboardQuery() {
   const [held, setHeld] = useState<{ key: string; data: DashboardResponse | null; failure: AdminFailure | null }>({ key: '', data: null, failure: null });
   const [round, setRound] = useState(0);
   const attempts = useRef(0);
+  const attemptsFor = useRef('');
 
   useEffect(() => {
+    if (attemptsFor.current !== key) {
+      attemptsFor.current = key; // a new filter gets all its tries
+      attempts.current = 0;
+    }
     let live = true; // an answer for an older filter, or after unmount, is dropped
     let timer: ReturnType<typeof setTimeout> | undefined;
     void dash.summary(filter).then((r) => {

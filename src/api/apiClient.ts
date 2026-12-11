@@ -94,7 +94,12 @@ export interface ClientOptions {
   /** Replaces the global fetch (tests). */
   fetch?: typeof fetch;
   timeoutMs?: number;
+  /** Longest the body of a file answer (the CSV export) may take to arrive once its headers have; default BODY_TIMEOUT_MS. */
+  bodyTimeoutMs?: number;
 }
+
+/** A file body can be large: it gets its own, longer limit after the headers have arrived. */
+export const BODY_TIMEOUT_MS = 120_000;
 
 /** A finished exchange: status plus the whole body, read inside the timeout. */
 interface Answer {
@@ -139,6 +144,9 @@ async function send(
   if (token) headers.Authorization = `Bearer ${token}`;
   const controller = new AbortController();
   let timedOut = false;
+  let bodyTimedOut = false;
+  let bodyTimer: ReturnType<typeof setTimeout> | undefined;
+  const bodyMs = options.bodyTimeoutMs ?? BODY_TIMEOUT_MS;
   const timer = setTimeout(() => {
     timedOut = true;
     controller.abort();
@@ -151,15 +159,24 @@ async function send(
       signal: controller.signal,
     });
     if (asFile && res.status >= 200 && res.status <= 299) {
+      // The headers are here: the short timeout is over and the body gets its own.
+      clearTimeout(timer);
+      bodyTimer = setTimeout(() => {
+        bodyTimedOut = true;
+        controller.abort();
+      }, bodyMs);
       return { status: res.status, statusText: res.statusText, text: '', blob: await res.blob(), disposition: res.headers.get('Content-Disposition') };
     }
     const text = await res.text();
     return { status: res.status, statusText: res.statusText, text };
   } catch (e) {
+    // Not a NetworkError: the server did answer, so this is not "starting" or "offline".
+    if (bodyTimedOut) throw new ApiError(200, 'BODY_TIMEOUT', `The file did not arrive within ${bodyMs} ms`);
     if (timedOut) throw new NetworkError(`Request timed out after ${timeoutMs} ms`, true);
     throw new NetworkError(e instanceof Error ? e.message : undefined);
   } finally {
     clearTimeout(timer);
+    clearTimeout(bodyTimer);
   }
 }
 

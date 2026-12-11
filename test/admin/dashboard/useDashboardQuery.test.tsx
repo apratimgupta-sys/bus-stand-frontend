@@ -163,6 +163,63 @@ describe('useDashboardQuery', () => {
     await waitFor(() => expect(result.current.state).toBe('ready'));
   });
 
+  it('a range with only voided passes is not empty', async () => {
+    const issues = [{ passId: 'p', date: TODAY, time: '10:00', regNo: 'JH01', type: 'Car', kind: 'void' as const, feePaise: 5000, officer: 'A' }];
+    server.use(http.get(`${BASE}/api/admin/dashboard`, () => HttpResponse.json(summary({ issues, kpis: { ...zero, voids: 1 } }, 0))));
+    const { result } = renderHook(() => useDashboardQuery(), { wrapper: wrapper('/admin/dashboard') });
+    await waitFor(() => expect(result.current.state).toBe('ready'));
+  });
+
+  it('expected cash or tickets alone are not empty either', async () => {
+    server.use(http.get(`${BASE}/api/admin/dashboard`, () => HttpResponse.json(summary({ kpis: { ...zero, expectedPaise: 100, ticketsPaise: 100 } }, 0))));
+    const { result } = renderHook(() => useDashboardQuery(), { wrapper: wrapper('/admin/dashboard') });
+    await waitFor(() => expect(result.current.state).toBe('ready'));
+  });
+
+  it('a sleeping server is retried by itself, then answers', async () => {
+    let calls = 0;
+    server.use(
+      http.get(`${BASE}/api/admin/dashboard`, async () => {
+        if (++calls <= 2) await delay(800); // past the 400 ms client timeout
+        return HttpResponse.json(summary());
+      }),
+    );
+    const { result } = renderHook(() => useDashboardQuery(), { wrapper: wrapper('/admin/dashboard') });
+    await waitFor(() => expect(result.current.state).toBe('ready'), { timeout: 6000 });
+    expect(calls).toBe(3);
+  }, 10_000);
+
+  it('gives up after three tries as error/starting', async () => {
+    let calls = 0;
+    server.use(
+      http.get(`${BASE}/api/admin/dashboard`, async () => {
+        calls++;
+        await delay(800);
+        return HttpResponse.json(summary());
+      }),
+    );
+    const { result } = renderHook(() => useDashboardQuery(), { wrapper: wrapper('/admin/dashboard') });
+    await waitFor(() => expect(result.current.state).toBe('error'), { timeout: 8000 });
+    expect(result.current.failure).toBe('starting');
+    expect(calls).toBe(3);
+  }, 12_000);
+
+  it('a new filter gets all its tries, whatever the old one used up', async () => {
+    const calls = { morning: 0, evening: 0 };
+    server.use(
+      http.get(`${BASE}/api/admin/dashboard`, async ({ request }) => {
+        const shift = new URL(request.url).searchParams.get('shift') as 'morning' | 'evening';
+        if (++calls[shift] <= 2) await delay(800);
+        return HttpResponse.json(summary({}, shift === 'morning' ? 1 : 9));
+      }),
+    );
+    const { result } = renderHook(() => useDashboardQuery(), { wrapper: wrapper('/admin/dashboard?shift=morning') });
+    await waitFor(() => expect(calls.morning).toBe(2), { timeout: 4000 }); // two tries used up
+    act(() => result.current.setFilter({ shift: 'evening' }));
+    await waitFor(() => expect(result.current.data?.kpis.passes).toBe(9), { timeout: 6000 });
+    expect(calls.evening).toBe(3);
+  }, 12_000);
+
   it('error, offline, and retry', async () => {
     let mode: 'error' | 'offline' | 'ok' = 'error';
     server.use(

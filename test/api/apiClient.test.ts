@@ -199,3 +199,39 @@ describe('refresh on 401 (sync contract section 1)', () => {
     expect(h.onExpired).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('getFile body timeout', () => {
+  /** An answer whose headers come at once and whose body takes `bodyMs`, then holds `text`. */
+  const slowBody = (bodyMs: number, text = 'a,b\n'): typeof fetch =>
+    ((_url: string, init?: RequestInit) => {
+      const signal = init?.signal as AbortSignal;
+      const stream = new ReadableStream({
+        start(controller) {
+          const t = setTimeout(() => {
+            controller.enqueue(new TextEncoder().encode(text));
+            controller.close();
+          }, bodyMs);
+          signal.addEventListener('abort', () => {
+            clearTimeout(t);
+            controller.error(new DOMException('aborted', 'AbortError'));
+          });
+        },
+      });
+      return Promise.resolve(new Response(stream, { status: 200, headers: { 'Content-Disposition': 'attachment; filename=x.csv' } }));
+    }) as unknown as typeof fetch;
+
+  it('a body slower than the 20 s request timeout still arrives', async () => {
+    const api = createApiClient(hooks, { baseUrl: BASE, fetch: slowBody(120), timeoutMs: 50, bodyTimeoutMs: 1_000 });
+    const { blob, filename } = await api.getFile('/api/f');
+    expect(await blob.text()).toBe('a,b\n');
+    expect(filename).toBe('x.csv');
+  });
+
+  it('a body that never finishes fails as ApiError BODY_TIMEOUT, not as a sleeping server', async () => {
+    const api = createApiClient(hooks, { baseUrl: BASE, fetch: slowBody(10_000), timeoutMs: 50, bodyTimeoutMs: 150 });
+    const err = await api.getFile('/api/f').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ code: 'BODY_TIMEOUT' });
+    expect(isServerStarting(err)).toBe(false);
+  });
+});
