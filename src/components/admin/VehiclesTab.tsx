@@ -2,32 +2,26 @@ import { t } from 'i18next';
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { createFeesApi, type FeeType } from '@/api/feesApi';
 import { useServices } from '@/app/services';
+import { Dialog, DialogActions, useDialogBusy } from '@/components/Dialog';
 import { TypeRadios } from '@/components/TypeRadios';
 import { MAX_REG_NO } from '@/core/limits';
 import type { AdminVehicle } from '@/repos/adminRepo';
 import { useAdminLoad, useAdminRepo } from '@/state/useAdmin';
 import { useRegFormat } from './useRegCheck';
 import { LoadGate } from './LoadGate';
+import { useNotify } from './Notify';
 import { OfflineNotice } from './OfflineNotice';
 import { StartingNotice } from './StartingNotice';
 import { useSave } from './useSave';
 
-function VehicleEditor({
-  vehicle,
-  types,
-  onSaved,
-  onCancel,
-}: {
-  vehicle: AdminVehicle;
-  types: FeeType[];
-  onSaved: (v: AdminVehicle) => void;
-  onCancel: () => void;
-}) {
+function VehicleEditor({ vehicle, types, onSaved, onCancel }: { vehicle: AdminVehicle; types: FeeType[]; onSaved: (v: AdminVehicle) => void; onCancel: () => void }) {
   const repo = useAdminRepo();
   const [regNo, setRegNo] = useState(vehicle.regNo);
   const [typeId, setTypeId] = useState(vehicle.vehicleTypeId);
   const { gate, busy, error, save, retry } = useSave();
+  useDialogBusy(busy);
   const id = useId();
+  const formId = useId();
 
   const reg = regNo.trim();
   const invalid = reg.length === 0 || reg.length > MAX_REG_NO;
@@ -40,56 +34,58 @@ function VehicleEditor({
     if (gate.blocked || busy) return;
     if (invalid || fmt.blocked) return;
     if (Object.keys(changes).length === 0) return onCancel();
-    save(
-      () => repo.updateVehicle(vehicle.id, changes),
-      onSaved,
-      { conflict: t('admin.manage.vehicleConflict'), validation: t('admin.manage.vehicleInvalid', { max: MAX_REG_NO }) },
-    );
+    save(() => repo.updateVehicle(vehicle.id, changes), onSaved, {
+      conflict: t('admin.manage.vehicleConflict'),
+      validation: t('admin.manage.vehicleInvalid', { max: MAX_REG_NO }),
+    });
   }
 
   return (
-    <form
-      className="app-editor ds-stack"
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault();
-        submit();
-      }}
-    >
-      <div className="ds-field">
-        <label htmlFor={id} className="ds-label">
-          {t('admin.manage.regLabel')}
-        </label>
-        <input
-          id={id}
-          className="ds-input"
-          type="text"
-          value={regNo}
-          onChange={(e) => setRegNo(e.target.value)}
-          maxLength={MAX_REG_NO}
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
-        />
-        {fmt.warning}
-      </div>
-      <TypeRadios legend={t('admin.pass.typeLabel')} options={types.map((ty) => ({ id: ty.id, name: ty.name }))} value={typeId} onChange={setTypeId} />
-      {gate.netFail && <OfflineNotice onRetry={retry} />}
-      {gate.starting && <StartingNotice saving onRetry={retry} />}
-      {(error || invalid) && (
-        <p className="ds-field__error" role="alert">
-          {error ?? t('admin.manage.vehicleInvalid', { max: MAX_REG_NO })}
-        </p>
-      )}
-      <div className="ds-cluster ds-cluster--end">
-        <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={onCancel}>
-          {t('admin.manage.cancel')}
-        </button>
-        <button type="submit" className="ds-btn ds-btn--primary ds-btn--sm" disabled={busy || gate.blocked || invalid || fmt.blocked}>
-          {t('admin.manage.saveChanges')}
-        </button>
-      </div>
-    </form>
+    <Dialog form title={t('admin.manage.editVehicleTitle', { reg: vehicle.regNo })} onCancel={onCancel}>
+      <form
+        id={formId}
+        className="ds-stack"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <div className="ds-field">
+          <label htmlFor={id} className="ds-label">
+            {t('admin.manage.regLabel')}
+          </label>
+          <input
+            id={id}
+            className="ds-input"
+            type="text"
+            value={regNo}
+            onChange={(e) => setRegNo(e.target.value)}
+            maxLength={MAX_REG_NO}
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+          />
+          {fmt.warning}
+        </div>
+        <TypeRadios legend={t('admin.pass.typeLabel')} options={types.map((ty) => ({ id: ty.id, name: ty.name }))} value={typeId} onChange={setTypeId} />
+        {gate.netFail && <OfflineNotice onRetry={retry} />}
+        {gate.starting && <StartingNotice saving onRetry={retry} />}
+        {(error || invalid) && (
+          <p className="ds-field__error" role="alert">
+            {error ?? t('admin.manage.vehicleInvalid', { max: MAX_REG_NO })}
+          </p>
+        )}
+        <DialogActions>
+          <button type="button" className="ds-btn ds-btn--secondary" onClick={onCancel} disabled={busy}>
+            {t('admin.manage.cancel')}
+          </button>
+          <button type="submit" form={formId} className="ds-btn ds-btn--primary" disabled={busy || gate.blocked || invalid || fmt.blocked}>
+            {t('admin.manage.saveChanges')}
+          </button>
+        </DialogActions>
+      </form>
+    </Dialog>
   );
 }
 
@@ -108,6 +104,7 @@ export function VehiclesTab() {
   const loadTypes = useCallback(() => api.list(), [api]);
   const vehicles = useAdminLoad(loadVehicles);
   const types = useAdminLoad(loadTypes);
+  const notify = useNotify();
   const [editing, setEditing] = useState<string | null>(null);
   const searchId = useId();
 
@@ -117,7 +114,16 @@ export function VehiclesTab() {
         <label htmlFor={searchId} className="ds-label">
           {t('admin.manage.vehicleSearch')}
         </label>
-        <input id={searchId} className="ds-input" type="search" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />
+        <input
+          id={searchId}
+          className="ds-input"
+          type="search"
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
       </div>
       <LoadGate state={vehicles.state} onRetry={vehicles.reload}>
         {(list) => (
@@ -145,9 +151,9 @@ export function VehiclesTab() {
                           <button
                             type="button"
                             className="ds-btn ds-btn--secondary ds-btn--sm"
-                            aria-expanded={editing === v.id}
+                            aria-haspopup="dialog"
                             aria-label={`${t('admin.manage.edit')} ${v.regNo}`}
-                            onClick={() => setEditing(editing === v.id ? null : v.id)}
+                            onClick={() => setEditing(v.id)}
                           >
                             {t('admin.manage.edit')}
                           </button>
@@ -161,6 +167,7 @@ export function VehiclesTab() {
                           onSaved={(saved) => {
                             vehicles.setData(list.map((x) => (x.id === saved.id ? saved : x)));
                             setEditing(null);
+                            notify(t('admin.saved.vehicle'));
                           }}
                         />
                       )}

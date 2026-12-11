@@ -7,7 +7,7 @@ import type { DayRecord } from '@/repos/adminRepo';
 import { entryHref, EntryFlags } from './AdminEntryList';
 
 /** The Daily record from 960px: one row per entry, the day totals (voided left out) in the foot. */
-export function DayTable({ day, selectedId, compact = false }: { day: DayRecord; selectedId?: string; compact?: boolean }) {
+export function DayTable({ day, selectedId }: { day: DayRecord; selectedId?: string }) {
   if (day.entries.length === 0) {
     return (
       <div className="ds-empty">
@@ -17,7 +17,7 @@ export function DayTable({ day, selectedId, compact = false }: { day: DayRecord;
   }
   return (
     <div className="ds-table-wrap">
-      <table className={compact ? 'ds-table ds-table--compact' : 'ds-table'}>
+      <table className="ds-table">
         <caption className="app-sr-only">{t('admin.table.caption')}</caption>
         <thead>
           <tr>

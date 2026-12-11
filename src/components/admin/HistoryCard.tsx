@@ -61,16 +61,16 @@ function Item({ row, kind }: { row: AuditRow; kind: Kind }) {
 
 type Kind = 'entry' | 'pass';
 
-/** Every recorded change to one entry (or pass), newest first. */
+/** Every recorded change to one entry (or pass), newest first. Sits under the form in its dialog. */
 export function HistoryCard({ entryId, kind = 'entry' }: { entryId: string; kind?: Kind }) {
   const repo = useAdminRepo();
   const load = useCallback(() => (kind === 'pass' ? repo.passHistory(entryId) : repo.entryHistory(entryId)), [repo, entryId, kind]);
   const { state, reload } = useAdminLoad(load);
   return (
-    <section className="ds-card ds-card--pad ds-stack" aria-labelledby={`history-${entryId}`}>
-      <h2 id={`history-${entryId}`} className="ds-section__title">
+    <section className="ds-dialog__section ds-stack" aria-labelledby={`history-${entryId}`}>
+      <h3 id={`history-${entryId}`} className="ds-section__title">
         {t('admin.history.title')}
-      </h2>
+      </h3>
       <LoadGate state={state} onRetry={reload}>
         {(rows) =>
           rows.length === 0 ? (

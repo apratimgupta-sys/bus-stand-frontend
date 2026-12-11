@@ -108,6 +108,46 @@ describe('shift summary: record a deposit', () => {
     expect(server.callsTo('POST', '/api/admin/deposits')[0]?.body).toEqual({ date: TODAY, shift: 'morning', amountPaise: 105000, note: 'Bank slip 17' });
     expect(m.getByRole('button', { name: sh.correct })).toBeInTheDocument();
     expect(screen.queryByLabelText(sh.amountLabel)).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull(); // saving closed the dialog
+    expect(screen.getByText(en.admin.saved.deposit)).toBeInTheDocument(); // and said so
+  });
+
+  it('Record deposit opens a dialog over the day: titled by the shift, Close / Cancel / Escape close it and focus goes back to the button', async () => {
+    renderAdmin('/admin');
+    const m = await card('morning');
+    const open = m.getByRole('button', { name: sh.record });
+    open.focus();
+    click(open);
+    const dialog = await screen.findByRole('dialog', { name: `${sh.record} · ${en.pass.morning}` });
+    expect(dialog).toHaveClass('ds-dialog--form', 'ds-sheet');
+    expect(dialog).not.toHaveClass('ds-dialog--wide');
+    expect(document.activeElement).toBe(within(dialog).getByLabelText(sh.amountLabel));
+    expect(within(dialog.querySelector('.ds-dialog__actions') as HTMLElement).getAllByRole('button').map((b) => b.textContent)).toEqual([sh.cancel, sh.save]);
+    expect(screen.getByTestId('shift-evening')).toBeInTheDocument(); // the day is still there behind it
+    type(screen.getByLabelText(sh.amountLabel), '5');
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(open);
+
+    click(open);
+    expect((screen.getByLabelText(sh.amountLabel) as HTMLInputElement).value).toBe(''); // what was typed is gone
+    click(within(screen.getByRole('dialog')).getByRole('button', { name: en.dialog.close }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(server.callsTo('POST', '/api/admin/deposits')).toHaveLength(0);
+  });
+
+  it('the offline notice shows inside the dialog, which stays open', async () => {
+    renderAdmin('/admin');
+    const m = await card('morning');
+    click(m.getByRole('button', { name: sh.record }));
+    type(screen.getByLabelText(sh.amountLabel), '1050');
+    server.state.offline = true;
+    click(screen.getByRole('button', { name: sh.save }));
+    expect(await within(screen.getByRole('dialog')).findByText(en.admin.needsInternet)).toBeInTheDocument();
+    server.state.offline = false;
+    click(within(screen.getByRole('dialog')).getByRole('button', { name: en.admin.retry }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(server.callsTo('POST', '/api/admin/deposits')).toHaveLength(1);
   });
 
   it('converts rupees with paise exactly and refuses more than two decimals', async () => {
@@ -163,6 +203,7 @@ describe('shift summary: correct a deposit', () => {
     renderAdmin('/admin');
     const m = await card('morning');
     click(m.getByRole('button', { name: sh.correct }));
+    expect(screen.getByRole('dialog', { name: `${sh.correct} · ${en.pass.morning}` })).toBeInTheDocument();
     expect((screen.getByLabelText(sh.amountLabel) as HTMLInputElement).value).toBe('1000');
     expect((screen.getByLabelText(sh.noteLabel) as HTMLInputElement).value).toBe('Bank slip 17');
     type(screen.getByLabelText(sh.amountLabel), '1050');
@@ -173,6 +214,8 @@ describe('shift summary: correct a deposit', () => {
     click(screen.getByRole('button', { name: sh.save }));
     await waitFor(() => expect(m.getByText(sh.settled)).toBeInTheDocument());
     expect(server.callsTo('PUT', '/api/admin/deposits/dep-morning')[0]?.body).toEqual({ amountPaise: 105000, note: 'Bank slip 17', reason: 'Slip misread' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText(en.admin.saved.depositCorrected)).toBeInTheDocument();
   });
 
   it('a correction clears "Changed since deposit" (the server re-snapshots the expected cash)', async () => {
@@ -200,13 +243,14 @@ describe('shift summary: correct a deposit', () => {
     expect(server.callsTo('PUT', '/api/admin/deposits/dep-morning')[0]?.body).toEqual({ amountPaise: 100000, reason: 'Remove note' });
   });
 
-  it('the cancel button closes the form without a request', async () => {
+  it('the cancel button closes the dialog without a request', async () => {
     server.state.deposits.push(deposit('morning', 100000, 105000));
     renderAdmin('/admin');
     const m = await card('morning');
     click(m.getByRole('button', { name: sh.correct }));
     click(screen.getByRole('button', { name: sh.cancel }));
     expect(screen.queryByLabelText(sh.amountLabel)).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(server.callsTo('PUT', '/api/admin/deposits/dep-morning')).toHaveLength(0);
   });
 });

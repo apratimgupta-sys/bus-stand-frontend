@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Navigate } from 'react-router';
 import { createFeesApi, type CreatedType, type FeeHistoryRow, type FeeList, type FeeType } from '@/api/feesApi';
 import { useServices } from '@/app/services';
+import { NotifyProvider, useNotify } from '@/components/admin/Notify';
 import { AdminPage } from '@/components/admin/AdminPage';
 import { LoadGate } from '@/components/admin/LoadGate';
 import { OfflineNotice } from '@/components/admin/OfflineNotice';
@@ -32,6 +33,15 @@ async function keepLocalCopy(db: BusStandDb, rows: { type?: FeeType; fee?: FeeHi
 
 /** Fee list, fee changes and vehicle types for both roles. Online only: nothing here is queued. */
 export default function SettingsScreen() {
+  return (
+    <NotifyProvider>
+      <Settings />
+    </NotifyProvider>
+  );
+}
+
+function Settings() {
+  const notify = useNotify();
   const role = useSessionStore((s) => s.state);
   const admin = role === 'admin';
   const { auth, db, duty } = useServices();
@@ -85,7 +95,10 @@ export default function SettingsScreen() {
         {toggle.gate.netFail && <OfflineNotice onRetry={toggle.retry} />}
       </section>
 
-      {changing ? (
+      <button type="button" className="ds-btn ds-btn--primary ds-btn--block" aria-haspopup="dialog" onClick={() => setChanging(true)}>
+        {t('settings.changeFee')}
+      </button>
+      {changing && (
         <ChangeFeeForm
           api={api}
           types={list.types.filter((ty) => ty.isActive)}
@@ -100,15 +113,15 @@ export default function SettingsScreen() {
               syncScheduler.nudge();
             }
             setChanging(false);
+            notify(t('settings.feeSaved'));
           }}
         />
-      ) : (
-        <button type="button" className="ds-btn ds-btn--primary ds-btn--block" onClick={() => setChanging(true)}>
-          {t('settings.changeFee')}
-        </button>
       )}
 
-      {adding ? (
+      <button type="button" className="ds-btn ds-btn--secondary ds-btn--block" aria-haspopup="dialog" onClick={() => setAdding(true)}>
+        {t('settings.addType')}
+      </button>
+      {adding && (
         <AddTypeForm
           api={api}
           officerId={officerId}
@@ -122,12 +135,9 @@ export default function SettingsScreen() {
               syncScheduler.nudge();
             }
             setAdding(false);
+            notify(t('settings.typeAdded'));
           }}
         />
-      ) : (
-        <button type="button" className="ds-btn ds-btn--secondary ds-btn--block" onClick={() => setAdding(true)}>
-          {t('settings.addType')}
-        </button>
       )}
     </>
   );

@@ -1,6 +1,7 @@
 import { t } from 'i18next';
 import { useId, useState } from 'react';
 import type { FeeType } from '@/api/feesApi';
+import { DialogActions, useDialogBusy, useDialogFocus } from '@/components/Dialog';
 import { TypeRadios } from '@/components/TypeRadios';
 import { paiseToInput } from '@/core/display';
 import { amountError } from '@/core/entryInput';
@@ -15,13 +16,18 @@ import { useSave } from './useSave';
 export interface PassActions {
   save: (changes: PassChanges, reason: string, updatedAt: string) => Promise<AdminResult<unknown>>;
   voidIt: (reason: string, updatedAt: string) => Promise<AdminResult<unknown>>;
-  /** The server accepted the change. */
-  onDone: () => void;
+  /** The server accepted the change (`saved`) or the void (`voided`). */
+  onDone: (what: 'saved' | 'voided') => void;
   /** Someone else changed the pass: load it again. */
   onConflict: () => void;
+  /** Cancel: close without saving. */
+  onCancel: () => void;
 }
 
-/** Vehicle type, registration and fee of one pass, a required reason, and Void pass / Save correction. */
+/**
+ * Vehicle type, registration and fee of one pass, a required reason. Lives in a form dialog: its buttons
+ * (Void pass, Cancel, Save correction) go to the dialog's footer.
+ */
 export function PassCorrectionForm({ pass, types, actions }: { pass: AdminPass; types: FeeType[]; actions: PassActions }) {
   const [typeId, setTypeId] = useState(pass.vehicleTypeId);
   const [regNo, setRegNo] = useState(pass.regNoSnapshot);
@@ -29,7 +35,9 @@ export function PassCorrectionForm({ pass, types, actions }: { pass: AdminPass; 
   const [fee, setFee] = useState(paiseToInput(pass.feePaise));
   const [reason, setReason] = useState('');
   const { gate, busy, error, save, retry } = useSave();
-  const ids = { reg: useId(), regErr: useId(), fee: useId(), feeErr: useId(), preview: useId(), reason: useId(), reasonHelp: useId() };
+  useDialogBusy(busy);
+  useDialogFocus(true); // the form came after the types loaded: the dialog was open already
+  const ids = { form: useId(), reg: useId(), regErr: useId(), fee: useId(), feeErr: useId(), preview: useId(), reason: useId(), reasonHelp: useId() };
 
   // The pass was loaded again (after a conflict): show what the server holds now. The reason and the message stay.
   const [seen, setSeen] = useState(pass.updatedAt);
@@ -65,15 +73,16 @@ export function PassCorrectionForm({ pass, types, actions }: { pass: AdminPass; 
     },
   };
   const submit = () => {
-    if (canSave) save(() => actions.save(changes, trimmed, pass.updatedAt), actions.onDone, words);
+    if (canSave) save(() => actions.save(changes, trimmed, pass.updatedAt), () => actions.onDone('saved'), words);
   };
   const voidIt = () => {
-    if (canVoid) save(() => actions.voidIt(trimmed, pass.updatedAt), actions.onDone, words);
+    if (canVoid) save(() => actions.voidIt(trimmed, pass.updatedAt), () => actions.onDone('voided'), words);
   };
 
   return (
     <form
-      className="ds-card ds-card--pad ds-stack"
+      id={ids.form}
+      className="ds-stack"
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
@@ -167,14 +176,17 @@ export function PassCorrectionForm({ pass, types, actions }: { pass: AdminPass; 
         </p>
       )}
 
-      <div className="ds-actions">
+      <DialogActions>
         <button type="button" className="ds-btn ds-btn--danger" onClick={voidIt} disabled={!canVoid}>
           {t('admin.pass.voidPass')}
         </button>
-        <button type="submit" className="ds-btn ds-btn--primary" disabled={!canSave}>
+        <button type="button" className="ds-btn ds-btn--secondary" onClick={actions.onCancel} disabled={busy}>
+          {t('admin.pass.cancel')}
+        </button>
+        <button type="submit" form={ids.form} className="ds-btn ds-btn--primary" disabled={!canSave}>
           {t('admin.pass.save')}
         </button>
-      </div>
+      </DialogActions>
     </form>
   );
 }

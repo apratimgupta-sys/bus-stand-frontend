@@ -34,9 +34,11 @@ const passUrl = (id = PASS.p2) => `/admin/pass/${id}?date=${TODAY}`;
 const putCalls = (id = PASS.p2) => server.callsTo('PUT', `/api/admin/passes/${id}`);
 const reasonField = () => screen.getByLabelText(p.reasonLabel) as HTMLTextAreaElement;
 
-async function openEdit(id = PASS.p2) {
+const passDialog = (reg = 'JH02BB2222') => screen.findByRole('dialog', { name: `${p.title} · ${reg}` });
+const noDialog = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+async function openEdit(id = PASS.p2, reg = 'JH02BB2222') {
   const view = renderAdmin(passUrl(id));
-  await screen.findByRole('heading', { name: p.title });
+  await passDialog(reg);
   await screen.findByLabelText(p.reasonLabel).catch(() => undefined);
   return view;
 }
@@ -113,9 +115,9 @@ describe('admin pass list', () => {
 });
 
 describe('admin pass correction', () => {
-  it('saves a changed fee with the reason and the pass\'s updatedAt; goes back to the list', async () => {
+  it('saves a changed fee with the reason and the pass\'s updatedAt; closes the dialog, confirms and shows the new fee in the list', async () => {
     const { router } = await openEdit();
-    expect(screen.getByText(en.pass.feeDiffers)).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).getByText(en.pass.feeDiffers)).toBeInTheDocument();
     expect((screen.getByLabelText(p.feeLabel) as HTMLInputElement).value).toBe('120');
     expect((screen.getByLabelText(p.regLabel) as HTMLInputElement).value).toBe('JH02BB2222');
     expect(screen.getByRole('radio', { name: 'Bus (interstate)' })).toBeChecked();
@@ -127,6 +129,9 @@ describe('admin pass correction', () => {
     await waitFor(() => expect(pathOf(router)).toBe('/admin/passes'));
     expect(router.state.location.search).toBe(`?date=${TODAY}`);
     expect(putCalls()[0]?.body).toEqual({ feePaise: 15000, reason: 'Fee list fee applies', updatedAt: '2026-12-03T09:00:05.654321+00:00' });
+    await noDialog();
+    expect(await screen.findByText(a.saved.pass)).toBeInTheDocument();
+    await waitFor(() => expect(within(screen.getByTestId(`admin-pass-${PASS.p2}`)).getByText('₹ 150.00')).toBeInTheDocument());
   });
 
   it('sends only what changed: type, then registration', async () => {
@@ -142,7 +147,7 @@ describe('admin pass correction', () => {
   // Saved before the format check: an unpadded number (valid format, not canonical) or an odd one.
   it.each(['JH02BB222', 'JH 02 X'])('an untouched legacy registration %j is neither warned about nor sent', async (legacy) => {
     server.state.passes.find((x) => x.id === PASS.p2)!.regNoSnapshot = legacy;
-    await openEdit();
+    await openEdit(PASS.p2, legacy);
     expect((screen.getByLabelText(p.regLabel) as HTMLInputElement).value).toBe(legacy);
     expect(screen.queryByText(en.pass.errFormat)).toBeNull();
     type(screen.getByLabelText(p.feeLabel), '150');
@@ -194,6 +199,9 @@ describe('admin pass correction', () => {
     await waitFor(() => expect(pathOf(router)).toBe('/admin/passes'));
     const call = server.callsTo('POST', `/api/admin/passes/${PASS.p2}/void`)[0];
     expect(call?.body).toEqual({ reason: 'Duplicate pass', updatedAt: '2026-12-03T09:00:05.654321+00:00' });
+    await noDialog();
+    expect(await screen.findByText(a.saved.passVoided)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId(`admin-pass-${PASS.p2}`)).toHaveClass('ds-row--void'));
   });
 
   it('a pass changed by someone else (409) reloads, says so, and the next save uses the new updatedAt', async () => {
@@ -216,8 +224,7 @@ describe('admin pass correction', () => {
 
   it('a conflict on a pass reloads the shift summary; so does a saved correction', async () => {
     setViewport(1200);
-    renderAdmin(passUrl());
-    await screen.findByLabelText(p.reasonLabel);
+    await openEdit();
     await screen.findByTestId('shift-evening');
     const shifts = () => server.callsTo('GET', '/api/admin/shifts').length;
     const before = shifts();
@@ -236,14 +243,18 @@ describe('admin pass correction', () => {
   });
 
   it('a voided pass is history only', async () => {
-    await openEdit(PASS.p3);
+    await openEdit(PASS.p3, 'JH03TT3333');
     expect(screen.getByText(p.alreadyVoided)).toBeInTheDocument();
     expect(screen.queryByLabelText(p.reasonLabel)).toBeNull();
   });
 
   it('an unknown pass says so', async () => {
-    renderAdmin(passUrl('0193a000-0000-7000-8000-00000000ffff'));
-    expect(await screen.findByText(p.notFound)).toBeInTheDocument();
+    const { router } = renderAdmin(passUrl('0193a000-0000-7000-8000-00000000ffff'));
+    const dialog = await screen.findByRole('dialog', { name: p.title });
+    expect(within(dialog).getByText(p.notFound)).toBeInTheDocument();
+    click(within(dialog).getByRole('button', { name: a.back }));
+    await noDialog();
+    expect(pathOf(router)).toBe('/admin/passes');
   });
 
   it('is online only: offline turns both buttons off', async () => {
@@ -270,11 +281,133 @@ describe('admin pass correction', () => {
     expect(server.callsTo('GET', `/api/admin/passes/${PASS.p2}/audit`)).toHaveLength(1);
   });
 
-  it('from 960px the correction sits beside the day\'s table', async () => {
-    setViewport(1200);
-    renderAdmin(passUrl());
-    expect(await screen.findByLabelText(p.reasonLabel)).toBeInTheDocument();
-    expect(screen.getByTestId(`admin-pass-${PASS.p2}`)).toHaveAttribute('aria-current', 'true');
+  describe('as a dialog over the list', () => {
+    const correctLink = (id = PASS.p2, reg = 'JH02BB2222') => within(screen.getByTestId(`admin-pass-${id}`)).getByRole('link', { name: `${p.correct} ${reg}` });
+
+    it('from 960px the correction is a centred dialog over the full-width table, with History under the form and the actions in the footer', async () => {
+      setViewport(1200);
+      renderAdmin(passUrl());
+      const dialog = await passDialog();
+      await screen.findByLabelText(p.reasonLabel);
+      expect(dialog).toHaveClass('ds-dialog', 'ds-dialog--form', 'ds-dialog--wide', 'ds-sheet');
+      expect(document.querySelector('.ds-split, aside')).toBeNull();
+      expect(screen.getByRole('table', { hidden: true })).not.toHaveClass('ds-table--compact');
+      expect(screen.getByTestId(`admin-pass-${PASS.p2}`)).toHaveAttribute('aria-current', 'true');
+      const body = dialog.querySelector('.ds-dialog__body') as HTMLElement;
+      const history = within(body).getByRole('region', { name: a.history.title });
+      expect(body.querySelector('form')!.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // History is below the form
+      const footer = dialog.querySelector('.ds-dialog__actions') as HTMLElement;
+      expect(within(footer).getAllByRole('button').map((b) => b.textContent)).toEqual([p.voidPass, p.cancel, p.save]);
+      expect(within(footer).getByRole('button', { name: p.voidPass })).toHaveClass('ds-btn--danger');
+      expect(within(footer).getByRole('button', { name: p.save })).toHaveClass('ds-btn--primary');
+    });
+
+    it('on the phone it is the sheet over the rows, and the page behind is out of reach', async () => {
+      setViewport(390);
+      renderAdmin(passUrl());
+      const dialog = await passDialog();
+      expect(dialog).toHaveClass('ds-sheet');
+      expect(within(dialog).getByRole('button', { name: en.dialog.close })).toHaveClass('ds-iconbtn');
+      expect(screen.getByTestId(`admin-pass-${PASS.p1}`)).toBeInTheDocument(); // the rows are still there
+      expect(screen.queryByRole('heading', { name: a.dailyRecord })).toBeNull(); // but hidden from assistive technology
+    });
+
+    it('opens from the row link without loading the list again; focus is on the first field', async () => {
+      setViewport(1200);
+      const { router } = renderAdmin(`/admin/passes?date=${TODAY}`);
+      await row(PASS.p2);
+      const loads = server.callsTo('GET', '/api/admin/passes').length;
+      click(correctLink());
+      const dialog = await passDialog();
+      await screen.findByLabelText(p.reasonLabel);
+      expect(pathOf(router)).toBe(`/admin/pass/${PASS.p2}`);
+      expect(server.callsTo('GET', '/api/admin/passes')).toHaveLength(loads);
+      expect(dialog.contains(document.activeElement)).toBe(true);
+      expect(document.activeElement).toBe(within(dialog).getAllByRole('radio')[0]);
+    });
+
+    it('a pass opened from the fee-differs list keeps that filter behind the dialog', async () => {
+      setViewport(1200);
+      const { router } = renderAdmin(`/admin/passes?date=${TODAY}&feeDiffers=true`);
+      await row(PASS.p2);
+      expect(correctLink()).toHaveAttribute('href', `${passUrl()}&feeDiffers=true`);
+      click(correctLink());
+      await passDialog();
+      expect(screen.queryByTestId(`admin-pass-${PASS.p1}`)).toBeNull();
+      click(screen.getByRole('button', { name: p.cancel }));
+      await noDialog();
+      expect(pathOf(router)).toBe('/admin/passes');
+      expect(router.state.location.search).toBe(`?date=${TODAY}&feeDiffers=true`);
+    });
+
+    it('Escape closes it, returns to the list and focus goes back to the link', async () => {
+      setViewport(1200);
+      const { router } = renderAdmin(`/admin/passes?date=${TODAY}`);
+      await row(PASS.p2);
+      const link = correctLink();
+      link.focus();
+      click(link);
+      fireEvent.keyDown(await passDialog(), { key: 'Escape' });
+      await noDialog();
+      expect(pathOf(router)).toBe('/admin/passes');
+      expect(document.activeElement).toBe(link);
+      expect(putCalls()).toHaveLength(0);
+    });
+
+    it('Cancel and the Close button close it, throwing away what was typed', async () => {
+      const { router } = renderAdmin(`/admin/passes?date=${TODAY}`);
+      click(await row(PASS.p2));
+      await passDialog();
+      type(screen.getByLabelText(p.feeLabel), '150');
+      click(button(p.cancel));
+      await noDialog();
+      expect(pathOf(router)).toBe('/admin/passes');
+      click(screen.getByTestId(`admin-pass-${PASS.p2}`));
+      await passDialog();
+      expect((screen.getByLabelText(p.feeLabel) as HTMLInputElement).value).toBe('120'); // not what was typed before
+      click(button(en.dialog.close));
+      await noDialog();
+      expect(pathOf(router)).toBe('/admin/passes');
+      expect(putCalls()).toHaveLength(0);
+    });
+
+    it("the browser's Back closes it", async () => {
+      const { router } = renderAdmin(`/admin/passes?date=${TODAY}`);
+      click(await row(PASS.p2));
+      await passDialog();
+      await act(async () => {
+        await router.navigate(-1);
+      });
+      await noDialog();
+      expect(pathOf(router)).toBe('/admin/passes');
+      expect(await row(PASS.p2)).toBeInTheDocument();
+    });
+
+    it('a deep link shows the day with the dialog open; Cancel goes to the day', async () => {
+      const { router } = renderAdmin(passUrl());
+      await passDialog();
+      expect(await row(PASS.p1)).toBeInTheDocument();
+      expect(screen.getByText('3 Dec, 14:30 · Rakesh Kumar')).toBeInTheDocument();
+      click(button(p.cancel));
+      await noDialog();
+      expect(pathOf(router)).toBe('/admin/passes');
+      expect(router.state.location.search).toBe(`?date=${TODAY}`);
+    });
+
+    it('a rejection, a conflict and the offline notice show inside the dialog, which stays open', async () => {
+      server.state.failNext.set(`PUT /api/admin/passes/${PASS.p2}`, { status: 400, code: 'VALIDATION' });
+      await openEdit();
+      type(screen.getByLabelText(p.feeLabel), '150');
+      type(reasonField(), 'r');
+      click(button(p.save));
+      const dialog = screen.getByRole('dialog');
+      expect(await within(dialog).findByText(p.rejected)).toBeInTheDocument();
+      server.state.offline = true;
+      click(button(p.save));
+      expect(await within(dialog).findByText(a.needsInternet)).toBeInTheDocument();
+      expect(screen.getByRole('dialog')).toBe(dialog);
+      expect(screen.queryByText(a.saved.pass)).toBeNull();
+    });
   });
 });
 
@@ -334,6 +467,8 @@ describe('manage: vehicles', () => {
     expect(server.callsTo('PUT', `/api/admin/vehicles/${PASS.veh1}`)[0]?.body).toEqual({ regNo: 'JH01CC9999', vehicleTypeId: VT.goods });
     expect(await screen.findByText('JH01CC9999')).toBeInTheDocument();
     expect(screen.queryByLabelText(m.regLabel)).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText(a.saved.vehicle)).toBeInTheDocument();
   });
 
   it('sends only the registration when only that changed', async () => {
@@ -385,6 +520,7 @@ describe('manage: vehicles', () => {
     type(screen.getByLabelText(m.regLabel), 'jh02 bb 2222');
     click(button(m.saveChanges));
     expect(await screen.findByText(m.vehicleConflict)).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).getByText(m.vehicleConflict)).toBeInTheDocument(); // the message is in the dialog, which stays open
     expect(screen.getByLabelText(m.regLabel)).toBeInTheDocument(); // still editing
   });
 

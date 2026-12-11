@@ -36,10 +36,13 @@ const calls = (method: string, path: string) => server.callsTo(method, path);
 const reasonField = () => screen.getByLabelText(a.entry.reasonLabel) as HTMLTextAreaElement;
 
 const entryUrl = (id = IDS.e1) => `/admin/entry/${id}?date=${TODAY}`;
-async function openEdit(id = IDS.e1) {
-  renderAdmin(entryUrl(id));
-  await screen.findByRole('heading', { name: a.entry.title });
+const entryDialog = (reg = 'JH01AB1234') => screen.findByRole('dialog', { name: `${a.entry.title} · ${reg}` });
+const noDialog = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+async function openEdit(id = IDS.e1, reg = 'JH01AB1234') {
+  const view = renderAdmin(entryUrl(id));
+  await entryDialog(reg);
   await screen.findByLabelText(a.entry.reasonLabel).catch(() => undefined); // a voided entry has no form
+  return view;
 }
 const tabLoaded = (name: string) => screen.findByRole('tab', { name });
 
@@ -307,15 +310,22 @@ describe('admin correct entry', () => {
     expect(screen.getByTestId('amount-preview')).toHaveTextContent('Will be saved as ₹ 0.10');
   });
 
-  it('double click on Save change sends one PUT with only the changed fields, then returns to the refreshed day', async () => {
+  it('double click on Save change sends one PUT with only the changed fields, closes the dialog, confirms and shows the refreshed day', async () => {
     const { router } = renderAdmin(entryUrl());
+    await entryDialog();
     await screen.findByLabelText(a.entry.reasonLabel);
+    const shiftLoads = () => calls('GET', '/api/admin/shifts').length;
+    await waitFor(() => expect(shiftLoads()).toBeGreaterThan(0));
+    const shiftsBefore = shiftLoads();
     type(screen.getByLabelText(en.entry.ticketsLabel), '40');
     type(screen.getByLabelText(en.entry.amountLabel), '12,000.50');
     type(reasonField(), '  Counted again ');
     await doubleClick(button(a.entry.save));
     await waitFor(() => expect(pathOf(router)).toBe('/admin'));
     expect(router.state.location.search).toBe(`?date=${TODAY}`);
+    await noDialog();
+    expect(await screen.findByText(a.saved.entry)).toBeInTheDocument();
+    await waitFor(() => expect(shiftLoads()).toBe(shiftsBefore + 1)); // the shift summary is loaded again
     const puts = calls('PUT', `/api/admin/entries/${IDS.e1}`);
     expect(puts).toHaveLength(1);
     expect(puts[0]?.body).toEqual({ tickets: 40, amountPaise: 1200050, reason: 'Counted again' });
@@ -334,13 +344,12 @@ describe('admin correct entry', () => {
     click(screen.getByText('JH05C7781 · Intrastate'));
     type(reasonField(), 'Wrong bus');
     click(button(a.entry.save));
-    await screen.findByRole('heading', { name: a.dailyRecord });
+    await noDialog();
     expect(calls('PUT', `/api/admin/entries/${IDS.e1}`)[0]?.body).toEqual({ busId: IDS.busIntra, reason: 'Wrong bus' });
   });
 
   it('void sends one POST with the reason and shows the entry as voided', async () => {
-    renderAdmin(entryUrl());
-    await screen.findByLabelText(a.entry.reasonLabel);
+    await openEdit();
     type(reasonField(), 'Entered twice');
     await doubleClick(button(a.entry.voidEntry));
     const r = await row(IDS.e1);
@@ -380,7 +389,7 @@ describe('admin correct entry', () => {
     type(reasonField(), 'x');
     click(button(a.entry.save));
     expect(await screen.findByText(a.entry.rejected)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: a.entry.title })).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).getByText(a.entry.rejected)).toBeInTheDocument(); // inside the dialog, which stays open
 
     server.state.failNext.set(`POST /api/admin/entries/${IDS.e1}/void`, { status: 404, code: 'NOT_FOUND' });
     click(button(a.entry.voidEntry));
@@ -417,7 +426,7 @@ describe('admin correct entry', () => {
   });
 
   it('shows a voided entry as read-only history', async () => {
-    await openEdit(IDS.e2);
+    await openEdit(IDS.e2, 'JH05C7781');
     expect(screen.getByText(a.entry.alreadyVoided)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: a.entry.save })).toBeNull();
     expect(screen.queryByRole('button', { name: a.entry.voidEntry })).toBeNull();
@@ -425,8 +434,12 @@ describe('admin correct entry', () => {
   });
 
   it('says so when the entry is not on that day', async () => {
-    renderAdmin(`/admin/entry/${IDS.e1}?date=2026-12-02`);
-    expect(await screen.findByText(a.entry.notFound)).toBeInTheDocument();
+    const { router } = renderAdmin(`/admin/entry/${IDS.e1}?date=2026-12-02`);
+    const dialog = await screen.findByRole('dialog', { name: a.entry.title });
+    expect(within(dialog).getByText(a.entry.notFound)).toBeInTheDocument();
+    click(within(dialog).getByRole('button', { name: a.back }));
+    await noDialog();
+    expect(pathOf(router)).toBe('/admin');
   });
 
   it('save is disabled while the browser is offline, with the neutral notice; nothing is queued', async () => {
@@ -438,15 +451,14 @@ describe('admin correct entry', () => {
     expect(screen.getByText(a.needsInternet).closest('.ds-banner')).toHaveClass('ds-banner--neutral');
     expect(button(a.entry.save)).toBeDisabled();
     expect(button(a.entry.voidEntry)).toBeDisabled();
-    fireEvent.submit(button(a.entry.save).closest('form')!);
+    fireEvent.submit(document.getElementById(button(a.entry.save).getAttribute('form')!)!);
     expect(calls('PUT', `/api/admin/entries/${IDS.e1}`)).toHaveLength(0);
     act(() => setOnline(true));
     expect(button(a.entry.save)).toBeEnabled();
   });
 
   it('a save that cannot reach the server shows the offline notice with Retry and sends nothing else', async () => {
-    const { db } = renderAdmin(entryUrl());
-    await screen.findByLabelText(a.entry.reasonLabel);
+    const { db } = await openEdit();
     type(screen.getByLabelText(en.entry.ticketsLabel), '41');
     type(reasonField(), 'x');
     server.state.offline = true;
@@ -457,35 +469,128 @@ describe('admin correct entry', () => {
     expect(await db.outbox.count()).toBe(0); // admin changes are never queued
     server.state.offline = false;
     click(button(a.retry));
-    await screen.findByRole('heading', { name: a.dailyRecord });
+    await noDialog();
     expect(calls('PUT', `/api/admin/entries/${IDS.e1}`)[0]?.body).toEqual({ tickets: 41, reason: 'x' });
   });
 
-  it('desktop: the correction opens beside the table; saving returns to the day', async () => {
-    setViewport(1280);
-    const { router } = renderAdmin(entryUrl());
-    expect(await screen.findByRole('table')).toBeInTheDocument();
-    const panel = await screen.findByLabelText(a.entry.reasonLabel);
-    expect(panel.closest('aside')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: a.entry.title })).toBeInTheDocument();
-    expect(screen.getByTestId(`admin-row-${IDS.e1}`)).toHaveAttribute('aria-current', 'true');
-    expect(screen.getByTestId(`admin-row-${IDS.e2}`)).not.toHaveAttribute('aria-current');
+  describe('as a dialog over the list', () => {
+    const rowLink = (id = IDS.e1, reg = 'JH01AB1234') => within(screen.getByTestId(`admin-row-${id}`)).getByRole('link', { name: `${a.table.correct} ${reg}` });
 
-    type(screen.getByLabelText(en.entry.ticketsLabel), '40');
-    type(reasonField(), 'Counted again');
-    click(button(a.entry.save));
-    await waitFor(() => expect(pathOf(router)).toBe('/admin'));
-    await screen.findByRole('table');
-    await waitFor(() => expect(screen.getByTestId(`admin-row-${IDS.e1}`)).toHaveTextContent('40'));
-    expect(screen.queryByLabelText(a.entry.reasonLabel)).toBeNull();
-  });
+    it('desktop: the correction opens as a centred dialog over the full-width table; saving closes it and refreshes the day', async () => {
+      setViewport(1280);
+      const { router } = renderAdmin(entryUrl());
+      const dialog = await entryDialog();
+      expect(dialog).toHaveClass('ds-dialog', 'ds-dialog--form', 'ds-dialog--wide', 'ds-sheet');
+      expect(dialog.closest('aside')).toBeNull();
+      expect(document.querySelector('.ds-split')).toBeNull(); // no side column
+      expect(screen.getByTestId(`admin-row-${IDS.e1}`)).toHaveAttribute('aria-current', 'true');
+      expect(screen.getByRole('table', { hidden: true })).not.toHaveClass('ds-table--compact');
+      // The dialog has the head (title, Close), the form with History under it in the body, the actions in the footer.
+      expect(within(dialog).getByRole('button', { name: en.dialog.close })).toHaveClass('ds-iconbtn');
+      const body = dialog.querySelector('.ds-dialog__body')!;
+      expect(within(body as HTMLElement).getByLabelText(a.entry.reasonLabel)).toBeInTheDocument();
+      expect(within(body as HTMLElement).getByRole('region', { name: a.history.title })).toBeInTheDocument();
+      const footer = dialog.querySelector('.ds-dialog__actions') as HTMLElement;
+      expect(within(footer).getAllByRole('button').map((b) => b.textContent)).toEqual([a.entry.voidEntry, a.entry.cancel, a.entry.save]);
+      expect(within(footer).getByRole('button', { name: a.entry.voidEntry })).toHaveClass('ds-btn--danger');
+      expect(within(footer).getByRole('button', { name: a.entry.save })).toHaveClass('ds-btn--primary');
+      expect(within(footer).getByRole('button', { name: a.entry.cancel })).toHaveClass('ds-btn--secondary');
+      expect(screen.getByLabelText(en.entry.ticketsLabel).closest('.ds-dialog__body')).toBeInTheDocument();
 
-  it('desktop: choosing another row in the table switches the panel', async () => {
-    setViewport(1280);
-    const { router } = renderAdmin(entryUrl());
-    await screen.findByLabelText(a.entry.reasonLabel);
-    click(within(screen.getByTestId(`admin-row-${IDS.e3}`)).getByRole('link', { name: `${a.table.correct} JH05C7781` }));
-    await waitFor(() => expect(pathOf(router)).toBe(`/admin/entry/${IDS.e3}`));
+      type(screen.getByLabelText(en.entry.ticketsLabel), '40');
+      type(reasonField(), 'Counted again');
+      click(button(a.entry.save));
+      await waitFor(() => expect(pathOf(router)).toBe('/admin'));
+      await noDialog();
+      await screen.findByRole('table');
+      expect(await screen.findByText(a.saved.entry)).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByTestId(`admin-row-${IDS.e1}`)).toHaveTextContent('40'));
+    });
+
+    it('opens from the row, keeps the list where it is, and puts focus on the first field', async () => {
+      setViewport(1280);
+      const { router } = renderAdmin('/admin');
+      await dayLoaded();
+      const loads = calls('GET', '/api/admin/entries').length;
+      click(rowLink());
+      const dialog = await entryDialog();
+      expect(pathOf(router)).toBe(`/admin/entry/${IDS.e1}`);
+      expect(screen.getByRole('table', { hidden: true })).toBeInTheDocument();
+      expect(calls('GET', '/api/admin/entries')).toHaveLength(loads); // the list behind was not loaded again or replaced
+      expect(dialog.contains(document.activeElement)).toBe(true);
+      expect(document.activeElement).toBe(within(dialog).getByLabelText(a.entry.busLabel)); // the first field
+    });
+
+    it('Escape closes it, returns to the list and puts focus back on the row link', async () => {
+      setViewport(1280);
+      const { router } = renderAdmin('/admin');
+      await dayLoaded();
+      const link = rowLink();
+      link.focus();
+      click(link);
+      const dialog = await entryDialog();
+      fireEvent.keyDown(dialog, { key: 'Escape' });
+      await noDialog();
+      expect(pathOf(router)).toBe('/admin');
+      expect(document.activeElement).toBe(link);
+    });
+
+    it('Cancel and the Close button close it without sending anything', async () => {
+      const { router } = renderAdmin('/admin');
+      await dayLoaded();
+      click(screen.getByTestId(`admin-row-${IDS.e1}`));
+      const dialog = await entryDialog();
+      type(screen.getByLabelText(en.entry.ticketsLabel), '41');
+      click(within(dialog).getByRole('button', { name: a.entry.cancel }));
+      await noDialog();
+      expect(pathOf(router)).toBe('/admin');
+
+      click(screen.getByTestId(`admin-row-${IDS.e1}`));
+      await entryDialog();
+      click(screen.getByRole('button', { name: en.dialog.close }));
+      await noDialog();
+      expect(pathOf(router)).toBe('/admin');
+      expect(calls('PUT', `/api/admin/entries/${IDS.e1}`)).toHaveLength(0);
+    });
+
+    it("the browser's Back closes it; Forward opens it again", async () => {
+      const { router } = renderAdmin('/admin');
+      await dayLoaded();
+      click(screen.getByTestId(`admin-row-${IDS.e1}`));
+      await entryDialog();
+      await act(async () => {
+        await router.navigate(-1);
+      });
+      await noDialog();
+      expect(pathOf(router)).toBe('/admin');
+      await act(async () => {
+        await router.navigate(1);
+      });
+      await entryDialog();
+    });
+
+    it('a deep link opens the day with the dialog open; closing it goes to the day, not out of the app', async () => {
+      const { router } = renderAdmin(entryUrl(IDS.e3));
+      const dialog = await entryDialog('JH05C7781');
+      expect(within(dialog).getByText('3 Dec, 12:30 · Rakesh Kumar')).toBeInTheDocument();
+      expect(await screen.findByTestId(`admin-row-${IDS.e1}`)).toBeInTheDocument(); // the list is behind it
+      click(within(dialog).getByRole('button', { name: a.entry.cancel }));
+      await noDialog();
+      expect(pathOf(router)).toBe('/admin');
+      expect(router.state.location.search).toBe(`?date=${TODAY}`);
+    });
+
+    it('Escape and Close wait while a save is on its way', async () => {
+      await openEdit();
+      type(screen.getByLabelText(en.entry.ticketsLabel), '41');
+      type(reasonField(), 'x');
+      server.state.sleepFor = 1;
+      server.state.sleepOn = `PUT /api/admin/entries/${IDS.e1}`;
+      click(button(a.entry.save));
+      await waitFor(() => expect(button(a.entry.cancel)).toBeDisabled());
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
   });
 });
 
@@ -564,6 +669,33 @@ describe('admin manage', () => {
     const puts = calls('PUT', `/api/admin/buses/${IDS.busInter}`);
     expect(puts).toHaveLength(1);
     expect(puts[0]?.body).toEqual({ regNo: 'JH01AB9999' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByText(a.saved.bus)).toBeInTheDocument();
+  });
+
+  it('the Edit and Rename actions open a dialog over the list: titled, with Close, Cancel and Escape closing it, focus returning to the button', async () => {
+    renderAdmin('/admin/manage/buses');
+    const edit = await screen.findByLabelText(`${a.manage.edit} JH01AB1234`);
+    edit.focus();
+    click(edit);
+    const dialog = await screen.findByRole('dialog', { name: `Edit bus · JH01AB1234` });
+    expect(dialog).toHaveClass('ds-dialog--form', 'ds-sheet');
+    expect(dialog).not.toHaveClass('ds-dialog--wide');
+    expect(document.activeElement).toBe(within(dialog).getByLabelText(a.manage.regLabel));
+    expect(screen.getByText('JH05C7781')).toBeInTheDocument(); // the list is still there, in full
+    expect(within(dialog).getByRole('button', { name: en.dialog.close })).toHaveClass('ds-iconbtn');
+    expect(within(dialog.querySelector('.ds-dialog__actions') as HTMLElement).getAllByRole('button').map((b) => b.textContent)).toEqual([a.manage.cancel, a.manage.saveChanges]);
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(edit);
+
+    click(edit);
+    click(within(await screen.findByRole('dialog')).getByRole('button', { name: en.dialog.close }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    click(edit);
+    click(within(await screen.findByRole('dialog')).getByRole('button', { name: a.manage.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls('PUT', `/api/admin/buses/${IDS.busInter}`)).toHaveLength(0);
   });
 
   it('can deactivate a bus from the editor and change its route type', async () => {
@@ -591,9 +723,12 @@ describe('admin manage', () => {
     expect(screen.getByText(a.manage.deactivated)).toBeInTheDocument();
 
     click(screen.getByLabelText(`${a.manage.rename} Rakesh Kumar`));
+    expect(screen.getByRole('dialog', { name: 'Rename · Rakesh Kumar' })).toHaveClass('ds-dialog--form');
     type(screen.getByLabelText(a.manage.nameLabel), 'Rakesh K. Singh');
     click(button(a.manage.saveChanges));
     await screen.findByText('Rakesh K. Singh');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText(a.saved.officer)).toBeInTheDocument();
 
     click(screen.getByLabelText(`${a.manage.deactivate} Rakesh K. Singh`));
     await waitFor(() => expect(screen.queryByLabelText(`${a.manage.deactivate} Rakesh K. Singh`)).toBeNull());
@@ -609,7 +744,7 @@ describe('admin manage', () => {
     click(await screen.findByLabelText(`${a.manage.rename} Rakesh Kumar`));
     type(screen.getByLabelText(a.manage.nameLabel), 'Sunita Devi');
     click(button(a.manage.saveChanges));
-    expect(await screen.findByText('That name already exists.')).toBeInTheDocument();
+    expect(within(await screen.findByRole('dialog')).getByText('That name already exists.')).toBeInTheDocument(); // in the dialog, which stays open
   });
 
   it('password_change_needs_matching_confirmation_and_8_characters, then confirms the counter is signed out everywhere', async () => {
@@ -696,6 +831,7 @@ describe('admin manage', () => {
     act(() => setOnline(false));
     expect(screen.getByText(a.needsInternet)).toBeInTheDocument();
     expect(button(a.manage.saveChanges)).toBeDisabled();
+    click(button(a.manage.cancel));
     click(tab(a.manage.tabNames));
     expect(await screen.findByLabelText(`${a.manage.deactivate} Rakesh Kumar`)).toBeDisabled();
     click(tab(a.manage.tabPassword));
@@ -709,6 +845,7 @@ describe('admin manage', () => {
     type(screen.getByLabelText(a.manage.nameLabel), '   ');
     click(button(a.manage.saveChanges));
     expect(screen.getByText('Enter a name of up to 80 characters.')).toBeInTheDocument();
+    click(button(a.manage.cancel));
     click(tab(a.manage.tabPassword));
     click(await screen.findByRole('button', { name: a.password.save }));
     expect(screen.getByText('Use at least 8 characters.')).toBeInTheDocument();

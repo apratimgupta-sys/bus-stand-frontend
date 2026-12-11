@@ -182,9 +182,9 @@ a.ds-row:hover, button.ds-row:hover { background: var(--bg); }
 .ds-table tfoot td { font-weight: 700; border-top: 1px solid var(--border); border-bottom: 0; }
 
 /* Dialog and sheet */
-.ds-backdrop { position: fixed; inset: 0; background: rgba(17, 24, 39, .45); display: flex; align-items: center; justify-content: center; padding: var(--space-4); }
+.ds-backdrop { position: fixed; inset: 0; background: rgba(17, 24, 39, .45); display: flex; align-items: center; justify-content: center; padding: var(--space-4); z-index: 30; }
 .ds-dialog { width: 100%; max-width: var(--form-max); background: var(--surface); border-radius: var(--radius-2xl); box-shadow: var(--shadow-dialog);
-  padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); }
+  padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); max-height: 100%; }
 .ds-dialog__title { margin: 0; font: 700 20px/26px var(--font-sans); }
 .ds-dialog__body { margin: 0; font: 400 15px/22px var(--font-sans); color: var(--ink-2); }
 .ds-dialog__actions { display: flex; gap: var(--space-3); justify-content: flex-end; flex-wrap: wrap; }
@@ -192,6 +192,17 @@ a.ds-row:hover, button.ds-row:hover { background: var(--bg); }
 @media (min-width: 960px) { .ds-sheet { align-self: center; border-radius: var(--radius-2xl); max-width: var(--form-max); } }
 /* On the phone a sheet's actions share the width; when they wrap, each takes a full row. */
 @media (max-width: 959.98px) { .ds-sheet .ds-dialog__actions > * { flex: 1 1 auto; } }
+/* Form dialog: title and a Close button in the head, the body scrolls, the actions stay at the bottom under a rule. */
+.ds-dialog__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); flex: none; }
+.ds-dialog__head .ds-iconbtn { margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) 0 0; flex: none; color: var(--ink-2); font: 400 28px/1 var(--font-sans); }
+.ds-dialog--form .ds-dialog__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  margin: calc(var(--space-1) * -1); padding: var(--space-1); color: var(--ink); }
+.ds-dialog--form .ds-dialog__actions { flex: none; border-top: 1px solid var(--border); padding-top: var(--space-4); }
+.ds-dialog--form .ds-dialog__actions .ds-btn--danger { margin-right: auto; }
+/* A block under the form inside the dialog body (the history of a correction), set off by a rule. */
+.ds-dialog__section { border-top: 1px solid var(--border); padding-top: var(--space-4); }
+/* Wide: a correction with its history (1.5 x form-max). */
+@media (min-width: 960px) { .ds-sheet.ds-dialog--wide { max-width: calc(var(--form-max) * 1.5); } }
 
 /* Shift summary: one card per shift, expected / deposited / difference */
 .ds-shift { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: var(--space-3-5) var(--space-4);

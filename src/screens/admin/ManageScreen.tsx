@@ -1,6 +1,7 @@
 import { t } from 'i18next';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { AdminPage } from '@/components/admin/AdminPage';
+import { NotifyProvider } from '@/components/admin/Notify';
 import { AdminNotices } from '@/components/admin/AdminNotices';
 import { BusesTab } from '@/components/admin/BusesTab';
 import { NamesTab } from '@/components/admin/NamesTab';
@@ -37,13 +38,15 @@ export default function ManageScreen() {
           value={tab}
           onChange={(key) => void navigate(`/admin/manage/${key}`, { replace: true })}
         />
-        <div role="tabpanel" className="ds-stack">
-          {tab === 'buses' && <BusesTab />}
-          {tab === 'vehicles' && <VehiclesTab />}
-          {tab === 'officers' && <NamesTab />}
-          {tab === 'rejected' && <RejectedTab />}
-          {tab === 'password' && <PasswordTab />}
-        </div>
+        <NotifyProvider>
+          <div role="tabpanel" className="ds-stack">
+            {tab === 'buses' && <BusesTab />}
+            {tab === 'vehicles' && <VehiclesTab />}
+            {tab === 'officers' && <NamesTab />}
+            {tab === 'rejected' && <RejectedTab />}
+            {tab === 'password' && <PasswordTab />}
+          </div>
+        </NotifyProvider>
       </div>
     </AdminPage>
   );

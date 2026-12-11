@@ -4,7 +4,8 @@ import { formatCount, istTime } from '@/core/display';
 import { formatPaise } from '@/core/money';
 import type { AdminPass, AdminPassTotals } from '@/repos/adminRepo';
 
-export const passHref = (id: string, date: string): string => `/admin/pass/${id}?date=${date}`;
+/** The correction dialog of a pass, over that day's list (keeping the fee filter, so the list behind it stays as it is). */
+export const passHref = (id: string, date: string, filtered = false): string => `/admin/pass/${id}?date=${date}${filtered ? '&feeDiffers=true' : ''}`;
 
 /** The warn flag of a pass whose fee is not the fee list's fee for its date, and VOIDED. Words, not colour alone. */
 export function PassFlags({ pass }: { pass: AdminPass }) {
@@ -31,7 +32,7 @@ export function AdminPassList({ passes, date, filtered }: { passes: AdminPass[];
   return (
     <div className="ds-list">
       {passes.map((p) => (
-        <Link key={p.id} to={passHref(p.id, date)} data-testid={`admin-pass-${p.id}`} className={p.isVoided ? 'ds-row ds-row--void' : 'ds-row'}>
+        <Link key={p.id} to={passHref(p.id, date, filtered)} data-testid={`admin-pass-${p.id}`} className={p.isVoided ? 'ds-row ds-row--void' : 'ds-row'}>
           <span className="ds-row__time">{istTime(p.deviceCreatedAt)}</span>
           <span className="ds-row__main">
             <span className="ds-row__title">{p.regNoSnapshot}</span>
@@ -54,21 +55,18 @@ export function AdminPassTable({
   date,
   filtered,
   selectedId,
-  compact = false,
 }: {
   passes: AdminPass[];
   totals: AdminPassTotals;
   date: string;
   filtered: boolean;
   selectedId?: string;
-  /** Beside the correction panel: tighter cells. */
-  compact?: boolean;
 }) {
   if (passes.length === 0) return <Empty filtered={filtered} />;
   const tt = (k: string) => t(`admin.pass.table.${k}`);
   return (
     <div className="ds-table-wrap">
-      <table className={compact ? 'ds-table ds-table--compact' : 'ds-table'}>
+      <table className="ds-table">
         <caption className="app-sr-only">{tt('caption')}</caption>
         <thead>
           <tr>
@@ -102,7 +100,7 @@ export function AdminPassTable({
                   <PassFlags pass={p} />
                 </td>
                 <td className="ds-action-col">
-                  <Link to={passHref(p.id, date)} className="ds-btn ds-btn--secondary ds-btn--sm" aria-label={`${t('admin.pass.correct')} ${p.regNoSnapshot}`}>
+                  <Link to={passHref(p.id, date, filtered)} className="ds-btn ds-btn--secondary ds-btn--sm" aria-label={`${t('admin.pass.correct')} ${p.regNoSnapshot}`}>
                     {t('admin.pass.correct')}
                   </Link>
                 </td>

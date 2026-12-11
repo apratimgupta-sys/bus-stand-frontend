@@ -180,3 +180,22 @@ describe('design-system compliance', () => {
     ]);
   });
 });
+
+describe('admin actions open in dialogs', () => {
+  it('no screen puts a form beside a list: the Split column is not used (actions open in a Dialog)', () => {
+    const users = tsxFiles(SRC)
+      .filter((f) => /ds-split/.test(readFileSync(f, 'utf8')))
+      .map((f) => relative(WEB, f));
+    expect(users).toEqual([]);
+  });
+
+  it('every admin form is hosted by the Dialog component, not drawn as a card in the page', () => {
+    const forms = ['PassCorrectionForm', 'CorrectionForm', 'DepositForm'].map((n) => join(SRC, 'components', 'admin', `${n}.tsx`));
+    const settings = ['ChangeFeeForm', 'AddTypeForm'].map((n) => join(SRC, 'components', 'settings', `${n}.tsx`));
+    for (const f of [...forms, ...settings]) {
+      const s = readFileSync(f, 'utf8');
+      expect(s, relative(WEB, f)).not.toMatch(/ds-card/);
+      expect(s, relative(WEB, f)).toMatch(/DialogActions|<Dialog\b/);
+    }
+  });
+});

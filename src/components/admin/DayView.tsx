@@ -1,25 +1,29 @@
 import { t } from 'i18next';
-import { useCallback, useId, type ReactNode } from 'react';
+import { useCallback, useId } from 'react';
+import { useParams } from 'react-router';
 import { TotalsCard } from '@/components/TotalsCard';
-import type { DayRecord } from '@/repos/adminRepo';
 import { useAdminLoad, useAdminRepo } from '@/state/useAdmin';
+import { useDesktop } from '@/state/useDesktop';
 import { AdminEntryList } from './AdminEntryList';
 import { useAdminDate } from './adminDate';
-import { DayShell } from './DayShell';
+import { DayShell, useCloseToList } from './DayShell';
 import { DayTable } from './DayTable';
+import { EntryEditor } from './EntryEditor';
 import { LoadGate } from './LoadGate';
-import { useDesktop } from '@/state/useDesktop';
+import { NotFoundDialog } from './NotFoundDialog';
 
 /**
- * One IST day of the server's record. Below 960px: totals and rows. From 960px: the table, and with
- * `side` (the correction panel) a second column beside it.
+ * One IST day of the server's record. Below 960px: totals and rows. From 960px: the table, full width. At
+ * `/admin/entry/:id` the correction of that entry is open in a dialog over the list.
  */
-export function DayView({ selectedId, side }: { selectedId?: string; side?: (day: DayRecord, refresh: () => void) => ReactNode }) {
+export function DayView() {
   const { date } = useAdminDate();
+  const { id } = useParams();
   const desktop = useDesktop();
   const repo = useAdminRepo();
   const load = useCallback(() => repo.dayRecord(date), [repo, date]);
   const { state, reload, refresh } = useAdminLoad(load);
+  const close = useCloseToList(`/admin?date=${date}`);
   const titleId = useId();
 
   return (
@@ -31,25 +35,27 @@ export function DayView({ selectedId, side }: { selectedId?: string; side?: (day
           </h2>
         </div>
         <LoadGate state={state} onRetry={reload}>
-          {(day) =>
-            desktop ? (
-              side ? (
-                <div className="ds-split">
-                  <DayTable day={day} selectedId={selectedId} compact />
-                  <aside className="ds-split__side ds-stack" aria-label={t('admin.entry.title')}>
-                    {side(day, refresh)}
-                  </aside>
-                </div>
-              ) : (
-                <DayTable day={day} selectedId={selectedId} />
-              )
-            ) : (
+          {(day) => {
+            const entry = id ? day.entries.find((e) => e.id === id) : undefined;
+            return (
               <>
-                <TotalsCard view={day.totals} />
-                <AdminEntryList entries={day.entries} date={date} />
+                {desktop ? (
+                  <DayTable day={day} selectedId={id} />
+                ) : (
+                  <>
+                    <TotalsCard view={day.totals} />
+                    <AdminEntryList entries={day.entries} date={date} />
+                  </>
+                )}
+                {id &&
+                  (entry ? (
+                    <EntryEditor key={entry.id} entry={entry} onClose={close} onChanged={refresh} onConflict={refresh} />
+                  ) : (
+                    <NotFoundDialog title={t('admin.entry.title')} text={t('admin.entry.notFound')} onClose={close} />
+                  ))}
               </>
-            )
-          }
+            );
+          }}
         </LoadGate>
       </section>
     </DayShell>

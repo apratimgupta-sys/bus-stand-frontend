@@ -208,7 +208,10 @@
       "noVehicles": "No vehicles found",
       "vehicleConflict": "That registration is already used by another vehicle.",
       "vehicleInvalid": "Enter a registration of up to {{max}} characters.",
-      "vehicleSearch": "Search registration"
+      "vehicleSearch": "Search registration",
+      "editBusTitle": "Edit bus · {{reg}}",
+      "editVehicleTitle": "Edit vehicle · {{reg}}",
+      "renameTitle": "Rename · {{name}}"
     },
     "signOut": "Sign out",
     "back": "Back",
@@ -244,7 +247,9 @@
       "notFound": "That entry was not found.",
       "rejected": "The server did not accept that change. Check the values and the reason.",
       "alreadyVoided": "This entry is voided. It stays in the history.",
-      "conflict": "This entry was changed by someone else — reload and try again."
+      "conflict": "This entry was changed by someone else — reload and try again.",
+      "dialogTitle": "Correct entry · {{reg}}",
+      "cancel": "Cancel"
     },
     "history": {
       "title": "History",
@@ -346,7 +351,9 @@
       "futureDate": "A deposit cannot be recorded for a future day.",
       "noteLine": "Note: {{note}}",
       "notLoaded": "The shift summary could not load.",
-      "tryAgain": "Reload shifts"
+      "tryAgain": "Reload shifts",
+      "recordTitle": "Record deposit · {{shift}}",
+      "correctTitle": "Correct deposit · {{shift}}"
     },
     "pass": {
       "title": "Correct pass",
@@ -379,7 +386,20 @@
         "total": "Day total (voided passes left out)"
       },
       "correct": "Correct",
-      "chipVoided": "VOIDED"
+      "chipVoided": "VOIDED",
+      "dialogTitle": "Correct pass · {{reg}}",
+      "cancel": "Cancel"
+    },
+    "saved": {
+      "pass": "Pass corrected.",
+      "passVoided": "Pass voided.",
+      "entry": "Entry corrected.",
+      "entryVoided": "Entry voided.",
+      "deposit": "Deposit recorded.",
+      "depositCorrected": "Deposit corrected.",
+      "bus": "Bus saved.",
+      "vehicle": "Vehicle saved.",
+      "officer": "Name saved."
     }
   },
   "pass": {
@@ -468,5 +488,8 @@
       "system": "System"
     },
     "changeBy": "Saved as {{name}}, on duty."
+  },
+  "dialog": {
+    "close": "Close"
   }
 }

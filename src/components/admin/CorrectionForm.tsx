@@ -1,5 +1,6 @@
 import { t } from 'i18next';
 import { useEffect, useId, useRef, useState } from 'react';
+import { DialogActions, useDialogBusy } from '@/components/Dialog';
 import { amountError, ticketsError } from '@/core/entryInput';
 import { paiseToInput } from '@/core/display';
 import { MAX_REASON } from '@/core/limits';
@@ -13,15 +14,17 @@ import { useWriteGate } from './useWriteGate';
 export interface CorrectionActions {
   save: (changes: EntryChanges, reason: string) => Promise<AdminResult<unknown>>;
   voidIt: (reason: string) => Promise<AdminResult<unknown>>;
-  /** The server accepted the change. */
-  onDone: () => void;
+  /** The server accepted the change (`saved`) or the void (`voided`). */
+  onDone: (what: 'saved' | 'voided') => void;
   /** Someone else changed the entry: load it again. */
   onConflict?: () => void;
+  /** Cancel: close without saving. */
+  onCancel: () => void;
 }
 
 const pickedFrom = (e: AdminEntry): PickedBus => ({ id: e.busId, regNo: e.regNoSnapshot, busType: e.busTypeSnapshot });
 
-/** Bus, tickets and amount of one entry, a required reason, and Void entry / Save change. */
+/** Bus, tickets and amount of one entry, a required reason. Lives in a form dialog: its buttons go to the dialog's footer. */
 export function CorrectionForm({ entry, actions }: { entry: AdminEntry; actions: CorrectionActions }) {
   const [bus, setBus] = useState<PickedBus>(pickedFrom(entry));
   const [tickets, setTickets] = useState(String(entry.tickets));
@@ -34,7 +37,8 @@ export function CorrectionForm({ entry, actions }: { entry: AdminEntry; actions:
   const inFlight = useRef(false); // set synchronously: a second click before re-render must not send twice
   const alive = useRef(true);
   const last = useRef<'save' | 'void'>('save');
-  const ids = { tickets: useId(), ticketsErr: useId(), amount: useId(), amountErr: useId(), preview: useId(), reason: useId(), reasonHelp: useId() };
+  useDialogBusy(busy);
+  const ids = { form: useId(), tickets: useId(), ticketsErr: useId(), amount: useId(), amountErr: useId(), preview: useId(), reason: useId(), reasonHelp: useId() };
 
   // The entry was loaded again (after a conflict): show what the server holds now. The reason and the message stay.
   const [seen, setSeen] = useState(entry.updatedAt);
@@ -79,7 +83,7 @@ export function CorrectionForm({ entry, actions }: { entry: AdminEntry; actions:
       const result = kind === 'save' ? await actions.save(changes, trimmed) : await actions.voidIt(trimmed);
       if (!alive.current) return;
       if (result.ok) {
-        actions.onDone();
+        actions.onDone(kind === 'save' ? 'saved' : 'voided');
       } else if (result.failure === 'offline') {
         gate.setNetFail(true);
       } else if (result.failure === 'starting') {
@@ -107,7 +111,8 @@ export function CorrectionForm({ entry, actions }: { entry: AdminEntry; actions:
 
   return (
     <form
-      className="ds-card ds-card--pad ds-stack"
+      id={ids.form}
+      className="ds-stack"
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
@@ -199,14 +204,17 @@ export function CorrectionForm({ entry, actions }: { entry: AdminEntry; actions:
         </p>
       )}
 
-      <div className="ds-actions">
+      <DialogActions>
         <button type="button" className="ds-btn ds-btn--danger" onClick={() => void run('void')} disabled={!canVoid}>
           {t('admin.entry.voidEntry')}
         </button>
-        <button type="submit" className="ds-btn ds-btn--primary" disabled={!canSave}>
+        <button type="button" className="ds-btn ds-btn--secondary" onClick={actions.onCancel} disabled={busy}>
+          {t('admin.entry.cancel')}
+        </button>
+        <button type="submit" form={ids.form} className="ds-btn ds-btn--primary" disabled={!canSave}>
           {t('admin.entry.save')}
         </button>
-      </div>
+      </DialogActions>
     </form>
   );
 }

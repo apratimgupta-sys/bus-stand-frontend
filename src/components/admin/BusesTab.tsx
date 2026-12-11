@@ -1,5 +1,6 @@
 import { t } from 'i18next';
 import { useCallback, useId, useRef, useState } from 'react';
+import { Dialog, DialogActions, useDialogBusy } from '@/components/Dialog';
 import { BusType } from '@/core/busType';
 import { busTypeLabel } from '@/core/display';
 import { MAX_REG_NO } from '@/core/limits';
@@ -7,6 +8,7 @@ import type { AdminBus } from '@/repos/adminRepo';
 import { useAdminLoad, useAdminRepo } from '@/state/useAdmin';
 import { failureText } from './failureText';
 import { LoadGate } from './LoadGate';
+import { useNotify } from './Notify';
 import { OfflineNotice } from './OfflineNotice';
 import { StartingNotice } from './StartingNotice';
 import { useWriteGate } from './useWriteGate';
@@ -20,7 +22,9 @@ function BusEditor({ bus, onSaved, onCancel }: { bus: AdminBus; onSaved: (b: Adm
   const [busy, setBusy] = useState(false);
   const gate = useWriteGate();
   const inFlight = useRef(false);
+  useDialogBusy(busy);
   const id = useId();
+  const formId = useId();
 
   async function save() {
     if (inFlight.current) return;
@@ -46,59 +50,62 @@ function BusEditor({ bus, onSaved, onCancel }: { bus: AdminBus; onSaved: (b: Adm
 
   const types = [BusType.Interstate, BusType.Intrastate];
   return (
-    <form
-      className="app-editor ds-stack"
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!gate.blocked) void save();
-      }}
-    >
-      <div className="ds-field">
-        <label htmlFor={id} className="ds-label">
-          {t('admin.manage.regLabel')}
-        </label>
-        <input
-          id={id}
-          className="ds-input"
-          type="text"
-          value={regNo}
-          onChange={(e) => setRegNo(e.target.value)}
-          maxLength={MAX_REG_NO}
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
-        />
-      </div>
-      <fieldset className="app-radios">
-        <legend className="ds-label">{t('admin.manage.typeLabel')}</legend>
-        {types.map((ty) => (
-          <label key={ty} className={busType === ty ? 'app-radio app-radio--on' : 'app-radio'}>
-            <input type="radio" name={`${id}-type`} checked={busType === ty} onChange={() => setBusType(ty)} />
-            <span className="app-radio__label">{busTypeLabel(ty)}</span>
+    <Dialog form title={t('admin.manage.editBusTitle', { reg: bus.regNo })} onCancel={onCancel}>
+      <form
+        id={formId}
+        className="ds-stack"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!gate.blocked) void save();
+        }}
+      >
+        <div className="ds-field">
+          <label htmlFor={id} className="ds-label">
+            {t('admin.manage.regLabel')}
           </label>
-        ))}
-      </fieldset>
-      <label className="app-switch">
-        <span className="ds-label">{t('admin.manage.activeLabel')}</span>
-        <input type="checkbox" role="switch" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
-      </label>
-      {gate.netFail && <OfflineNotice onRetry={() => void save()} />}
-      {gate.starting && <StartingNotice saving onRetry={() => void save()} />}
-      {error && (
-        <p className="ds-field__error" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="ds-cluster ds-cluster--end">
-        <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={onCancel}>
-          {t('admin.manage.cancel')}
-        </button>
-        <button type="submit" className="ds-btn ds-btn--primary ds-btn--sm" disabled={busy || gate.blocked}>
-          {t('admin.manage.saveChanges')}
-        </button>
-      </div>
-    </form>
+          <input
+            id={id}
+            className="ds-input"
+            type="text"
+            value={regNo}
+            onChange={(e) => setRegNo(e.target.value)}
+            maxLength={MAX_REG_NO}
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+          />
+        </div>
+        <fieldset className="app-radios">
+          <legend className="ds-label">{t('admin.manage.typeLabel')}</legend>
+          {types.map((ty) => (
+            <label key={ty} className={busType === ty ? 'app-radio app-radio--on' : 'app-radio'}>
+              <input type="radio" name={`${id}-type`} checked={busType === ty} onChange={() => setBusType(ty)} />
+              <span className="app-radio__label">{busTypeLabel(ty)}</span>
+            </label>
+          ))}
+        </fieldset>
+        <label className="app-switch">
+          <span className="ds-label">{t('admin.manage.activeLabel')}</span>
+          <input type="checkbox" role="switch" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
+        </label>
+        {gate.netFail && <OfflineNotice onRetry={() => void save()} />}
+        {gate.starting && <StartingNotice saving onRetry={() => void save()} />}
+        {error && (
+          <p className="ds-field__error" role="alert">
+            {error}
+          </p>
+        )}
+        <DialogActions>
+          <button type="button" className="ds-btn ds-btn--secondary" onClick={onCancel} disabled={busy}>
+            {t('admin.manage.cancel')}
+          </button>
+          <button type="submit" form={formId} className="ds-btn ds-btn--primary" disabled={busy || gate.blocked}>
+            {t('admin.manage.saveChanges')}
+          </button>
+        </DialogActions>
+      </form>
+    </Dialog>
   );
 }
 
@@ -107,6 +114,7 @@ export function BusesTab() {
   const repo = useAdminRepo();
   const load = useCallback(() => repo.buses(), [repo]);
   const { state, reload, setData } = useAdminLoad(load);
+  const notify = useNotify();
   const [editing, setEditing] = useState<string | null>(null);
 
   return (
@@ -131,9 +139,9 @@ export function BusesTab() {
                     <button
                       type="button"
                       className="ds-btn ds-btn--secondary ds-btn--sm"
-                      aria-expanded={editing === b.id}
+                      aria-haspopup="dialog"
                       aria-label={`${t('admin.manage.edit')} ${b.regNo}`}
-                      onClick={() => setEditing(editing === b.id ? null : b.id)}
+                      onClick={() => setEditing(b.id)}
                     >
                       {t('admin.manage.edit')}
                     </button>
@@ -146,6 +154,7 @@ export function BusesTab() {
                     onSaved={(saved) => {
                       setData(buses.map((x) => (x.id === saved.id ? saved : x)));
                       setEditing(null);
+                      notify(t('admin.saved.bus'));
                     }}
                   />
                 )}

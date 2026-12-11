@@ -94,14 +94,18 @@ describe('settings: online only', () => {
     click(button(s.changeFee));
     fillFee('Car', '60');
     expect(button(s.saveFee)).toBeDisabled();
+    click(button(s.cancel));
     click(button(s.addType));
     type(screen.getByLabelText(s.nameLabel), 'Trailer');
     type(screen.getByLabelText(s.firstFeeLabel), '90');
     expect(button(s.addType)).toBeDisabled();
+    click(button(s.cancel));
     expect(button(`${s.deactivate} Car`)).toBeDisabled();
     expect(feeCalls()).toHaveLength(0);
     act(() => setOnline(true));
     expect(screen.queryByText(en.admin.needsInternet)).toBeNull();
+    click(button(s.changeFee));
+    fillFee('Car', '60');
     expect(button(s.saveFee)).toBeEnabled();
   });
 });
@@ -130,7 +134,7 @@ describe('settings: change a fee', () => {
     fillFee('Car', '60', '2026-12-02');
     expect(screen.getByText(s.errPast)).toBeInTheDocument();
     expect(button(s.saveFee)).toBeDisabled();
-    fireEvent.submit(button(s.saveFee).closest('form')!);
+    fireEvent.submit(document.getElementById(button(s.saveFee).getAttribute('form')!)!); // Enter in a field (the button is in the footer, tied to the form)
     expect(feeCalls()).toHaveLength(0);
   });
 
@@ -149,7 +153,33 @@ describe('settings: change a fee', () => {
     click(button(s.saveFee));
     await screen.findByText('Upcoming: ₹60 from 15 Dec');
     expect(feeCalls()[0]?.body).toEqual({ vehicleTypeId: VT.car, feePaise: 6000, effectiveFrom: '2026-12-15', reason: 'Toll revision' });
-    expect(screen.queryByRole('button', { name: s.saveFee })).toBeNull(); // the form closed
+    expect(screen.queryByRole('dialog')).toBeNull(); // the dialog closed
+    expect(screen.getByText(s.feeSaved)).toBeInTheDocument(); // and said so
+  });
+
+  it('Change fee and Add vehicle type open dialogs over the fee list; Cancel, Close and Escape close them', async () => {
+    renderAdmin('/settings');
+    await loaded();
+    const trigger = button(s.changeFee);
+    trigger.focus();
+    click(trigger);
+    let dialog = await screen.findByRole('dialog', { name: s.changeFee });
+    expect(dialog).toHaveClass('ds-dialog--form', 'ds-sheet');
+    expect(document.querySelector('.ds-card')).toBeNull(); // the form is not a card inside the dialog
+    expect(within(dialog.querySelector('.ds-dialog__actions') as HTMLElement).getAllByRole('button').map((b) => b.textContent)).toEqual([s.cancel, s.saveFee]);
+    expect(screen.getByTestId(`fee-type-${VT.car}`)).toBeInTheDocument(); // the list is behind it
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(trigger);
+
+    click(button(s.addType));
+    dialog = await screen.findByRole('dialog', { name: s.addType });
+    click(within(dialog).getByRole('button', { name: en.dialog.close }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    click(button(s.changeFee));
+    click(within(await screen.findByRole('dialog')).getByRole('button', { name: s.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(feeCalls()).toHaveLength(0);
   });
 
   it('accepts today and an amount with paise, converted exactly', async () => {
@@ -216,6 +246,8 @@ describe('settings: vehicle types', () => {
     type(screen.getByLabelText(s.firstFeeLabel), '90');
     click(button(s.addType));
     await screen.findByText('Trailer');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText(s.typeAdded)).toBeInTheDocument();
     expect(server.callsTo('POST', '/api/vehicle-types')[0]?.body).toEqual({ name: 'Trailer', feePaise: 9000, officerId: env.officer.id });
   });
 
@@ -226,7 +258,7 @@ describe('settings: vehicle types', () => {
     type(screen.getByLabelText(s.nameLabel), 'car');
     type(screen.getByLabelText(s.firstFeeLabel), '90');
     click(button(s.addType));
-    expect(await screen.findByText(s.typeConflict)).toBeInTheDocument();
+    expect(within(await screen.findByRole('dialog')).getByText(s.typeConflict)).toBeInTheDocument(); // in the dialog, which stays open
   });
 
   it('deactivates and restores a type', async () => {

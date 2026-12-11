@@ -6,6 +6,7 @@ import { formatPaise } from '@/core/money';
 import type { ShiftRow } from '@/repos/adminRepo';
 import { useAdminLoad, useAdminRepo } from '@/state/useAdmin';
 import { DepositForm } from './DepositForm';
+import { useNotify } from './Notify';
 
 const signed = (paise: number): string => `${paise < 0 ? '−' : '+'}${formatPaise(Math.abs(paise))}`;
 
@@ -36,6 +37,7 @@ function Difference({ row }: { row: ShiftRow }) {
 function ShiftCard({ row, date, today, onChanged }: { row: ShiftRow; date: string; today: string; onChanged: () => void }) {
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const notify = useNotify();
   const changed = row.changedSinceDepositPaise;
   return (
     <section className="ds-shifts__item" data-testid={`shift-${row.shift}`}>
@@ -81,7 +83,10 @@ function ShiftCard({ row, date, today, onChanged }: { row: ShiftRow; date: strin
             {notice}
           </p>
         )}
-        {editing ? (
+        <button type="button" className="ds-btn ds-btn--secondary ds-btn--block" onClick={() => setEditing(true)}>
+          {t(row.deposit ? 'admin.shift.correct' : 'admin.shift.record')}
+        </button>
+        {editing && (
           <DepositForm
             date={date}
             today={today}
@@ -90,6 +95,7 @@ function ShiftCard({ row, date, today, onChanged }: { row: ShiftRow; date: strin
             onSaved={() => {
               setEditing(false);
               setNotice(null);
+              notify(t(row.deposit ? 'admin.saved.depositCorrected' : 'admin.saved.deposit'));
               onChanged();
             }}
             onConflict={() => {
@@ -98,10 +104,6 @@ function ShiftCard({ row, date, today, onChanged }: { row: ShiftRow; date: strin
               onChanged();
             }}
           />
-        ) : (
-          <button type="button" className="ds-btn ds-btn--secondary ds-btn--block" onClick={() => setEditing(true)}>
-            {t(row.deposit ? 'admin.shift.correct' : 'admin.shift.record')}
-          </button>
         )}
       </div>
     </section>

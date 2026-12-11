@@ -1,8 +1,6 @@
 import type { ReactNode } from 'react';
 import { Navigate, createBrowserRouter, useLocation, type RouteObject } from 'react-router';
 import AddBusScreen from '@/screens/AddBusScreen';
-import CorrectEntryScreen from '@/screens/CorrectEntryScreen';
-import CorrectPassScreen from '@/screens/CorrectPassScreen';
 import DailyRecordScreen from '@/screens/DailyRecordScreen';
 import DutyScreen from '@/screens/DutyScreen';
 import EditEntryScreen from '@/screens/EditEntryScreen';
@@ -63,9 +61,10 @@ export const appRoutes: RouteObject[] = [
         element: <RequireRole role="admin" />,
         children: [
           { path: '/admin', element: TICKET_ENTRIES_ENABLED ? <DailyRecordScreen /> : <AdminHomeRedirect /> }, // ?date=YYYY-MM-DD
-          ticketRoute('/admin/entry/:id', <CorrectEntryScreen />, '/admin/passes'),
+          // The correction is a dialog over the day's list: the same screen, so the list stays mounted while it opens and closes.
+          ticketRoute('/admin/entry/:id', <DailyRecordScreen />, '/admin/passes'), // ?date=YYYY-MM-DD
           { path: '/admin/passes', element: <PassDayScreen /> }, // ?date=YYYY-MM-DD&feeDiffers=true
-          { path: '/admin/pass/:id', element: <CorrectPassScreen /> }, // ?date=YYYY-MM-DD
+          { path: '/admin/pass/:id', element: <PassDayScreen /> }, // ?date=YYYY-MM-DD&feeDiffers=true
           { path: '/admin/manage/:tab', element: <ManageScreen /> }, // buses | vehicles | officers | password | rejected
         ],
       },
