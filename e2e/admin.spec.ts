@@ -7,6 +7,8 @@ test('admin corrects an entry in a dialog with a reason and sees it in the histo
   await api.install(context);
 
   await signIn(page, 'admin');
+  // The admin lands on the dashboard; the Daily record is one link away.
+  await page.getByRole('link', { name: 'Daily record' }).click();
   await expect(page.getByRole('heading', { name: 'Daily record' })).toBeVisible();
   await page.getByTestId(`admin-row-${entry.id}`).click();
   // On the phone the correction is a sheet over the day's rows.
@@ -41,6 +43,8 @@ test('the correction dialog closes with Escape, Cancel and the browser Back butt
   await api.install(context);
 
   await signIn(page, 'admin');
+  // The admin lands on the dashboard; the Daily record is one link away.
+  await page.getByRole('link', { name: 'Daily record' }).click();
   await expect(page.getByRole('heading', { name: 'Daily record' })).toBeVisible();
   const dialog = page.getByRole('dialog', { name: /^Correct entry · / });
   const row = page.getByTestId(`admin-row-${entry.id}`);

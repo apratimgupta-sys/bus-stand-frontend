@@ -26,7 +26,7 @@ npm test          # unit tests (Vitest)
 npm run test:e2e  # browser tests (Playwright)
 ```
 
-`npm run test:e2e` builds the app and serves it on port 4173 with a fake API origin (`e2e/mockApi.ts`, which also speaks the v2 sync, fees, passes, shifts and deposits), so it needs no backend. Playwright downloads its own Chromium by default. To use a local Chrome instead, set `PLAYWRIGHT_CHROME_PATH`, for example `PLAYWRIGHT_CHROME_PATH=/usr/bin/google-chrome npm run test:e2e`.
+`npm run test:e2e` builds the app and serves it on port 4173 (Ticket Entries on) and 4174 (off) with a fake API origin (`e2e/mockApi.ts`, which also speaks the v2 sync, fees, passes, shifts, deposits, the dashboard and the CSV export), so it needs no backend. The dashboard answers are computed from the passes the specs seed, so the CSV fee sum is checked against the Collection tile for real. Playwright downloads its own Chromium by default. To use a local Chrome instead, set `PLAYWRIGHT_CHROME_PATH`, for example `PLAYWRIGHT_CHROME_PATH=/usr/bin/google-chrome npm run test:e2e`.
 
 ## Build
 
@@ -60,7 +60,29 @@ The app has two modules, switched at the top of the home screen: **Ticket Entrie
 - **Admin Daily record:** a module switch, and a Shift summary for both modules: expected cash (tickets plus passes), the deposit, and the difference. The admin records a deposit per shift. If records change afterwards (a late offline upload, a correction), the shift shows "Changed since deposit" with the amount, so the difference never moves silently.
 - **Fee differs:** a pass whose fee is not the fee list's fee for its date carries a "Fee differs" flag, and the admin's pass list can show only those. The admin corrects passes (type, registration, fee, void) with a reason. Manage has a Vehicles tab.
 
-**Backend requirement.** This needs the backend with the v2 sync (vehicles, passes, fee list, shifts) and the new admin endpoints: `GET /api/admin/passes`, `PUT /api/admin/passes/{id}`, `POST /api/admin/passes/{id}/void`, `GET /api/admin/passes/{id}/audit`, `GET /api/admin/vehicles`, `PUT /api/admin/vehicles/{id}`, `GET /api/admin/shifts`, `POST /api/admin/deposits` and `PUT /api/admin/deposits/{id}`, plus `GET /api/fees` and `POST /api/fees/changes` for both roles. See `../backend/docs/sync-contract.md`, section 7. Deploy that backend before this web app.
+**Backend requirement.** This needs the backend with the v2 sync (vehicles, passes, fee list, shifts) and the new admin endpoints: `GET /api/admin/passes`, `PUT /api/admin/passes/{id}`, `POST /api/admin/passes/{id}/void`, `GET /api/admin/passes/{id}/audit`, `GET /api/admin/vehicles`, `PUT /api/admin/vehicles/{id}`, `GET /api/admin/shifts`, `POST /api/admin/deposits` and `PUT /api/admin/deposits/{id}`, plus `GET /api/fees` and `POST /api/fees/changes` for both roles. The admin dashboard also needs `GET /api/admin/dashboard` and `GET /api/admin/passes/export`, and the API must expose `Content-Disposition` to the web origin (it does; the CSV file name comes from it). See `../backend/docs/sync-contract.md`, section 7. Deploy that backend before this web app.
+
+## Admin dashboard
+
+`/admin/dashboard` is the admin's home screen (`/admin` redirects to it). The Daily record is one link away in the header, and clicking a day or a shift on the dashboard opens it. It needs the internet; nothing is queued.
+
+- **Period:** Today, Yesterday, Last 7 days (the default), Last 30 days, This month, Last month, or a custom from-to. The latest date is today (IST), the earliest is 1 Jan 2020, and a range is at most 366 days. The figures are compared with the previous period of the same length, which ends the day before the range starts.
+- **Tiles:** Collection (fees of passes that are not voided), Passes, Deposited, and Short / excess (the sum of differences over the shifts that have a deposit), each with its change on the previous period. A note counts the shifts with nothing deposited yet.
+- **Charts and tables:** Collection over time (a bar per day, week or month, with passes as a line), By vehicle type, Busy hours (India time), Cash vs deposits, By officer, and Issues (voids and passes where the fee differs, latest 20). Each chart can be shown as a table. A day bar opens that day's Daily record, and a week or month bar narrows the range to it.
+- **Voided passes** are left out of every total and chart and are counted under Issues.
+- **Filters:** Vehicle type (several), Shift, and Officer (several). Vehicle type and Officer narrow the passes, so the tiles, charts and tables follow them. **Deposits belong to a shift, not to a type or an officer**, so Deposited, Short / excess and Cash vs deposits follow only the Shift filter. While a type or officer filter is on, the screen says "Deposits ignore type and officer filters". Clear resets the three filters and keeps the period.
+- **Link state:** the period and filters live in the address (`?range=7d`, or `from` and `to`, plus `type`, `shift` and `officer`), so Back, reload and a shared link keep them.
+- **Ticket Entries:** with `VITE_TICKET_ENTRIES` off, expected cash is passes only. With it on, Collection shows a Tickets figure and Deposited shows the Expected cash, as in the Daily record.
+- **Download CSV** saves the passes of the current period and filters as `passes_<from>_<to>.csv`. It opens in Excel (UTF-8 with a BOM). Voided passes are included, marked Voided, so the file's Active rows add up to the Collection tile. Columns: Date, Time (IST), Shift, Registration, Vehicle type, Fee (₹) with 2 decimals, Fee differs (Yes/No), Status (Active/Voided), Void reason, Officer, Pass ID. Rows run by date, then time.
+
+**Timing.** The server adds the figures up in the database. Measured on a 2-vCPU Postgres 16 with 2,000 passes a day, for a 366-day range with no filter:
+
+| History in the database | Response time |
+| --- | --- |
+| 1 year | about 420–460 ms |
+| 2 years (the previous year is full too) | about 650–740 ms |
+
+Shorter ranges are quicker: Today 17 ms, 7 days 21 ms, 30 days 64 ms, 182 days 272 ms. The target is under 500 ms. It holds for the first year, but **it is not met once about two years of history exist**, and Render's free plan will be slower than this machine. Nothing was measured on Render itself. If the year view feels slow, use a shorter range; see `../backend/README.md` for the numbers and what can be done.
 
 ## Environment variables
 

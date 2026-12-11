@@ -203,6 +203,8 @@ test('a pass that arrives after the deposit shows as "changed since deposit" on 
   api.seedPass({ at: new Date('2026-12-08T08:00:00Z') }); // 13:30 IST: Evening, to show the shifts are kept apart
 
   await signIn(page, 'admin');
+  // The admin lands on the dashboard; the Daily record is one link away.
+  await page.getByRole('link', { name: 'Daily record' }).click();
   await expect(page.getByRole('heading', { name: 'Daily record' })).toBeVisible();
   const morning = page.getByTestId('shift-morning');
   const evening = page.getByTestId('shift-evening');

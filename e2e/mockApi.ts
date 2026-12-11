@@ -126,6 +126,19 @@ export const TYPE_IDS = {
 const regKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 const nameKey = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 
+
+const addDaysIso = (iso: string, n: number): string => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const daysBetween = (from: string, to: string): number => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
+/** The start of the day, Monday-first week or month a date falls in (the backend's bucket starts). */
+function bucketStart(date: string, bucket: 'day' | 'week' | 'month'): string {
+  if (bucket === 'day') return date;
+  if (bucket === 'month') return `${date.slice(0, 8)}01`;
+  const dow = (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7; // Monday = 0
+  return addDaysIso(date, -dow);
+}
+/** IST wall clock of an instant: "HH:MM" and the hour. */
+const istClock = (d: Date): string => new Date(d.getTime() + 330 * 60_000).toISOString().slice(11, 16);
+
 /**
  * In-memory stand-in for the backend, following backend/docs/sync-contract.md (login/refresh/logout, push
  * results by id, pull with serverTime) and the admin endpoints of AdminController (day entries, edit, void,
@@ -188,6 +201,9 @@ export function createMockApi(opts: { now?: () => Date } = {}) {
     /** Every push body received, in order. */
     pushes: [] as PushBody[],
     pulls: 0,
+    /** Query strings of every dashboard and CSV export request, in order. */
+    dashboardRequests: [] as string[],
+    exportRequests: [] as string[],
     logins: [] as string[],
   };
   let auditId = 1;
@@ -496,10 +512,139 @@ export function createMockApi(opts: { now?: () => Date } = {}) {
     };
   }
 
+
+  /** Passes of a range under the dashboard filters (voided ones included), as the backend selects them. */
+  function filteredPasses(u: URL, from: string, to: string): Pass[] {
+    const types = u.searchParams.getAll('vehicleTypeId');
+    const officers = u.searchParams.getAll('officerId');
+    const shift = u.searchParams.get('shift');
+    return [...state.passes.values()].filter(
+      (p) =>
+        p.businessDate >= from &&
+        p.businessDate <= to &&
+        (types.length === 0 || types.includes(p.vehicleTypeId)) &&
+        (officers.length === 0 || officers.includes(p.officerId)) &&
+        (!shift || p.shift === shift),
+    );
+  }
+
+  /** The dashboard answer, computed from the passes, entries and deposits the mock holds (voided passes out of every total). */
+  function dashboard(u: URL) {
+    const from = u.searchParams.get('from')!;
+    const to = u.searchParams.get('to')!;
+    const days = daysBetween(from, to);
+    const bucket = days <= 31 ? 'day' : days <= 182 ? 'week' : 'month';
+    const prevTo = addDaysIso(from, -1);
+    const prevFrom = addDaysIso(prevTo, -(days - 1));
+    const shiftFilter = u.searchParams.get('shift');
+
+    const kpis = (f: string, t: string) => {
+      const live = filteredPasses(u, f, t).filter((p) => !p.isVoided);
+      const rows = [];
+      for (let d = f; d <= t; d = addDaysIso(d, 1)) for (const sh of ['morning', 'evening'] as const) if (!shiftFilter || shiftFilter === sh) rows.push({ date: d, ...shiftRow(d, sh) });
+      const withDeposit = rows.filter((r) => r.deposit);
+      return {
+        rows,
+        live,
+        kpis: {
+          collectionPaise: live.reduce((n, p) => n + p.feePaise, 0),
+          passes: live.length,
+          depositedPaise: withDeposit.reduce((n, r) => n + r.deposit!.amountPaise, 0),
+          expectedPaise: rows.reduce((n, r) => n + r.expectedPaise, 0),
+          differencePaise: withDeposit.reduce((n, r) => n + r.differencePaise!, 0),
+          shiftsNotDeposited: rows.filter((r) => !r.deposit && r.expectedPaise > 0).length,
+          voids: filteredPasses(u, f, t).filter((p) => p.isVoided).length,
+          feeDiffers: live.filter((p) => p.feeDiffers).length,
+          ticketsPaise: rows.reduce((n, r) => n + r.ticketsPaise, 0),
+        },
+      };
+    };
+    const cur = kpis(from, to);
+    const prev = kpis(prevFrom, prevTo);
+
+    const starts: string[] = [];
+    for (let d = bucketStart(from, bucket); d <= to; d = bucket === 'day' ? addDaysIso(d, 1) : bucket === 'week' ? addDaysIso(d, 7) : bucketStart(addDaysIso(d, 32), 'month')) starts.push(d);
+    const series = starts.map((start) => {
+      const inBucket = cur.live.filter((p) => bucketStart(p.businessDate, bucket) === start);
+      return { start, collectionPaise: inBucket.reduce((n, p) => n + p.feePaise, 0), passes: inBucket.length };
+    });
+
+    const group = (key: (p: Pass) => string, name: (p: Pass) => string, idField: 'vehicleTypeId' | 'officerId') =>
+      [...new Set(cur.live.map(key))]
+        .map((id) => {
+          const list = cur.live.filter((p) => key(p) === id);
+          return { [idField]: id, name: name(list[0]!), passes: list.length, collectionPaise: list.reduce((n, p) => n + p.feePaise, 0) };
+        })
+        .sort((a, b) => b.collectionPaise - a.collectionPaise || a.name.localeCompare(b.name));
+
+    const issues = filteredPasses(u, from, to)
+      .filter((p) => p.isVoided || p.feeDiffers)
+      .sort((a, b) => b.deviceCreatedAt.localeCompare(a.deviceCreatedAt))
+      .slice(0, 20)
+      .map((p) => ({
+        passId: p.id,
+        date: p.businessDate,
+        time: istClock(new Date(p.deviceCreatedAt)),
+        regNo: p.regNoSnapshot,
+        type: p.vehicleTypeNameSnapshot,
+        kind: p.isVoided ? 'void' : 'feeDiffers',
+        feePaise: p.feePaise,
+        officer: p.officerNameSnapshot,
+      }));
+
+    return {
+      from,
+      to,
+      bucket,
+      previous: { from: prevFrom, to: prevTo },
+      ticketsIncluded: false,
+      kpis: cur.kpis,
+      previousKpis: prev.kpis,
+      series,
+      byType: group((p) => p.vehicleTypeId, (p) => p.vehicleTypeNameSnapshot, 'vehicleTypeId'),
+      byHour: Array.from({ length: 24 }, (_, hour) => {
+        const list = cur.live.filter((p) => Number(istClock(new Date(p.deviceCreatedAt)).slice(0, 2)) === hour);
+        return { hour, passes: list.length, collectionPaise: list.reduce((n, p) => n + p.feePaise, 0) };
+      }),
+      byOfficer: group((p) => p.officerId, (p) => p.officerNameSnapshot, 'officerId'),
+      deposits: cur.rows
+        .map((r) => ({ date: r.date, shift: r.shift, expectedPaise: r.expectedPaise, depositedPaise: r.deposit?.amountPaise ?? null, differencePaise: r.differencePaise }))
+        .sort((a, b) => b.date.localeCompare(a.date) || (a.shift === b.shift ? 0 : a.shift === 'evening' ? -1 : 1)),
+      issues,
+    };
+  }
+
+  /** The CSV of the filtered passes (voided included), with the BOM, columns and ordering of the backend export. */
+  function passesCsv(u: URL): string {
+    const from = u.searchParams.get('from')!;
+    const to = u.searchParams.get('to')!;
+    const quote = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+    const rows = filteredPasses(u, from, to).sort((a, b) => a.businessDate.localeCompare(b.businessDate) || a.deviceCreatedAt.localeCompare(b.deviceCreatedAt) || a.id.localeCompare(b.id));
+    const lines = rows.map((p) =>
+      [
+        p.businessDate,
+        istClock(new Date(p.deviceCreatedAt)),
+        p.shift === 'morning' ? 'Morning' : 'Evening',
+        p.regNoSnapshot,
+        p.vehicleTypeNameSnapshot,
+        (p.feePaise / 100).toFixed(2),
+        p.feeDiffers ? 'Yes' : 'No',
+        p.isVoided ? 'Voided' : 'Active',
+        p.voidReason ?? '',
+        p.officerNameSnapshot,
+        p.id,
+      ]
+        .map(quote)
+        .join(','),
+    );
+    return `\uFEFF${['Date', 'Time (IST)', 'Shift', 'Registration', 'Vehicle type', 'Fee (₹)', 'Fee differs', 'Status', 'Void reason', 'Officer', 'Pass ID'].join(',')}\r\n${lines.map((l) => `${l}\r\n`).join('')}`;
+  }
+
   const cors = {
     'access-control-allow-origin': '*',
     'access-control-allow-headers': 'authorization, content-type, accept',
     'access-control-allow-methods': 'GET, POST, PUT, OPTIONS',
+    'access-control-expose-headers': 'Content-Disposition',
   };
   const json = (route: Route, status: number, body: unknown) =>
     route.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(body) });
@@ -643,6 +788,20 @@ export function createMockApi(opts: { now?: () => Date } = {}) {
       if (method === 'GET' && path === '/api/admin/audit') {
         const id = u.searchParams.get('entityId');
         return json(route, 200, state.audit.filter((a) => !id || a.entityId === id));
+      }
+      if (method === 'GET' && path === '/api/admin/dashboard') {
+        state.dashboardRequests.push(u.search);
+        return json(route, 200, dashboard(u));
+      }
+      if (method === 'GET' && path === '/api/admin/passes/export') {
+        state.exportRequests.push(u.search);
+        const name = `passes_${u.searchParams.get('from')}_${u.searchParams.get('to')}.csv`;
+        return void (await route.fulfill({
+          status: 200,
+          headers: { ...cors, 'content-disposition': `attachment; filename="${name}"` },
+          contentType: 'text/csv; charset=utf-8',
+          body: passesCsv(u),
+        }));
       }
       if (method === 'GET' && path === '/api/admin/passes') {
         const date = u.searchParams.get('date') ?? '';
