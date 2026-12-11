@@ -14,7 +14,7 @@ export function OfficersTable({ rows, dim }: { rows: DashboardResponse['byOffice
           {t('admin.dashboard.empty')}
         </p>
       ) : (
-        <div className="ds-table-wrap">
+        <div className="ds-table-wrap ds-table-wrap--scroll" tabIndex={0} role="region" aria-label={c('officersRows')}>
           <table className="ds-table ds-table--compact">
             <thead>
               <tr>
@@ -30,7 +30,11 @@ export function OfficersTable({ rows, dim }: { rows: DashboardResponse['byOffice
             <tbody>
               {rows.map((o) => (
                 <tr key={o.officerId}>
-                  <td>{o.name}</td>
+                  <td>
+                    <span className="ds-truncate" title={o.name}>
+                      {o.name}
+                    </span>
+                  </td>
                   <td className="ds-num-col">{formatCount(o.passes)}</td>
                   <td className="ds-num-col">{rupeesFull(o.collectionPaise)}</td>
                 </tr>

@@ -480,7 +480,8 @@
       },
       "tables": {
         "deposits": "Cash vs deposits",
-      "depositsRows": "Shifts, scrollable",
+        "depositsRows": "Shifts, scrollable",
+        "officersRows": "Officers, scrollable",
         "date": "Date",
         "shift": "Shift",
         "expected": "Expected",

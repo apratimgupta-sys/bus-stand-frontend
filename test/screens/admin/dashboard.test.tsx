@@ -86,6 +86,7 @@ afterEach(() => {
   delete (navigator as { onLine?: boolean }).onLine;
 });
 
+const tile = (label: string) => within(screen.getByText(label, { selector: '.ds-stat__label' }).closest('.ds-stat') as HTMLElement);
 const loaded = () => screen.findByText('₹48,250');
 const click = (el: HTMLElement) => fireEvent.click(el);
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
@@ -121,7 +122,7 @@ describe('dashboard: figures', () => {
     await loaded();
     expect(screen.getByText('410')).toBeInTheDocument();
     expect(screen.getByText('₹45,000')).toBeInTheDocument();
-    expect(screen.getByText('−₹1,500')).toBeInTheDocument();
+    expect(tile(d.tiles.difference).getByText('Short ₹1,500')).toBeInTheDocument(); // the Short / excess tile says which, in words
     expect(screen.getByLabelText('Up 12% on the previous period')).toHaveTextContent('▲12%');
     expect(screen.getByLabelText('Up 3.8% on the previous period')).toHaveTextContent('▲3.8%');
     // the previous Deposited and Short / excess are 0: nothing to compare
@@ -180,6 +181,72 @@ describe('dashboard: figures', () => {
     const card = within(screen.getByRole('region', { name: d.charts.byType }));
     click(card.getByRole('button', { name: en.chart.showTable }));
     expect(card.getByRole('row', { name: /Car/ })).toHaveTextContent('₹24,250');
+  });
+
+  it('Short / excess says excess or settled in words, and shows a change when the net is short against a non-zero previous period', async () => {
+    const kpis = (differencePaise: number) => ({ ...summary().kpis, differencePaise });
+    respond = () => HttpResponse.json(summary({ kpis: kpis(27_700) }));
+    const a = renderAdmin('/admin/dashboard');
+    await loaded();
+    expect(tile(d.tiles.difference).getByText('Excess ₹277')).toBeInTheDocument();
+    a.unmount();
+    respond = () => HttpResponse.json(summary({ kpis: kpis(0) }));
+    const b = renderAdmin('/admin/dashboard');
+    await loaded();
+    expect(tile(d.tiles.difference).getByText(d.tables.settled)).toBeInTheDocument();
+    b.unmount();
+    respond = () => HttpResponse.json(summary({ kpis: kpis(-150_000), previousKpis: { ...zero, differencePaise: -100_000 } }));
+    renderAdmin('/admin/dashboard');
+    await loaded();
+    expect(tile(d.tiles.difference).getByText('Short ₹1,500')).toBeInTheDocument();
+    expect(tile(d.tiles.difference).getByLabelText('Down 50% on the previous period')).toHaveTextContent('▼50%'); // -1,500 against -1,000: the shortfall grew, so the net fell
+  });
+
+  it('the time series and busy hours tables match their data', async () => {
+    renderAdmin('/admin/dashboard');
+    await loaded();
+    const time = within(screen.getByRole('region', { name: d.charts.time }));
+    click(time.getByRole('button', { name: en.chart.showTable }));
+    const row = time.getByRole('row', { name: /28 Nov/ });
+    expect(row).toHaveTextContent('₹7,200');
+    expect(row).toHaveTextContent('54');
+    expect(time.getAllByRole('row')).toHaveLength(8); // head and 7 days
+    const hours = within(screen.getByRole('region', { name: d.charts.byHour }));
+    click(hours.getByRole('button', { name: en.chart.showTable }));
+    expect(hours.getAllByRole('row')).toHaveLength(25);
+    expect(hours.getByRole('row', { name: /10:00 to 11:00/ })).toHaveTextContent('40');
+    expect(hours.getByRole('row', { name: /03:00 to 04:00/ })).toHaveTextContent('0');
+  });
+
+  it('wide tables scroll inside their card, long names are cut with the full name as a tooltip, and the range chips scroll on a phone', async () => {
+    respond = () => HttpResponse.json(summary({ byOfficer: [{ officerId: OFF.a, name: 'Rakesh Kumar Srivastava-Choudhary of the Western Counter', passes: 1, collectionPaise: 5000 }] }));
+    renderAdmin('/admin/dashboard');
+    await loaded();
+    for (const [name, label] of [[d.tables.deposits, d.tables.depositsRows], [d.tables.officers, d.tables.officersRows]]) {
+      const wrap = within(screen.getByRole('region', { name })).getByRole('region', { name: label });
+      expect(wrap).toHaveClass('ds-table-wrap--scroll');
+      expect(wrap).toHaveAttribute('tabindex', '0');
+    }
+    const long = screen.getByTitle('Rakesh Kumar Srivastava-Choudhary of the Western Counter');
+    expect(long).toHaveClass('ds-truncate');
+    expect(screen.getByRole('button', { name: d.range['7d'] }).parentElement).toHaveClass('ds-range__chips');
+  });
+
+  it('bucket buttons are off while the figures are loading, so a click cannot use the wrong range', async () => {
+    renderAdmin('/admin/dashboard');
+    await loaded();
+    expect(screen.getAllByRole('button', { name: /^28 Nov:/ })).toHaveLength(1);
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    respond = async () => {
+      await gate;
+      return HttpResponse.json(summary());
+    };
+    click(button(d.range['30d']));
+    await waitFor(() => expect(document.querySelector('.ds-chartcard--loading')).not.toBeNull());
+    expect(screen.queryByRole('button', { name: /^28 Nov:/ })).toBeNull();
+    release();
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /^28 Nov:/ })).toHaveLength(1));
   });
 });
 
@@ -272,7 +339,8 @@ describe('dashboard: range and filters', () => {
   it('says that deposits ignore the type and officer filters, but not for the shift filter', async () => {
     const view = renderAdmin(`/admin/dashboard?type=${VT.car}`);
     await loaded();
-    expect(screen.getAllByText(d.tiles.depositsIgnore)).toHaveLength(2);
+    expect(screen.getAllByText(d.tiles.depositsIgnore)).toHaveLength(3); // two tiles and the Cash vs deposits card
+    expect(within(screen.getByRole('region', { name: d.tables.deposits })).getByText(d.tiles.depositsIgnore)).toBeInTheDocument();
     view.unmount();
     renderAdmin('/admin/dashboard?shift=morning');
     await loaded();

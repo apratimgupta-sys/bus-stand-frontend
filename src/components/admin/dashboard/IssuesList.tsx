@@ -33,8 +33,12 @@ export function IssuesList({ issues, voids, feeDiffers, dim }: { issues: Dashboa
                     <Link to={passHref(i.passId, i.date)} className="ds-link">
                       <strong>{i.regNo}</strong>
                     </Link>
-                    <div className="ds-row__meta">{i.type}</div>
-                    <div className="ds-row__meta">{i.officer}</div>
+                    <div className="ds-row__meta ds-truncate" title={i.type}>
+                      {i.type}
+                    </div>
+                    <div className="ds-row__meta ds-truncate" title={i.officer}>
+                      {i.officer}
+                    </div>
                   </td>
                   <td className="ds-nowrap">
                     {dayMonth(i.date)}

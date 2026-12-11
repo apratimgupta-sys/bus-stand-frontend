@@ -17,10 +17,10 @@ function Difference({ row }: { row: Row }) {
 }
 
 /** Cash vs deposits: a row per shift of the range, newest first; the date opens that day in the Daily record. */
-export function DepositsTable({ rows, dim }: { rows: Row[]; dim: boolean }) {
+export function DepositsTable({ rows, dim, ignoresFilters }: { rows: Row[]; dim: boolean; ignoresFilters: boolean }) {
   const c = (k: string) => t(`admin.dashboard.tables.${k}`);
   return (
-    <TableCard title={c('deposits')} dim={dim}>
+    <TableCard title={c('deposits')} dim={dim} aside={ignoresFilters ? <span className="ds-section__meta">{t('admin.dashboard.tiles.depositsIgnore')}</span> : undefined}>
       {rows.length === 0 ? (
         <p className="ds-chartcard__empty" role="status">
           {c('noDeposits')}

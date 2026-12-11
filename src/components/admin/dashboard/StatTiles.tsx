@@ -4,16 +4,23 @@ import { dayMonth, formatCount } from '@/core/display';
 import type { DashboardResponse } from '@/admin/dashboard/dashboardApi';
 import { pct, rupeesFull, type Direction } from '@/components/charts/format';
 
+/** Short, excess or settled, in words (the Deposits table says it the same way). */
+function difference(paise: number): string {
+  if (paise < 0) return t('admin.dashboard.tables.short', { amount: rupeesFull(-paise) });
+  if (paise > 0) return t('admin.dashboard.tables.excess', { amount: rupeesFull(paise) });
+  return t('admin.dashboard.tables.settled');
+}
+
 const GLYPH: Record<Direction, string> = { up: '▲', down: '▼', flat: '' };
 
 /** The change against the previous period: a glyph and a number, never colour alone ("—" when there is nothing to compare). */
 function Delta({ curr, prev }: { curr: number; prev: number | null }) {
-  const change = prev === null || curr < 0 || prev < 0 ? { text: '—', dir: 'flat' as const } : pct(curr, prev);
+  const change = prev === null ? { text: '—', dir: 'flat' as const } : pct(curr, prev);
   const figure = change.text.replace(/^[+−]/, '');
   const label =
     change.text === '—' ? t('admin.dashboard.tiles.none') : change.dir === 'flat' ? t('admin.dashboard.tiles.flat') : t(`admin.dashboard.tiles.${change.dir}`, { pct: figure });
   return (
-    <span className={`ds-stat__delta ds-stat__delta--${change.dir}`} aria-label={label}>
+    <span className={`ds-stat__delta ds-stat__delta--${change.dir}`} role="img" aria-label={label}>
       <span aria-hidden="true">{GLYPH[change.dir]}</span>
       <span aria-hidden="true">{figure}</span>
     </span>
@@ -87,7 +94,7 @@ export function StatTiles({ data, dim, depositsIgnoreFilters, tickets }: { data:
       />
       <Tile
         label={d('difference')}
-        value={rupeesFull(k.differencePaise)}
+        value={difference(k.differencePaise)}
         delta={<Delta curr={k.differencePaise} prev={prev(p.differencePaise)} />}
         notes={[...(k.shiftsNotDeposited > 0 ? [t('admin.dashboard.tiles.notDeposited', { count: k.shiftsNotDeposited })] : []), ...depositNote]}
       />

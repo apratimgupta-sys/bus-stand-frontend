@@ -52,7 +52,7 @@ function SkeletonCards() {
 }
 
 /** The charts and tables of one summary. Colour follows the vehicle type (its place in the fee list), not its rank in the range. */
-function Cards({ data, dim, typeOrder, onBucket }: { data: DashboardResponse; dim: boolean; typeOrder: string[]; onBucket: (index: number) => void }) {
+function Cards({ data, dim, typeOrder, depositsIgnore, onBucket }: { data: DashboardResponse; dim: boolean; typeOrder: string[]; depositsIgnore: boolean; onBucket?: (index: number) => void }) {
   const c = (k: string) => t(`admin.dashboard.charts.${k}`);
   const labels = data.series.map((s) => bucketLabel(s.start, data.bucket));
   const series = [
@@ -81,7 +81,7 @@ function Cards({ data, dim, typeOrder, onBucket }: { data: DashboardResponse; di
       )}
       {frame(false, card(c('byType'), <HBarTable data={types} valueLabel={c('collection')} />, <HBarChart data={types} valueLabel={c('collection')} />, types.length === 0))}
       {frame(false, card(c('byHour'), <HourTable data={hours} valueLabel={c('passes')} />, <HourChart data={hours} valueLabel={c('passes')} />, data.kpis.passes === 0))}
-      {frame(true, <DepositsTable rows={data.deposits} dim={dim} />)}
+      {frame(true, <DepositsTable rows={data.deposits} dim={dim} ignoresFilters={depositsIgnore} />)}
       {frame(false, <OfficersTable rows={data.byOfficer} dim={dim} />)}
       {frame(false, <IssuesList issues={data.issues} voids={data.kpis.voids} feeDiffers={data.kpis.feeDiffers} dim={dim} />)}
     </div>
@@ -163,7 +163,7 @@ function Dashboard() {
     return (
       <>
         <StatTiles data={shown} dim={dim} depositsIgnoreFilters={depositsIgnore} tickets={TICKET_ENTRIES_ENABLED} />
-        <Cards data={shown} dim={dim} typeOrder={types?.map((x) => x.id) ?? []} onBucket={openBucket} />
+        <Cards data={shown} dim={dim} typeOrder={types?.map((x) => x.id) ?? []} depositsIgnore={depositsIgnore} onBucket={dim ? undefined : openBucket} />
         {dim && (
           <p className="app-sr-only" role="status">
             {t('admin.dashboard.refreshing')}

@@ -179,6 +179,7 @@ a.ds-row:hover, button.ds-row:hover { background: var(--bg); }
 .ds-table tbody tr:hover td { background: var(--bg); }
 .ds-table .ds-num-col { text-align: right; white-space: nowrap; }
 .ds-table .ds-nowrap { white-space: nowrap; }
+.ds-table .ds-truncate { display: block; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Action column: as narrow as its buttons, at the right edge, so row actions line up. */
 .ds-table .ds-action-col { width: 1%; text-align: right; white-space: nowrap; }
 .ds-table tr.ds-row--selected td { background: var(--accent-soft); }
