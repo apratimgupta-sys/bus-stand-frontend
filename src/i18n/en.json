@@ -489,6 +489,20 @@
     },
     "changeBy": "Saved as {{name}}, on duty."
   },
+  "chart": {
+    "showTable": "Show as table",
+    "showChart": "Show as chart",
+    "empty": "No passes in this range",
+    "category": "Category",
+    "period": "Period",
+    "hour": "Hour",
+    "hourRange": "{{from}} to {{to}}",
+    "mark": "{{label}}: {{values}}",
+    "valueName": "{{value}} {{name}}",
+    "summaryTime": "{{name}}, {{from}} to {{to}}. Highest {{maxLabel}}, {{max}}; lowest {{minLabel}}, {{min}}.",
+    "summaryList": "{{name}}: {{list}}.",
+    "summaryHour": "{{name}} by hour of day. Busiest {{maxLabel}}, {{max}}."
+  },
   "dialog": {
     "close": "Close"
   }
