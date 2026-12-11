@@ -12,10 +12,10 @@ export const entryHref = (id: string, date: string): string => `/admin/entry/${i
 /** VOIDED, EDITED and CHECK CLOCK marks. Words, not colour alone. */
 export function EntryFlags({ entry }: { entry: AdminEntry }) {
   return (
-    <span className="app-chips">
-      {entry.isVoided && <span className="app-flag app-flag--void">{t('admin.chipVoided')}</span>}
-      {wasEdited(entry) && <span className="app-flag app-flag--edited">{t('admin.chipEdited')}</span>}
-      {entry.clockSuspect && <span className="app-flag app-flag--clock">{t('admin.chipClock')}</span>}
+    <span className="ds-flags">
+      {entry.isVoided && <span className="ds-flag ds-flag--neutral">{t('admin.chipVoided')}</span>}
+      {wasEdited(entry) && <span className="ds-flag ds-flag--accent">{t('admin.chipEdited')}</span>}
+      {entry.clockSuspect && <span className="ds-flag ds-flag--warn">{t('admin.chipClock')}</span>}
     </span>
   );
 }
@@ -24,8 +24,8 @@ export function EntryFlags({ entry }: { entry: AdminEntry }) {
 export function AdminEntryList({ entries, date }: { entries: AdminEntry[]; date: string }) {
   if (entries.length === 0) {
     return (
-      <div className="ds-card app-empty">
-        <p className="ds-field__hint">{t('admin.emptyDay')}</p>
+      <div className="ds-empty">
+        <p className="ds-empty__body">{t('admin.emptyDay')}</p>
       </div>
     );
   }
@@ -40,7 +40,7 @@ export function AdminEntryList({ entries, date }: { entries: AdminEntry[]; date:
               {t('admin.rowLine', { officer: e.officerNameSnapshot, tickets: t('counter.ticketsCount', { count: e.tickets }) })}
             </span>
           </span>
-          <span className="app-rowend">
+          <span className="ds-row__end">
             <span className="ds-row__figure">{formatPaise(e.amountPaise)}</span>
             <EntryFlags entry={e} />
           </span>

@@ -38,7 +38,7 @@ function ShiftCard({ row, date, today, onChanged }: { row: ShiftRow; date: strin
   const [notice, setNotice] = useState<string | null>(null);
   const changed = row.changedSinceDepositPaise;
   return (
-    <section className="app-stack app-stack--tight" data-testid={`shift-${row.shift}`}>
+    <section className="ds-shifts__item" data-testid={`shift-${row.shift}`}>
       <div className="ds-shift">
         <div className="ds-shift__head">
           <h3 className="ds-shift__title">{t(`pass.${row.shift}`)}</h3>
@@ -75,6 +75,7 @@ function ShiftCard({ row, date, today, onChanged }: { row: ShiftRow; date: strin
         <Difference row={row} />
         {changed !== null && changed !== 0 && <p className="ds-shift__changed">{t('admin.shift.changed', { amount: signed(changed) })}</p>}
       </div>
+      <div className="ds-shifts__action">
       {notice && (
         <p className="ds-field__hint" role="status">
           {notice}
@@ -102,6 +103,7 @@ function ShiftCard({ row, date, today, onChanged }: { row: ShiftRow; date: strin
           {t(row.deposit ? 'admin.shift.correct' : 'admin.shift.record')}
         </button>
       )}
+      </div>
     </section>
   );
 }
@@ -119,14 +121,16 @@ export function ShiftSummary({ date, today, version = 0 }: { date: string; today
     refresh();
   }, [version, refresh]);
   return (
-    <section className="app-stack app-stack--tight" aria-labelledby="shift-summary-title">
-      <h2 id="shift-summary-title" className="app-sectiontitle">
-        {t('admin.shift.title')}
-      </h2>
+    <section className="ds-section" aria-labelledby="shift-summary-title">
+      <div className="ds-section__head">
+        <h2 id="shift-summary-title" className="ds-section__title">
+          {t('admin.shift.title')}
+        </h2>
+      </div>
       {state.status === 'loading' && (
-        <p className="ds-field__hint app-empty" role="status">
-          {t('admin.loading')}
-        </p>
+        <div className="ds-empty ds-empty--plain" role="status">
+          <p className="ds-empty__body">{t('admin.loading')}</p>
+        </div>
       )}
       {state.status === 'failed' && (
         // Its own words: the day's list beside it already says "needs internet", once.
@@ -139,7 +143,7 @@ export function ShiftSummary({ date, today, version = 0 }: { date: string; today
         </div>
       )}
       {state.status === 'ready' && (
-        <div className="app-shifts">
+        <div className="ds-shifts">
           {state.data.shifts.map((row) => (
             <ShiftCard key={`${state.data.date}-${row.shift}`} row={row} date={state.data.date} today={today} onChanged={refresh} />
           ))}

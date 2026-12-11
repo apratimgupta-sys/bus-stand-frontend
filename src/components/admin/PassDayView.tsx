@@ -24,33 +24,49 @@ export function PassDayView({ selectedId, side }: { selectedId?: string; side?: 
   const load = useCallback(() => repo.passDay(date, only), [repo, date, only]);
   const { state, reload, refresh } = useAdminLoad(load);
   const filterId = useId();
+  const titleId = useId();
 
   return (
     <DayShell module="pass" extra={only ? '&feeDiffers=true' : ''}>
-      <label htmlFor={filterId} className="app-check">
-        <input
-          id={filterId}
-          type="checkbox"
-          checked={only}
-          onChange={(e) => void navigate(dayPath('pass', date, e.target.checked ? '&feeDiffers=true' : ''), { replace: true })}
-        />
-        <span className="ds-label">{t('admin.pass.feeDiffersOnly')}</span>
-      </label>
-      <LoadGate state={state} onRetry={reload}>
-        {(day) =>
-          desktop ? (
-            <div className={side ? 'app-split' : undefined}>
-              <AdminPassTable passes={day.passes} totals={day.totals} date={date} filtered={only} selectedId={selectedId} />
-              {side && <aside className="app-split__side app-stack" aria-label={t('admin.pass.title')}>{side(day, refresh)}</aside>}
-            </div>
-          ) : (
-            <>
-              <PassTotals totals={day.totals} />
-              <AdminPassList passes={day.passes} date={date} filtered={only} />
-            </>
-          )
-        }
-      </LoadGate>
+      <section className="ds-section" aria-labelledby={titleId}>
+        <div className="ds-section__head">
+          <h2 id={titleId} className="ds-section__title">
+            {t('admin.pass.listTitle')}
+          </h2>
+          <div className="ds-toolbar">
+            <label htmlFor={filterId} className="ds-check">
+              <input
+                id={filterId}
+                type="checkbox"
+                checked={only}
+                onChange={(e) => void navigate(dayPath('pass', date, e.target.checked ? '&feeDiffers=true' : ''), { replace: true })}
+              />
+              <span>{t('admin.pass.feeDiffersOnly')}</span>
+            </label>
+          </div>
+        </div>
+        <LoadGate state={state} onRetry={reload}>
+          {(day) =>
+            desktop ? (
+              side ? (
+                <div className="ds-split">
+                  <AdminPassTable passes={day.passes} totals={day.totals} date={date} filtered={only} selectedId={selectedId} compact />
+                  <aside className="ds-split__side ds-stack" aria-label={t('admin.pass.title')}>
+                    {side(day, refresh)}
+                  </aside>
+                </div>
+              ) : (
+                <AdminPassTable passes={day.passes} totals={day.totals} date={date} filtered={only} selectedId={selectedId} />
+              )
+            ) : (
+              <>
+                <PassTotals totals={day.totals} />
+                <AdminPassList passes={day.passes} date={date} filtered={only} />
+              </>
+            )
+          }
+        </LoadGate>
+      </section>
     </DayShell>
   );
 }

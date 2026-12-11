@@ -31,6 +31,8 @@
 .ds-iconbtn { width: var(--target-min); height: var(--target-min); display: inline-flex; align-items: center; justify-content: center;
   border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink); cursor: pointer; }
 .ds-iconbtn--on-dark { background: var(--admin-raised); color: var(--on-accent); }
+.ds-iconbtn--on-dark:focus-visible, .ds-btn--on-dark:focus-visible { outline-color: var(--on-accent); }
+.ds-iconbtn[disabled], .ds-iconbtn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 /* Link: navigation only. Also safe on a <button>: the browser's button chrome is reset. */
 .ds-link { appearance: none; -webkit-appearance: none; background: none; border: 0; padding: 0; margin: 0; font: inherit; text-align: inherit;
   color: var(--accent); font-weight: 600; text-decoration: none; cursor: pointer; }
@@ -50,6 +52,8 @@
 .ds-field__error { margin: 0; font: 400 13px/18px var(--font-sans); color: var(--danger); }
 .ds-field__hint { margin: 0; font: 400 13px/18px var(--font-sans); color: var(--muted); }
 .ds-fields-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+/* Paired fields share one height, so a figure input and a plain one line up. */
+.ds-fields-2 .ds-input:not(.ds-textarea) { height: var(--control-lg); }
 
 /* Card */
 .ds-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl); }
@@ -111,6 +115,13 @@ a.ds-row:hover, button.ds-row:hover { background: var(--bg); }
 .ds-row__figure { font: 600 15px/22px var(--font-sans); font-variant-numeric: tabular-nums; }
 .ds-row--void .ds-row__title, .ds-row--void .ds-row__figure { text-decoration: line-through; color: var(--muted); }
 .ds-row--action { color: var(--accent); font-weight: 600; min-height: var(--control-md); }
+/* Row end: figure over its flags. Row actions: small buttons of one width, so they line up row to row. */
+.ds-row__end { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-1); }
+.ds-row__actions { flex: none; margin-left: auto; display: flex; gap: var(--space-2); }
+.ds-row__actions > .ds-btn { min-width: calc(var(--target-min) * 2.5); }
+/* A row with actions that wraps them under the title when the screen is too narrow for both. */
+.ds-row--wrap { flex-wrap: wrap; row-gap: var(--space-2); padding-block: var(--space-2-5); }
+.ds-row--wrap .ds-row__main { flex: 1 1 calc(var(--form-max) / 3); }
 
 /* Banner */
 .ds-banner { display: flex; gap: var(--space-2-5); align-items: flex-start; border-radius: var(--radius-lg); padding: var(--space-3-5);
@@ -132,7 +143,17 @@ a.ds-row:hover, button.ds-row:hover { background: var(--bg); }
 .ds-header__sub { font: 400 13px/18px var(--font-sans); color: var(--muted); }
 .ds-header--admin { background: var(--admin-header); color: var(--on-accent); border-bottom: 0; padding: 18px var(--space-5) var(--space-4); gap: var(--space-3-5); }
 .ds-header--admin .ds-overline { color: var(--admin-sub); letter-spacing: .06em; }
-.ds-header__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.ds-header__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+/* Header parts: back + titles on the left, actions on the right; on a narrow screen the actions wrap under the title. */
+.ds-header__main { display: flex; align-items: center; gap: var(--space-1-5); min-width: 0; }
+.ds-header__titles { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ds-header__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.ds-header--admin .ds-header__sub { color: var(--admin-sub); }
+/* Admin date control: previous day, the date, next day */
+.ds-header__date { display: flex; align-items: center; gap: var(--space-2); }
+.ds-header__date-label { flex: 1; min-height: var(--target-min); display: flex; align-items: center; justify-content: center;
+  border-radius: var(--radius-md); background: var(--admin-raised); font: 600 16px/24px var(--font-sans); }
+@media (min-width: 960px) { .ds-header__date { max-width: var(--form-max); } }
 
 /* Detail list */
 .ds-dl { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-2xl); padding: var(--space-1) 18px; }
@@ -149,7 +170,13 @@ a.ds-row:hover, button.ds-row:hover { background: var(--bg); }
 .ds-table td { padding: var(--space-3) var(--space-3-5); border-bottom: 1px solid var(--divider); vertical-align: middle; }
 .ds-table tr:last-child td { border-bottom: 0; }
 .ds-table tbody tr:hover td { background: var(--bg); }
-.ds-table .ds-num-col { text-align: right; }
+.ds-table .ds-num-col { text-align: right; white-space: nowrap; }
+.ds-table .ds-nowrap { white-space: nowrap; }
+/* Action column: as narrow as its buttons, at the right edge, so row actions line up. */
+.ds-table .ds-action-col { width: 1%; text-align: right; white-space: nowrap; }
+.ds-table tr.ds-row--selected td { background: var(--accent-soft); }
+/* Compact: tighter cells for a table that shares the width with a side panel (Split). */
+.ds-table--compact th, .ds-table--compact td { padding-inline: var(--space-2-5); }
 .ds-table tr.ds-row--void td { color: var(--muted); }
 .ds-table tr.ds-row--void td.ds-strike { text-decoration: line-through; }
 .ds-table tfoot td { font-weight: 700; border-top: 1px solid var(--border); border-bottom: 0; }
@@ -163,6 +190,8 @@ a.ds-row:hover, button.ds-row:hover { background: var(--bg); }
 .ds-dialog__actions { display: flex; gap: var(--space-3); justify-content: flex-end; flex-wrap: wrap; }
 .ds-sheet { align-self: flex-end; border-radius: var(--radius-2xl) var(--radius-2xl) 0 0; max-width: none; }
 @media (min-width: 960px) { .ds-sheet { align-self: center; border-radius: var(--radius-2xl); max-width: var(--form-max); } }
+/* On the phone a sheet's actions share the width; when they wrap, each takes a full row. */
+@media (max-width: 959.98px) { .ds-sheet .ds-dialog__actions > * { flex: 1 1 auto; } }
 
 /* Shift summary: one card per shift, expected / deposited / difference */
 .ds-shift { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: var(--space-3-5) var(--space-4);
@@ -180,6 +209,11 @@ a.ds-row:hover, button.ds-row:hover { background: var(--bg); }
 .ds-shift__diff--danger { color: var(--danger); }
 .ds-shift__diff--warn { color: var(--warn); }
 .ds-shift__diff--neutral { color: var(--muted); }
+/* Shift cards side by side from 960px: each item is a card and its action; cards share one height, actions line up. */
+.ds-shifts { display: grid; gap: var(--space-4) var(--space-3); }
+.ds-shifts__item { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: var(--space-2); min-width: 0; }
+.ds-shifts__action { display: flex; flex-direction: column; gap: var(--space-2); }
+@media (min-width: 960px) { .ds-shifts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .ds-shift__changed { margin: 0; padding: var(--space-1-5) var(--space-2-5); border-radius: var(--radius-md); background: var(--warn-soft); color: var(--warn-ink);
   font: 600 13px/18px var(--font-sans); font-variant-numeric: tabular-nums; }
 
@@ -191,7 +225,11 @@ a.ds-row:hover, button.ds-row:hover { background: var(--bg); }
 .ds-fees__name { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1-5) var(--space-2); }
 .ds-fees__type { font-weight: 600; }
 .ds-fees__item--off .ds-fees__type, .ds-fees__item--off .ds-fees__fee { color: var(--muted); }
-.ds-fees__fee { font: 700 15px/22px var(--font-sans); font-variant-numeric: tabular-nums; }
+.ds-fees__fee { font: 700 15px/22px var(--font-sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ds-fees__main { min-width: 0; }
+/* Fee and row action at the right; the buttons share one width so fees and buttons line up row to row. */
+.ds-fees__end { flex: none; display: flex; align-items: center; gap: var(--space-3); }
+.ds-fees__end > .ds-btn { min-width: calc(var(--target-min) * 2.5); }
 .ds-fees__upcoming { display: block; margin-top: 2px; font: 400 13px/18px var(--font-sans); color: var(--warn-ink); }
 .ds-fees__history { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }
 .ds-fees__history li { display: grid; grid-template-columns: auto auto 1fr; gap: var(--space-1) var(--space-3); align-items: baseline;
@@ -204,3 +242,63 @@ a.ds-row:hover, button.ds-row:hover { background: var(--bg); }
 .ds-flag { display: inline-flex; align-items: center; padding: 2px var(--space-1-5); border-radius: var(--radius-sm); font: 600 12px/16px var(--font-sans); white-space: nowrap; }
 .ds-flag--warn { background: var(--warn-soft); color: var(--warn); }
 .ds-flag--neutral { background: var(--neutral-soft); color: var(--ink-2); }
+.ds-flag--danger { background: var(--danger-soft); color: var(--danger-ink); }
+.ds-flag--accent { background: var(--accent-soft); color: var(--accent); }
+.ds-flags { display: inline-flex; flex-wrap: wrap; gap: var(--space-1-5); }
+
+/* ------------------------------------------------------------------------------------------------
+   Layout primitives (web). Page, Section, Toolbar, Stack, Split, EmptyState.
+   ------------------------------------------------------------------------------------------------ */
+
+/* Page: header and body share one container, so their edges line up at every width. */
+.ds-page { min-height: 100dvh; display: flex; flex-direction: column; }
+.ds-container { --ds-gutter: var(--space-4); width: 100%; max-width: calc(var(--content-max) + var(--ds-gutter) * 2);
+  margin-inline: auto; padding-inline: var(--ds-gutter); }
+.ds-page > .ds-header { padding-inline: 0; }
+.ds-page__body { flex: 1; display: flex; flex-direction: column; gap: var(--space-6); padding-top: var(--space-4); padding-bottom: var(--space-8); }
+/* Narrow page (Manage, Settings, a correction): the body keeps the page's left edge and runs 1.5 × form-max wide. */
+.ds-page__body--narrow > * { width: 100%; max-width: calc(var(--form-max) * 1.5); }
+.ds-measure { width: 100%; max-width: var(--form-max); }
+@media (min-width: 960px) {
+  .ds-container { --ds-gutter: var(--space-6); }
+  .ds-page__body { padding-top: var(--space-6); padding-bottom: var(--space-10); }
+}
+
+/* Section: a titled block of the page, with its controls on the right of the title. */
+.ds-section { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.ds-section__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.ds-section__title { margin: 0; font: 700 17px/24px var(--font-sans); color: var(--ink); }
+.ds-section__meta { font: 400 13px/18px var(--font-sans); color: var(--muted); }
+
+/* Toolbar: filters and controls in one row that wraps; ds-check is a checkbox with its words. */
+.ds-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.ds-toolbar__end { margin-left: auto; }
+.ds-check { display: inline-flex; align-items: center; gap: var(--space-2-5); min-height: var(--target-min); cursor: pointer;
+  font: 600 14px/20px var(--font-sans); color: var(--ink); }
+.ds-check input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--accent); cursor: pointer; }
+.ds-check input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+/* Stack (vertical rhythm), Cluster (things in a row that wrap), Actions (a form's buttons, equal shares). */
+.ds-stack { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.ds-stack--sm { gap: var(--space-2); }
+.ds-stack--lg { gap: var(--space-6); }
+.ds-stack:empty { display: none; }
+.ds-cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.ds-cluster--end { justify-content: flex-end; }
+.ds-actions { display: flex; flex-wrap: wrap; gap: var(--space-2-5); }
+.ds-actions > * { flex: 1 1 0; min-width: max-content; }
+
+/* Split: main column and a side panel from 960px (the correction beside the table); one column below. */
+.ds-split { display: grid; gap: var(--space-4); align-items: start; }
+@media (min-width: 960px) {
+  .ds-split { grid-template-columns: minmax(0, 1fr) calc(var(--form-max) - var(--space-10)); }
+  .ds-split--even { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+  .ds-split__side { position: sticky; top: var(--space-4); }
+}
+
+/* Empty state: nothing to show, said in words, where the list would be. */
+.ds-empty { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-8) var(--space-4); text-align: center;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl); }
+.ds-empty--plain { background: transparent; border: 0; padding: var(--space-6) var(--space-4); }
+.ds-empty__title { margin: 0; font: 600 15px/22px var(--font-sans); color: var(--ink); }
+.ds-empty__body { margin: 0; font: 400 14px/20px var(--font-sans); color: var(--muted); }

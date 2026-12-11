@@ -1,7 +1,7 @@
 import { t } from 'i18next';
 import { useCallback } from 'react';
 import { Link, useParams } from 'react-router';
-import { AdminHeader } from '@/components/admin/AdminHeader';
+import { AdminPage } from '@/components/admin/AdminPage';
 import { AdminNotices } from '@/components/admin/AdminNotices';
 import { DayView } from '@/components/admin/DayView';
 import { EntryEditor } from '@/components/admin/EntryEditor';
@@ -19,6 +19,13 @@ const pick = (r: AdminResult<DayRecord>, id: string): AdminResult<AdminEntry> =>
   return entry ? { ok: true, value: entry } : { ok: false, failure: 'notFound' };
 };
 
+/** Nothing to correct: the record is not in that day's list. */
+const NotFound = ({ text }: { text: string }) => (
+  <div className="ds-empty">
+    <p className="ds-empty__body">{text}</p>
+  </div>
+);
+
 /** Phone: its own screen. Desktop: the day's table with the correction panel beside it. */
 export default function CorrectEntryScreen() {
   return useDesktop() ? <BesideTable /> : <OwnScreen />;
@@ -34,13 +41,13 @@ function BesideTable() {
         const entry = day.entries.find((e) => e.id === id);
         return (
           <>
-            <div className="app-header-row">
-              <h2 className="app-sectiontitle">{t('admin.entry.title')}</h2>
+            <div className="ds-section__head">
+              <h2 className="ds-section__title">{t('admin.entry.title')}</h2>
               <Link to={`/admin?date=${date}`} className="ds-btn ds-btn--secondary ds-btn--sm">
                 {t('admin.back')}
               </Link>
             </div>
-            {entry ? <EntryEditor entry={entry} date={date} onConflict={refresh} /> : <p className="ds-field__hint app-empty">{t('admin.entry.notFound')}</p>}
+            {entry ? <EntryEditor entry={entry} date={date} onConflict={refresh} /> : <NotFound text={t('admin.entry.notFound')} />}
           </>
         );
       }}
@@ -58,18 +65,21 @@ function OwnScreen() {
   const subtitle = entry ? t('admin.entry.subLine', { when: dayMonthTime(new Date(entry.deviceCreatedAt)), officer: entry.officerNameSnapshot }) : undefined;
 
   return (
-    <main className="ds-root app-screen">
-      <AdminHeader title={t('admin.entry.title')} subtitle={subtitle} backTo={`/admin?date=${date}`} />
-      <div className="app-wide app-body app-grow">
+    <AdminPage title={t('admin.entry.title')} subtitle={subtitle} backTo={`/admin?date=${date}`} width="narrow">
+      <div className="ds-stack">
         <AdminNotices />
-        {state.status === 'failed' && state.failure === 'notFound' ? (
-          <p className="ds-field__hint app-empty">{t('admin.entry.notFound')}</p>
-        ) : (
-          <LoadGate state={state} onRetry={reload}>
-            {(e) => <EntryEditor entry={e} date={date} onConflict={refresh} />}
-          </LoadGate>
-        )}
       </div>
-    </main>
+      {state.status === 'failed' && state.failure === 'notFound' ? (
+        <NotFound text={t('admin.entry.notFound')} />
+      ) : (
+        <LoadGate state={state} onRetry={reload}>
+          {(e) => (
+            <div className="ds-stack">
+              <EntryEditor entry={e} date={date} onConflict={refresh} />
+            </div>
+          )}
+        </LoadGate>
+      )}
+    </AdminPage>
   );
 }

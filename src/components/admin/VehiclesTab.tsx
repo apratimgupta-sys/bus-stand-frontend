@@ -49,7 +49,7 @@ function VehicleEditor({
 
   return (
     <form
-      className="app-editor app-stack"
+      className="app-editor ds-stack"
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
@@ -81,7 +81,7 @@ function VehicleEditor({
           {error ?? t('admin.manage.vehicleInvalid', { max: MAX_REG_NO })}
         </p>
       )}
-      <div className="app-editor__actions">
+      <div className="ds-cluster ds-cluster--end">
         <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={onCancel}>
           {t('admin.manage.cancel')}
         </button>
@@ -124,7 +124,9 @@ export function VehiclesTab() {
           <LoadGate state={types.state} onRetry={types.reload}>
             {(fees) =>
               list.length === 0 ? (
-                <p className="ds-field__hint app-empty">{t('admin.manage.noVehicles')}</p>
+                <div className="ds-empty">
+                  <p className="ds-empty__body">{t('admin.manage.noVehicles')}</p>
+                </div>
               ) : (
                 <ul className="ds-list app-plain">
                   {list.map((v) => (
@@ -139,15 +141,17 @@ export function VehiclesTab() {
                             })}
                           </span>
                         </span>
-                        <button
-                          type="button"
-                          className="ds-btn ds-btn--secondary ds-btn--sm"
-                          aria-expanded={editing === v.id}
-                          aria-label={`${t('admin.manage.edit')} ${v.regNo}`}
-                          onClick={() => setEditing(editing === v.id ? null : v.id)}
-                        >
-                          {t('admin.manage.edit')}
-                        </button>
+                        <span className="ds-row__actions">
+                          <button
+                            type="button"
+                            className="ds-btn ds-btn--secondary ds-btn--sm"
+                            aria-expanded={editing === v.id}
+                            aria-label={`${t('admin.manage.edit')} ${v.regNo}`}
+                            onClick={() => setEditing(editing === v.id ? null : v.id)}
+                          >
+                            {t('admin.manage.edit')}
+                          </button>
+                        </span>
                       </div>
                       {editing === v.id && (
                         <VehicleEditor

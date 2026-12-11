@@ -6,7 +6,8 @@ import { InstallBanner } from '@/components/InstallBanner';
 import { ModuleSwitch, type Module } from '@/components/ModuleSwitch';
 import { SignOutButton } from '@/components/SignOutButton';
 import { addDays } from '@/core/businessDate';
-import { AdminHeader, DateRow } from './AdminHeader';
+import { DateRow } from './AdminHeader';
+import { AdminPage } from './AdminPage';
 import { AdminNotices } from './AdminNotices';
 import { useAdminDate } from './adminDate';
 import { RejectedBanner } from './RejectedBanner';
@@ -31,32 +32,29 @@ export function DayShell({ module, extra = '', children }: { module: Module; ext
   const refreshShifts = useCallback(() => setShiftsVersion((n) => n + 1), []);
   const go = (d: string) => void navigate(dayPath(module, d, extra));
   return (
-    <main className="ds-root app-screen">
-      <AdminHeader
-        title={t('admin.dailyRecord')}
-        actions={
-          <>
-            <Link to="/settings" className="ds-btn ds-btn--on-dark ds-btn--sm">
-              {t('admin.settingsLink')}
-            </Link>
-            <Link to={TICKET_ENTRIES_ENABLED ? '/admin/manage/buses' : '/admin/manage/vehicles'} className="ds-btn ds-btn--on-dark ds-btn--sm">
-              {t('admin.manageButton')}
-            </Link>
-            <SignOutButton className="ds-btn--on-dark ds-btn--sm" />
-          </>
-        }
-      >
-        <DateRow date={date} isToday={date >= today} onPrev={() => go(addDays(date, -1))} onNext={() => go(addDays(date, 1))} />
-      </AdminHeader>
-
-      <div className="app-wide app-body app-grow">
-        {TICKET_ENTRIES_ENABLED && <ModuleSwitch current={module} to={{ entries: dayPath('entries', date), pass: dayPath('pass', date) }} />}
+    <AdminPage
+      title={t('admin.dailyRecord')}
+      actions={
+        <>
+          <Link to="/settings" className="ds-btn ds-btn--on-dark ds-btn--sm">
+            {t('admin.settingsLink')}
+          </Link>
+          <Link to={TICKET_ENTRIES_ENABLED ? '/admin/manage/buses' : '/admin/manage/vehicles'} className="ds-btn ds-btn--on-dark ds-btn--sm">
+            {t('admin.manageButton')}
+          </Link>
+          <SignOutButton className="ds-btn--on-dark ds-btn--sm" />
+        </>
+      }
+      header={<DateRow date={date} isToday={date >= today} onPrev={() => go(addDays(date, -1))} onNext={() => go(addDays(date, 1))} />}
+    >
+      {TICKET_ENTRIES_ENABLED && <ModuleSwitch current={module} to={{ entries: dayPath('entries', date), pass: dayPath('pass', date) }} />}
+      <div className="ds-stack">
         <InstallBanner />
         <AdminNotices />
         <RejectedBanner date={date} />
-        <ShiftSummary date={date} today={today} version={shiftsVersion} />
-        <RefreshShifts.Provider value={refreshShifts}>{children}</RefreshShifts.Provider>
       </div>
-    </main>
+      <ShiftSummary date={date} today={today} version={shiftsVersion} />
+      <RefreshShifts.Provider value={refreshShifts}>{children}</RefreshShifts.Provider>
+    </AdminPage>
   );
 }

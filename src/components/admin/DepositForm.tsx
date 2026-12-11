@@ -67,7 +67,7 @@ export function DepositForm({
 
   return (
     <form
-      className="ds-card ds-card--pad app-stack"
+      className="ds-card ds-card--pad ds-stack"
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
@@ -137,7 +137,7 @@ export function DepositForm({
           {error}
         </p>
       )}
-      <div className="app-actions">
+      <div className="ds-actions">
         <button type="button" className="ds-btn ds-btn--secondary" onClick={onCancel}>
           {t('admin.shift.cancel')}
         </button>

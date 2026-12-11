@@ -73,7 +73,7 @@ export function PassCorrectionForm({ pass, types, actions }: { pass: AdminPass; 
 
   return (
     <form
-      className="ds-card ds-card--pad app-stack"
+      className="ds-card ds-card--pad ds-stack"
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
@@ -81,9 +81,9 @@ export function PassCorrectionForm({ pass, types, actions }: { pass: AdminPass; 
       }}
     >
       {pass.feeDiffers && (
-        <p>
+        <div className="ds-flags">
           <span className="ds-flag ds-flag--warn">{t('pass.feeDiffers')}</span>
-        </p>
+        </div>
       )}
       <TypeRadios
         legend={t('admin.pass.typeLabel')}
@@ -167,7 +167,7 @@ export function PassCorrectionForm({ pass, types, actions }: { pass: AdminPass; 
         </p>
       )}
 
-      <div className="app-actions">
+      <div className="ds-actions">
         <button type="button" className="ds-btn ds-btn--danger" onClick={voidIt} disabled={!canVoid}>
           {t('admin.pass.voidPass')}
         </button>

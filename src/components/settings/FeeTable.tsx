@@ -47,7 +47,7 @@ export function FeeTable({
           const fee = feeFor(list.history, ty.id, today);
           return (
             <div key={ty.id} className={ty.isActive ? 'ds-fees__item' : 'ds-fees__item ds-fees__item--off'} data-testid={`fee-type-${ty.id}`}>
-              <span>
+              <span className="ds-fees__main">
                 <span className="ds-fees__name">
                   <span className="ds-fees__type">{ty.name}</span>
                   {!ty.isActive && <span className="ds-flag ds-flag--neutral">{t('settings.deactivated')}</span>}
@@ -58,7 +58,7 @@ export function FeeTable({
                   </span>
                 ))}
               </span>
-              <span className="app-inline">
+              <span className="ds-fees__end">
                 <span className="ds-fees__fee">{fee === null ? '' : formatPaise(fee)}</span>
                 <button
                   type="button"
@@ -75,7 +75,9 @@ export function FeeTable({
         })}
       </div>
       {changes.length === 0 ? (
-        <p className="ds-field__hint app-empty">{t('settings.historyEmpty')}</p>
+        <div className="ds-empty ds-empty--plain">
+          <p className="ds-empty__body">{t('settings.historyEmpty')}</p>
+        </div>
       ) : (
         <ul className="ds-fees__history" aria-label={t('settings.historyTitle')}>
           {newestChangeFirst(changes).map((r) => (

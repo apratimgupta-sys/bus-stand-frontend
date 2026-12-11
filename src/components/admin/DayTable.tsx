@@ -7,17 +7,17 @@ import type { DayRecord } from '@/repos/adminRepo';
 import { entryHref, EntryFlags } from './AdminEntryList';
 
 /** The Daily record from 960px: one row per entry, the day totals (voided left out) in the foot. */
-export function DayTable({ day, selectedId }: { day: DayRecord; selectedId?: string }) {
+export function DayTable({ day, selectedId, compact = false }: { day: DayRecord; selectedId?: string; compact?: boolean }) {
   if (day.entries.length === 0) {
     return (
-      <div className="ds-card app-empty">
-        <p className="ds-field__hint">{t('admin.emptyDay')}</p>
+      <div className="ds-empty">
+        <p className="ds-empty__body">{t('admin.emptyDay')}</p>
       </div>
     );
   }
   return (
     <div className="ds-table-wrap">
-      <table className="ds-table">
+      <table className={compact ? 'ds-table ds-table--compact' : 'ds-table'}>
         <caption className="app-sr-only">{t('admin.table.caption')}</caption>
         <thead>
           <tr>
@@ -32,7 +32,7 @@ export function DayTable({ day, selectedId }: { day: DayRecord; selectedId?: str
               {t('counter.colAmount')}
             </th>
             <th scope="col">{t('admin.table.flags')}</th>
-            <th scope="col">
+            <th scope="col" className="ds-action-col">
               <span className="app-sr-only">{t('admin.table.action')}</span>
             </th>
           </tr>
@@ -43,8 +43,8 @@ export function DayTable({ day, selectedId }: { day: DayRecord; selectedId?: str
             const struck = e.isVoided ? 'ds-strike' : undefined;
             return (
               <tr key={e.id} data-testid={`admin-row-${e.id}`} className={cls || undefined} aria-current={e.id === selectedId ? 'true' : undefined}>
-                <td>{istTime(e.deviceCreatedAt)}</td>
-                <td className={struck}>
+                <td className="ds-nowrap">{istTime(e.deviceCreatedAt)}</td>
+                <td className={struck ? `ds-nowrap ${struck}` : 'ds-nowrap'}>
                   <strong>{e.regNoSnapshot}</strong>
                 </td>
                 <td>
@@ -58,7 +58,7 @@ export function DayTable({ day, selectedId }: { day: DayRecord; selectedId?: str
                 <td>
                   <EntryFlags entry={e} />
                 </td>
-                <td>
+                <td className="ds-action-col">
                   <Link to={entryHref(e.id, day.date)} className="ds-btn ds-btn--secondary ds-btn--sm" aria-label={`${t('admin.table.correct')} ${e.regNoSnapshot}`}>
                     {t('admin.table.correct')}
                   </Link>

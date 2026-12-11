@@ -494,109 +494,14 @@ body,
 
 /* Admin screens ----------------------------------------------------------------------------------- */
 
-/* The admin column: the content width from 960px, the window below that. */
-.app-wide {
-  width: 100%;
-  max-width: var(--content-max);
-  margin-inline: auto;
-}
-.app-admin-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex: none;
-}
-.ds-header--admin .ds-header__sub {
-  color: var(--admin-sub);
-}
-.ds-header--admin .app-backbar {
-  min-width: 0;
-}
-.ds-iconbtn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.ds-iconbtn--on-dark:focus-visible {
-  outline: 2px solid var(--on-accent);
-  outline-offset: 2px;
-}
-.app-daterow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.app-daterow__label {
-  flex: 1;
-  min-height: var(--target-min);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-md);
-  background: var(--admin-raised);
-  font: 600 16px/24px var(--font-sans);
-}
-@media (min-width: 960px) {
-  .app-daterow {
-    max-width: 420px;
-  }
-}
+/* Layout comes from the design system's Page, Section, Toolbar, Stack, Split and EmptyState (bundle.css). */
+
+/* A banner with a Retry button: the words and the button on one centre line */
 .app-notice {
   align-items: center;
 }
 
-/* Entry rows and flags */
-.app-rowend {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--space-1);
-}
-.app-flag {
-  font: 700 11px/14px var(--font-sans);
-  border-radius: var(--radius-sm);
-  padding: 2px 6px;
-  white-space: nowrap;
-}
-.app-flag--void {
-  color: var(--ink-2);
-  background: var(--neutral-soft);
-}
-.app-flag--edited {
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-.app-flag--clock {
-  color: var(--warn-ink);
-  background: var(--warn-soft);
-}
-.app-flag--code {
-  color: var(--danger-ink);
-  background: var(--danger-soft);
-}
-.ds-table td .app-chips {
-  flex-wrap: wrap;
-}
-.ds-table tr.ds-row--selected td {
-  background: var(--accent-soft);
-}
-
-/* Desktop: the table with the correction beside it */
-.app-split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
-  gap: var(--space-4);
-  align-items: start;
-}
-.app-split__side {
-  position: sticky;
-  top: var(--space-4);
-}
-
 /* Correction form, history, pickers */
-.app-sectiontitle {
-  margin: 0;
-  font: 700 17px/24px var(--font-sans);
-}
 .app-picker {
   display: flex;
   align-items: center;
@@ -635,10 +540,6 @@ body,
 }
 
 /* Manage */
-.app-manage {
-  max-width: 720px;
-  width: 100%;
-}
 .app-plain {
   list-style: none;
   margin: 0;
@@ -661,11 +562,6 @@ body,
   padding: var(--space-3-5);
   background: var(--bg);
 }
-.app-editor__actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
 .app-switch {
   min-height: var(--target-min);
   display: flex;
@@ -685,29 +581,4 @@ body,
   display: flex;
   align-items: center;
   gap: var(--space-3);
-}
-
-/* Shift summary: one card per shift, side by side from 960px */
-.app-shifts {
-  display: grid;
-  gap: var(--space-3);
-}
-@media (min-width: 960px) {
-  .app-shifts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-/* A checkbox with its words beside it (the fee-differs filter) */
-.app-check {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2-5);
-  min-height: var(--control-md);
-}
-.app-check input {
-  width: 22px;
-  height: 22px;
-  flex: none;
-  accent-color: var(--accent);
 }

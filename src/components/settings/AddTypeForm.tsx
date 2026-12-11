@@ -45,7 +45,7 @@ export function AddTypeForm({
 
   return (
     <form
-      className="ds-card ds-card--pad app-stack"
+      className="ds-card ds-card--pad ds-stack"
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
@@ -106,7 +106,7 @@ export function AddTypeForm({
           {error}
         </p>
       )}
-      <div className="app-actions">
+      <div className="ds-actions">
         <button type="button" className="ds-btn ds-btn--secondary" onClick={onCancel}>
           {t('settings.cancel')}
         </button>

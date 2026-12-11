@@ -10,8 +10,8 @@ export const passHref = (id: string, date: string): string => `/admin/pass/${id}
 export function PassFlags({ pass }: { pass: AdminPass }) {
   if (!pass.feeDiffers && !pass.isVoided) return null;
   return (
-    <span className="app-chips">
-      {pass.isVoided && <span className="app-flag app-flag--void">{t('admin.pass.chipVoided')}</span>}
+    <span className="ds-flags">
+      {pass.isVoided && <span className="ds-flag ds-flag--neutral">{t('admin.pass.chipVoided')}</span>}
       {pass.feeDiffers && <span className="ds-flag ds-flag--warn">{t('pass.feeDiffers')}</span>}
     </span>
   );
@@ -19,8 +19,8 @@ export function PassFlags({ pass }: { pass: AdminPass }) {
 
 function Empty({ filtered }: { filtered: boolean }) {
   return (
-    <div className="ds-card app-empty">
-      <p className="ds-field__hint">{t(filtered ? 'admin.pass.feeDiffersEmpty' : 'admin.pass.emptyDay')}</p>
+    <div className="ds-empty">
+      <p className="ds-empty__body">{t(filtered ? 'admin.pass.feeDiffersEmpty' : 'admin.pass.emptyDay')}</p>
     </div>
   );
 }
@@ -37,7 +37,7 @@ export function AdminPassList({ passes, date, filtered }: { passes: AdminPass[];
             <span className="ds-row__title">{p.regNoSnapshot}</span>
             <span className="ds-row__meta">{t('admin.pass.rowLine', { type: p.vehicleTypeNameSnapshot, officer: p.officerNameSnapshot })}</span>
           </span>
-          <span className="app-rowend">
+          <span className="ds-row__end">
             <span className="ds-row__figure">{formatPaise(p.feePaise)}</span>
             <PassFlags pass={p} />
           </span>
@@ -54,18 +54,21 @@ export function AdminPassTable({
   date,
   filtered,
   selectedId,
+  compact = false,
 }: {
   passes: AdminPass[];
   totals: AdminPassTotals;
   date: string;
   filtered: boolean;
   selectedId?: string;
+  /** Beside the correction panel: tighter cells. */
+  compact?: boolean;
 }) {
   if (passes.length === 0) return <Empty filtered={filtered} />;
   const tt = (k: string) => t(`admin.pass.table.${k}`);
   return (
     <div className="ds-table-wrap">
-      <table className="ds-table">
+      <table className={compact ? 'ds-table ds-table--compact' : 'ds-table'}>
         <caption className="app-sr-only">{tt('caption')}</caption>
         <thead>
           <tr>
@@ -77,7 +80,7 @@ export function AdminPassTable({
               {tt('fee')}
             </th>
             <th scope="col">{tt('flags')}</th>
-            <th scope="col">
+            <th scope="col" className="ds-action-col">
               <span className="app-sr-only">{t('admin.table.action')}</span>
             </th>
           </tr>
@@ -88,8 +91,8 @@ export function AdminPassTable({
             const struck = p.isVoided ? 'ds-strike' : undefined;
             return (
               <tr key={p.id} data-testid={`admin-pass-${p.id}`} className={cls || undefined} aria-current={p.id === selectedId ? 'true' : undefined}>
-                <td>{istTime(p.deviceCreatedAt)}</td>
-                <td className={struck}>
+                <td className="ds-nowrap">{istTime(p.deviceCreatedAt)}</td>
+                <td className={struck ? `ds-nowrap ${struck}` : 'ds-nowrap'}>
                   <strong>{p.regNoSnapshot}</strong>
                 </td>
                 <td>{p.vehicleTypeNameSnapshot}</td>
@@ -98,7 +101,7 @@ export function AdminPassTable({
                 <td>
                   <PassFlags pass={p} />
                 </td>
-                <td>
+                <td className="ds-action-col">
                   <Link to={passHref(p.id, date)} className="ds-btn ds-btn--secondary ds-btn--sm" aria-label={`${t('admin.pass.correct')} ${p.regNoSnapshot}`}>
                     {t('admin.pass.correct')}
                   </Link>

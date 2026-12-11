@@ -34,10 +34,10 @@ function detailLine(item: RejectedItem): string {
 
 function Card({ item }: { item: RejectedItem }) {
   return (
-    <li className="ds-card ds-card--pad app-stack app-stack--tight" data-testid={`rejected-${item.id}`}>
-      <div className="app-header-row">
-        <span className="app-sectiontitle">{t(`admin.rejected.title${cap(item.kind)}${cap(item.op)}`, { defaultValue: t('admin.rejected.titleOther') })}</span>
-        <span className="app-flag app-flag--code">{item.code}</span>
+    <li className="ds-card ds-card--pad ds-stack ds-stack--sm" data-testid={`rejected-${item.id}`}>
+      <div className="ds-section__head">
+        <span className="ds-section__title">{t(`admin.rejected.title${cap(item.kind)}${cap(item.op)}`, { defaultValue: t('admin.rejected.titleOther') })}</span>
+        <span className="ds-flag ds-flag--danger">{item.code}</span>
       </div>
       <span>{detailLine(item)}</span>
       {item.kind === 'pass' && item.op === 'create' && <span className="ds-field__hint">{t('admin.rejected.passNotCounted')}</span>}
@@ -52,14 +52,16 @@ export function RejectedTab() {
   const load = useCallback(() => repo.rejectedItems(), [repo]);
   const { state, reload } = useAdminLoad(load);
   return (
-    <div className="app-stack">
+    <div className="ds-stack">
       <p className="app-banner-text">{t('admin.rejected.intro')}</p>
       <LoadGate state={state} onRetry={reload}>
         {(items) =>
           items.length === 0 ? (
-            <p className="ds-field__hint app-empty">{t('admin.rejected.empty')}</p>
+            <div className="ds-empty">
+              <p className="ds-empty__body">{t('admin.rejected.empty')}</p>
+            </div>
           ) : (
-            <ul className="app-plain app-stack">
+            <ul className="app-plain ds-stack">
               {items.map((i) => (
                 <Card key={i.id} item={i} />
               ))}

@@ -47,7 +47,7 @@ function BusEditor({ bus, onSaved, onCancel }: { bus: AdminBus; onSaved: (b: Adm
   const types = [BusType.Interstate, BusType.Intrastate];
   return (
     <form
-      className="app-editor app-stack"
+      className="app-editor ds-stack"
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
@@ -90,7 +90,7 @@ function BusEditor({ bus, onSaved, onCancel }: { bus: AdminBus; onSaved: (b: Adm
           {error}
         </p>
       )}
-      <div className="app-editor__actions">
+      <div className="ds-cluster ds-cluster--end">
         <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={onCancel}>
           {t('admin.manage.cancel')}
         </button>
@@ -113,7 +113,9 @@ export function BusesTab() {
     <LoadGate state={state} onRetry={reload}>
       {(buses) =>
         buses.length === 0 ? (
-          <p className="ds-field__hint app-empty">{t('admin.manage.noBuses')}</p>
+          <div className="ds-empty">
+            <p className="ds-empty__body">{t('admin.manage.noBuses')}</p>
+          </div>
         ) : (
           <ul className="ds-list app-plain">
             {buses.map((b) => (
@@ -125,15 +127,17 @@ export function BusesTab() {
                       {t('admin.manage.busLine', { type: busTypeLabel(b.busType), status: t(b.isActive ? 'admin.manage.active' : 'admin.manage.deactivated') })}
                     </span>
                   </span>
-                  <button
-                    type="button"
-                    className="ds-btn ds-btn--secondary ds-btn--sm"
-                    aria-expanded={editing === b.id}
-                    aria-label={`${t('admin.manage.edit')} ${b.regNo}`}
-                    onClick={() => setEditing(editing === b.id ? null : b.id)}
-                  >
-                    {t('admin.manage.edit')}
-                  </button>
+                  <span className="ds-row__actions">
+                    <button
+                      type="button"
+                      className="ds-btn ds-btn--secondary ds-btn--sm"
+                      aria-expanded={editing === b.id}
+                      aria-label={`${t('admin.manage.edit')} ${b.regNo}`}
+                      onClick={() => setEditing(editing === b.id ? null : b.id)}
+                    >
+                      {t('admin.manage.edit')}
+                    </button>
+                  </span>
                 </div>
                 {editing === b.id && (
                   <BusEditor

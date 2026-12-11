@@ -9,9 +9,9 @@ import { StartingNotice } from './StartingNotice';
 export function LoadGate<T>({ state, onRetry, children }: { state: Loaded<T>; onRetry: () => void; children: (data: T) => ReactNode }) {
   if (state.status === 'loading') {
     return (
-      <p className="ds-field__hint app-empty" role="status">
-        {t('admin.loading')}
-      </p>
+      <div className="ds-empty ds-empty--plain" role="status">
+        <p className="ds-empty__body">{t('admin.loading')}</p>
+      </div>
     );
   }
   if (state.status === 'failed') {

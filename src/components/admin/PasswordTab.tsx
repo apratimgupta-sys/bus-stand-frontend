@@ -57,14 +57,14 @@ export function PasswordTab() {
 
   return (
     <form
-      className="ds-card ds-card--pad app-stack"
+      className="ds-card ds-card--pad ds-stack ds-measure"
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
         if (!gate.blocked) review();
       }}
     >
-      <h2 className="app-sectiontitle">{t('admin.password.title')}</h2>
+      <h2 className="ds-section__title">{t('admin.password.title')}</h2>
       <p className="app-banner-text">{t('admin.password.note')}</p>
       <div className="ds-field">
         <label htmlFor={ids.password} className="ds-label">

@@ -9,6 +9,10 @@ import { describe, expect, it } from 'vitest';
  *    control families (derived from design/bundle.css, below), so the browser's grey button chrome can never
  *    show again.
  *  - src/styles/app.css has no hex or rgb() colours: colours come from tokens (var(--...)).
+ *  - Every ds- class a component puts in a className exists in bundle.css (no typos, no invented classes).
+ *  - Every admin screen renders inside the one admin layout (AdminPage: the design system's Page), and only
+ *    AdminPage / AdminHeader build the page frame; admin code uses the design system's layout classes, not the
+ *    retired app-* layout ones.
  *
  * Escape hatch for a genuine exception: put a comment containing `ds-compliance-ok: <reason>` on the line
  * right above the element, or inside its opening tag. The reason is required.
@@ -72,6 +76,49 @@ function controlsInSource(s: string, name: string): Control[] {
 
 const controlsIn = (file: string): Control[] => controlsInSource(readFileSync(file, 'utf8'), relative(WEB, file));
 
+/** The ds- class names written in className attributes (string or expression) of a source. */
+function dsClassesInSource(s: string): string[] {
+  const out: string[] = [];
+  for (const m of s.matchAll(/className=(?:"([^"]*)"|\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\})/g)) {
+    for (const c of (m[1] ?? m[2] ?? '').matchAll(/\bds-[a-z0-9]+(?:(?:__|--|[_-])[a-z0-9]+)*/g)) out.push(c[0]);
+  }
+  return out;
+}
+
+const bundleClasses = new Set([...BUNDLE.matchAll(/\.(ds-[a-z0-9_-]+)/g)].map((m) => m[1] as string));
+
+const ADMIN_DIRS = [join(SRC, 'components', 'admin'), join(SRC, 'screens', 'admin'), join(SRC, 'components', 'settings')];
+const adminFiles = (): string[] => ADMIN_DIRS.flatMap(tsxFiles);
+
+/** Layout classes the admin screens used before they moved to the design system's Page, Section, Stack, Split ... */
+const RETIRED_ADMIN_LAYOUT = [
+  'app-wide', 'app-body', 'app-screen', 'app-stack', 'app-empty', 'app-flag', 'app-check', 'app-sectiontitle',
+  'app-header-row', 'app-split', 'app-shifts', 'app-inline', 'app-actions', 'app-rowend', 'app-daterow', 'app-manage', 'app-admin-actions',
+];
+
+/**
+ * The components that render the admin page frame: AdminPage, and (to a fixed point) every admin component
+ * whose source renders one of them, e.g. DayShell, then DayView and PassDayView.
+ */
+function pageFrameComponents(): Set<string> {
+  const names = new Set(['AdminPage']);
+  const sources = adminFiles().map((f) => readFileSync(f, 'utf8'));
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const s of sources) {
+      if (![...names].some((n) => new RegExp(`<${n}[\\s>/]`).test(s))) continue;
+      for (const m of s.matchAll(/export (?:default )?function ([A-Z][A-Za-z0-9]*)/g)) {
+        const n = m[1] as string;
+        if (!names.has(n)) {
+          names.add(n);
+          grew = true;
+        }
+      }
+    }
+  }
+  return names;
+}
+
 describe('design-system compliance', () => {
   const families = controlFamilies(BUNDLE);
 
@@ -90,6 +137,35 @@ describe('design-system compliance', () => {
     const noComments = APP_CSS.replace(/\/\*[\s\S]*?\*\//g, '');
     const bad = [...noComments.matchAll(/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/g)].map((m) => m[0]);
     expect(bad).toEqual([]);
+  });
+
+  it('every ds- class in a className exists in bundle.css', () => {
+    const unknown = tsxFiles(SRC).flatMap((f) =>
+      dsClassesInSource(readFileSync(f, 'utf8'))
+        .filter((c) => !bundleClasses.has(c))
+        .map((c) => `${relative(WEB, f)}: ${c}`),
+    );
+    expect(unknown, 'Add the class to the design system (components/*, then copy bundle.css) or use an existing one').toEqual([]);
+  });
+
+  it('every admin screen renders inside AdminPage, and only AdminPage and AdminHeader build the page frame', () => {
+    const frame = pageFrameComponents();
+    for (const n of ['AdminPage', 'DayShell', 'DayView', 'PassDayView']) expect(frame.has(n), n).toBe(true);
+    const screens = [...tsxFiles(join(SRC, 'screens', 'admin')), join(SRC, 'screens', 'SettingsScreen.tsx')];
+    const outside = screens.filter((f) => ![...frame].some((n) => new RegExp(`<${n}[\\s>/]`).test(readFileSync(f, 'utf8'))));
+    expect(outside.map((f) => relative(WEB, f)), 'Render these inside <AdminPage> (components/admin/AdminPage.tsx)').toEqual([]);
+
+    const framers = tsxFiles(SRC).filter((f) => !/components[\\/]admin[\\/]Admin(Page|Header)\.tsx$/.test(f));
+    const ownFrame = framers.filter((f) => /ds-header--admin|ds-page__body|ds-page\b|ds-container\b/.test(dsClassesInSource(readFileSync(f, 'utf8')).join(' ')));
+    expect(ownFrame.map((f) => relative(WEB, f))).toEqual([]);
+  });
+
+  it('admin code uses the design-system layout classes, not the retired app-* layout ones', () => {
+    const used = adminFiles().flatMap((f) => {
+      const s = readFileSync(f, 'utf8');
+      return RETIRED_ADMIN_LAYOUT.filter((c) => new RegExp(`className=[^>]*\\b${c}\\b`).test(s)).map((c) => `${relative(WEB, f)}: ${c}`);
+    });
+    expect(used).toEqual([]);
   });
 
   it('the scanner flags a bare button and honours the escape hatch (self-check)', () => {

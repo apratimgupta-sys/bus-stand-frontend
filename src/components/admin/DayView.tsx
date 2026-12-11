@@ -1,5 +1,5 @@
 import { t } from 'i18next';
-import { useCallback, type ReactNode } from 'react';
+import { useCallback, useId, type ReactNode } from 'react';
 import { TotalsCard } from '@/components/TotalsCard';
 import type { DayRecord } from '@/repos/adminRepo';
 import { useAdminLoad, useAdminRepo } from '@/state/useAdmin';
@@ -20,24 +20,38 @@ export function DayView({ selectedId, side }: { selectedId?: string; side?: (day
   const repo = useAdminRepo();
   const load = useCallback(() => repo.dayRecord(date), [repo, date]);
   const { state, reload, refresh } = useAdminLoad(load);
+  const titleId = useId();
 
   return (
     <DayShell module="entries">
-      <LoadGate state={state} onRetry={reload}>
-        {(day) =>
-          desktop ? (
-            <div className={side ? 'app-split' : undefined}>
-              <DayTable day={day} selectedId={selectedId} />
-              {side && <aside className="app-split__side app-stack" aria-label={t('admin.entry.title')}>{side(day, refresh)}</aside>}
-            </div>
-          ) : (
-            <>
-              <TotalsCard view={day.totals} />
-              <AdminEntryList entries={day.entries} date={date} />
-            </>
-          )
-        }
-      </LoadGate>
+      <section className="ds-section" aria-labelledby={titleId}>
+        <div className="ds-section__head">
+          <h2 id={titleId} className="ds-section__title">
+            {t('admin.entriesTitle')}
+          </h2>
+        </div>
+        <LoadGate state={state} onRetry={reload}>
+          {(day) =>
+            desktop ? (
+              side ? (
+                <div className="ds-split">
+                  <DayTable day={day} selectedId={selectedId} compact />
+                  <aside className="ds-split__side ds-stack" aria-label={t('admin.entry.title')}>
+                    {side(day, refresh)}
+                  </aside>
+                </div>
+              ) : (
+                <DayTable day={day} selectedId={selectedId} />
+              )
+            ) : (
+              <>
+                <TotalsCard view={day.totals} />
+                <AdminEntryList entries={day.entries} date={date} />
+              </>
+            )
+          }
+        </LoadGate>
+      </section>
     </DayShell>
   );
 }

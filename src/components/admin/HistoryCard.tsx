@@ -67,8 +67,8 @@ export function HistoryCard({ entryId, kind = 'entry' }: { entryId: string; kind
   const load = useCallback(() => (kind === 'pass' ? repo.passHistory(entryId) : repo.entryHistory(entryId)), [repo, entryId, kind]);
   const { state, reload } = useAdminLoad(load);
   return (
-    <section className="ds-card ds-card--pad app-stack" aria-labelledby={`history-${entryId}`}>
-      <h2 id={`history-${entryId}`} className="app-sectiontitle">
+    <section className="ds-card ds-card--pad ds-stack" aria-labelledby={`history-${entryId}`}>
+      <h2 id={`history-${entryId}`} className="ds-section__title">
         {t('admin.history.title')}
       </h2>
       <LoadGate state={state} onRetry={reload}>

@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Navigate } from 'react-router';
 import { createFeesApi, type CreatedType, type FeeHistoryRow, type FeeList, type FeeType } from '@/api/feesApi';
 import { useServices } from '@/app/services';
-import { AdminHeader } from '@/components/admin/AdminHeader';
+import { AdminPage } from '@/components/admin/AdminPage';
 import { LoadGate } from '@/components/admin/LoadGate';
 import { OfflineNotice } from '@/components/admin/OfflineNotice';
 import { useSave } from '@/components/admin/useSave';
@@ -72,8 +72,10 @@ export default function SettingsScreen() {
 
   const body = (list: FeeList) => (
     <>
-      <section className="app-stack app-stack--tight" aria-label={t('settings.feesTitle')}>
-        <h2 className="app-sectiontitle">{t('settings.feesTitle')}</h2>
+      <section className="ds-section" aria-label={t('settings.feesTitle')}>
+        <div className="ds-section__head">
+          <h2 className="ds-section__title">{t('settings.feesTitle')}</h2>
+        </div>
         <FeeTable list={list} today={today} blocked={blocked || toggle.busy} onToggleActive={(ty) => toggleActive(list, ty)} />
         {toggle.error && (
           <p className="ds-field__error" role="alert">
@@ -131,7 +133,7 @@ export default function SettingsScreen() {
   );
 
   const content = (
-    <div className="app-stack">
+    <div className="ds-stack">
       {/* One notice: when the load itself failed offline, the gate below shows it (with Retry). */}
       {!online && !(state.status === 'failed' && state.failure === 'offline') && <OfflineNotice />}
       <LoadGate state={state} onRetry={reload}>
@@ -140,10 +142,17 @@ export default function SettingsScreen() {
     </div>
   );
 
+  if (admin) {
+    return (
+      <AdminPage title={t('settings.title')} backTo="/admin" width="narrow">
+        {content}
+      </AdminPage>
+    );
+  }
   return (
     <main className="ds-root app-screen">
-      {admin ? <AdminHeader title={t('settings.title')} backTo="/admin" /> : <BackHeader title={t('settings.title')} backTo={COUNTER_HOME} />}
-      <div className={admin ? 'app-wide app-body app-grow' : 'app-column app-body app-grow'}>{content}</div>
+      <BackHeader title={t('settings.title')} backTo={COUNTER_HOME} />
+      <div className="app-column app-body app-grow">{content}</div>
     </main>
   );
 }

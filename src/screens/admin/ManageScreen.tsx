@@ -1,6 +1,6 @@
 import { t } from 'i18next';
 import { Navigate, useNavigate, useParams } from 'react-router';
-import { AdminHeader } from '@/components/admin/AdminHeader';
+import { AdminPage } from '@/components/admin/AdminPage';
 import { AdminNotices } from '@/components/admin/AdminNotices';
 import { BusesTab } from '@/components/admin/BusesTab';
 import { NamesTab } from '@/components/admin/NamesTab';
@@ -20,10 +20,11 @@ export default function ManageScreen() {
   if (!isTab(tab)) return <Navigate to={TICKET_ENTRIES_ENABLED ? '/admin/manage/buses' : '/admin/manage/vehicles'} replace />;
 
   return (
-    <main className="ds-root app-screen">
-      <AdminHeader title={t('admin.manage.title')} backTo="/admin" />
-      <div className="app-wide app-body app-grow">
+    <AdminPage title={t('admin.manage.title')} backTo="/admin" width="narrow">
+      <div className="ds-stack">
         <AdminNotices />
+      </div>
+      <div className="ds-stack">
         <SegmentedControl<Tab>
           label={t('admin.tabs')}
           segments={[
@@ -36,7 +37,7 @@ export default function ManageScreen() {
           value={tab}
           onChange={(key) => void navigate(`/admin/manage/${key}`, { replace: true })}
         />
-        <div role="tabpanel" className="app-manage app-stack">
+        <div role="tabpanel" className="ds-stack">
           {tab === 'buses' && <BusesTab />}
           {tab === 'vehicles' && <VehiclesTab />}
           {tab === 'officers' && <NamesTab />}
@@ -44,6 +45,6 @@ export default function ManageScreen() {
           {tab === 'password' && <PasswordTab />}
         </div>
       </div>
-    </main>
+    </AdminPage>
   );
 }

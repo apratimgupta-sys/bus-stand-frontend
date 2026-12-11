@@ -54,40 +54,44 @@ export function NamesTab() {
     <LoadGate state={state} onRetry={reload}>
       {(officers) =>
         officers.length === 0 ? (
-          <p className="ds-field__hint app-empty">{t('admin.manage.noNames')}</p>
+          <div className="ds-empty">
+            <p className="ds-empty__body">{t('admin.manage.noNames')}</p>
+          </div>
         ) : (
           <ul className="ds-list app-plain">
             {officers.map((o) => (
               <li key={o.id} className="app-item">
-                <div className="ds-row">
+                <div className="ds-row ds-row--wrap">
                   <span className="ds-row__main">
                     <span className="ds-row__title">{o.name}</span>
                     {!o.isActive && <span className="ds-row__meta">{t('admin.manage.deactivated')}</span>}
                   </span>
-                  <button
-                    type="button"
-                    className="ds-btn ds-btn--secondary ds-btn--sm"
-                    aria-label={`${t('admin.manage.rename')} ${o.name}`}
-                    onClick={() => {
-                      setError(null);
-                      setRenaming(renaming?.id === o.id ? null : { id: o.id, text: o.name });
-                    }}
-                  >
-                    {t('admin.manage.rename')}
-                  </button>
-                  <button
-                    type="button"
-                    className="ds-btn ds-btn--secondary ds-btn--sm"
-                    aria-label={`${t(o.isActive ? 'admin.manage.deactivate' : 'admin.manage.restore')} ${o.name}`}
-                    disabled={gate.blocked}
-                    onClick={() => void change(officers, o, { isActive: !o.isActive })}
-                  >
-                    {t(o.isActive ? 'admin.manage.deactivate' : 'admin.manage.restore')}
-                  </button>
+                  <span className="ds-row__actions">
+                    <button
+                      type="button"
+                      className="ds-btn ds-btn--secondary ds-btn--sm"
+                      aria-label={`${t('admin.manage.rename')} ${o.name}`}
+                      onClick={() => {
+                        setError(null);
+                        setRenaming(renaming?.id === o.id ? null : { id: o.id, text: o.name });
+                      }}
+                    >
+                      {t('admin.manage.rename')}
+                    </button>
+                    <button
+                      type="button"
+                      className="ds-btn ds-btn--secondary ds-btn--sm"
+                      aria-label={`${t(o.isActive ? 'admin.manage.deactivate' : 'admin.manage.restore')} ${o.name}`}
+                      disabled={gate.blocked}
+                      onClick={() => void change(officers, o, { isActive: !o.isActive })}
+                    >
+                      {t(o.isActive ? 'admin.manage.deactivate' : 'admin.manage.restore')}
+                    </button>
+                  </span>
                 </div>
                 {renaming?.id === o.id && (
                   <form
-                    className="app-editor app-stack"
+                    className="app-editor ds-stack"
                     noValidate
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -108,7 +112,7 @@ export function NamesTab() {
                         autoComplete="off"
                       />
                     </div>
-                    <div className="app-editor__actions">
+                    <div className="ds-cluster ds-cluster--end">
                       <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={() => setRenaming(null)}>
                         {t('admin.manage.cancel')}
                       </button>
