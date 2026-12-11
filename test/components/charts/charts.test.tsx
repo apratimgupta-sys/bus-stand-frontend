@@ -124,6 +124,26 @@ describe('TimeChart', () => {
     expect(container.querySelector('svg')).toBeNull();
   });
 
+  it('a 1-pass bucket beside a 300-pass peak still draws a bar at least 2px tall', () => {
+    const data = [
+      { label: 'a', value: 300 },
+      { label: 'b', value: 1 },
+      { label: 'c', value: 0 },
+    ];
+    const { container } = render(<TimeChart data={data} valueLabel="Passes" format="count" variant="bars" />);
+    const [, one, zero] = [...container.querySelectorAll('.ds-chart__bar')].map((b) => Number(b.getAttribute('data-base')) - Number(b.getAttribute('data-top')));
+    expect(one).toBeGreaterThanOrEqual(2);
+    expect(zero).toBe(0);
+  });
+
+  it('marks are ds-chart__mark groups whose hit area takes the focus ring', () => {
+    const { container } = render(<TimeChart data={WEEK} valueLabel="Collection" format="rupees" variant="bars" />);
+    for (const m of marks(container)) {
+      expect(m).toHaveClass('ds-chart__mark');
+      expect(m.querySelector(':scope > rect.ds-chart__hit')).not.toBeNull();
+    }
+  });
+
   it('all-zero data still draws a baseline and a 0 tick', () => {
     const zeros = WEEK.map((d) => ({ ...d, value: 0 }));
     const { container } = render(<TimeChart data={zeros} valueLabel="Collection" format="rupees" variant="bars" />);
@@ -190,6 +210,17 @@ describe('SmallMultiples (Collection over time: ₹ bars, passes line below)', (
     expect(tip.querySelector('.ds-chart__swatch--line')).not.toBeNull();
   });
 
+  it('no series renders the empty state, never throws', () => {
+    const { container } = render(<SmallMultiples labels={labels} series={[]} emptyText="No passes in this range" />);
+    expect(screen.getByRole('status')).toHaveTextContent('No passes in this range');
+    expect(container.querySelector('svg')).toBeNull();
+  });
+
+  it('no buckets renders the empty state', () => {
+    render(<SmallMultiples labels={[]} series={series.map((s) => ({ ...s, values: [] }))} emptyText="No passes in this range" />);
+    expect(screen.getByRole('status')).toHaveTextContent('No passes in this range');
+  });
+
   it('the table has a column per series', () => {
     render(<SmallMultiplesTable labels={labels} series={series} labelHeader="Date" />);
     const rows = screen.getAllByRole('row');
@@ -209,6 +240,22 @@ describe('HBarChart', () => {
       'ds-chart__bar ds-chart__cat-3',
     ]);
     expect([...container.querySelectorAll('.ds-chart__value')].map((v) => v.textContent)).toEqual(['₹1,24,500', '₹82,500', '₹61,200']);
+  });
+
+  it('a tiny non-zero value draws a bar at least 2px wide; 0 draws none', () => {
+    const { container } = render(
+      <HBarChart
+        data={[
+          { label: 'Bus', value: 10_00_00_000 },
+          { label: 'Bike', value: 100 },
+          { label: 'Tempo', value: 0 },
+        ]}
+        valueLabel="Collection"
+      />,
+    );
+    const [, tiny, zero] = [...container.querySelectorAll('.ds-chart__bar')].map((b) => Number(b.getAttribute('data-end')) - Number(b.getAttribute('data-x')));
+    expect(tiny).toBeGreaterThanOrEqual(2);
+    expect(zero).toBe(0);
   });
 
   it('a seventh-and-later "other" category is muted, not a new hue', () => {

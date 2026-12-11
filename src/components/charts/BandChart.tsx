@@ -47,6 +47,10 @@ const TICK_CHAR = 6.5; // average px per character of a 12px tick
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
+/** Top of a mark: never below the baseline, and at least MIN_MARK above it for any value over 0 (1 pass shows). */
+const MIN_MARK = 2;
+const markTop = (v: number, y: number, base: number) => (v > 0 ? Math.min(y, base - MIN_MARK) : base);
+
 /** Column path: square on the baseline, 4px rounded at the data end. */
 function columnPath(x: number, w: number, top: number, base: number): string {
   const r = Math.min(4, w / 2, base - top);
@@ -81,7 +85,7 @@ export function BandChart(p: BandChartProps) {
   const n = labels.length;
   const { ref, width: measured } = useSize();
   const { active, markProps } = useMarks(n, onSelect);
-  if (n === 0) return <ChartEmpty text={p.emptyText} />;
+  if (n === 0 || series.length === 0) return <ChartEmpty text={p.emptyText} />;
 
   const W = measured > 0 ? measured : FALLBACK_WIDTH;
   const narrow = W < NARROW;
@@ -145,7 +149,7 @@ export function BandChart(p: BandChartProps) {
               {pn.s.variant === 'line' && n > 1 && (
                 <path
                   className="ds-chart__line"
-                  d={pn.s.values.map((v, i) => `${i === 0 ? 'M' : 'L'}${r1(x.center(i))},${r1(pn.y(v))}`).join(' ')}
+                  d={pn.s.values.map((v, i) => `${i === 0 ? 'M' : 'L'}${r1(x.center(i))},${r1(Math.min(pn.y(v), pn.base))}`).join(' ')}
                 />
               )}
             </g>
@@ -162,15 +166,16 @@ export function BandChart(p: BandChartProps) {
           })}
         </g>
         {labels.map((_, i) => (
-          <g key={i} {...markProps(i, t('chart.mark', { label: titles[i] ?? '', values: valuesAt(i) }))}>
-            <rect x={r1(PLOT_LEFT + i * x.step)} y={first.top} width={r1(x.step)} height={last.base - first.top} fillOpacity={0} />
+          <g key={i} className="ds-chart__mark" {...markProps(i, t('chart.mark', { label: titles[i] ?? '', values: valuesAt(i) }))}>
+            <rect className="ds-chart__hit" x={r1(PLOT_LEFT + i * x.step)} y={first.top} width={r1(x.step)} height={last.base - first.top} rx={4} />
             {panels.map((pn, pi) => {
               const v = pn.s.values[i] ?? 0;
               const cx = x.center(i);
+              const top = markTop(v, pn.y(v), pn.base);
               return pn.s.variant === 'bars' ? (
-                <path key={pi} className="ds-chart__bar" data-cx={cx} d={columnPath(cx - barW / 2, barW, pn.y(v), pn.base)} />
+                <path key={pi} className="ds-chart__bar" data-cx={cx} data-top={r1(top)} data-base={pn.base} d={columnPath(cx - barW / 2, barW, top, pn.base)} />
               ) : !showPoints ? null : (
-                <circle key={pi} className="ds-chart__point" cx={cx} cy={r1(pn.y(v))} r={4} />
+                <circle key={pi} className="ds-chart__point" cx={cx} cy={r1(Math.min(pn.y(v), pn.base))} r={4} />
               );
             })}
           </g>

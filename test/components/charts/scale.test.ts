@@ -50,6 +50,21 @@ describe('niceTicks', () => {
     expect(niceTicks(123456, 4)).toEqual([0, 50000, 100000, 150000]);
   });
 
+  it('9 and 10 passes get whole-number ticks, not 2.5 / 7.5', () => {
+    expect(niceTicks(9, 4)).toEqual([0, 5, 10]);
+    expect(niceTicks(10, 4)).toEqual([0, 5, 10]);
+  });
+
+  it('every tick is a whole number', () => {
+    for (let max = 1; max <= 200; max++) {
+      for (const count of [2, 3, 4, 5]) {
+        const ticks = niceTicks(max, count);
+        expect(ticks.every(Number.isInteger), `niceTicks(${max}, ${count}) = ${ticks.join(',')}`).toBe(true);
+        expect(ticks.at(-1)).toBeGreaterThanOrEqual(max);
+      }
+    }
+  });
+
   it('the last tick always reaches the max', () => {
     for (const max of [3, 7, 42, 999, 1001, 5_00_000, 12_34_56_789]) {
       const ticks = niceTicks(max, 4);

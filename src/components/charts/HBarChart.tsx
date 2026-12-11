@@ -71,7 +71,9 @@ export function HBarChart({ data, valueLabel, format = 'rupees', onSelect, ariaL
   const rows = data.map((d, i) => {
     const top = i * rowH;
     const barY = narrow ? top + 22 : top + (rowH - BAR) / 2;
-    return { d, top, barY, end: xs(Math.max(0, d.value)), labelY: narrow ? top + 15 : barY + BAR / 2 + 4.5 };
+    // Any value over 0 draws at least 2px, so a 1-pass bar is visible.
+    const end = d.value > 0 ? Math.max(xs(d.value), x0 + 2) : x0;
+    return { d, top, barY, end, labelY: narrow ? top + 15 : barY + BAR / 2 + 4.5 };
   });
 
   const name = (d: HBarDatum) => t('chart.valueName', { value: full(format, d.value), name: valueLabel }) + (d.sub ? `, ${d.sub}` : '');
@@ -101,9 +103,9 @@ export function HBarChart({ data, valueLabel, format = 'rupees', onSelect, ariaL
           })}
         </g>
         {rows.map(({ d, top, barY, end }, i) => (
-          <g key={i} {...markProps(i, t('chart.mark', { label: d.label, values: name(d) }))}>
-            <rect x={0} y={top} width={W} height={rowH} fillOpacity={0} />
-            <path className={barClass(d.cat)} data-x={x0} data-y={barY} d={barPath(x0, end, barY, BAR)} />
+          <g key={i} className="ds-chart__mark" {...markProps(i, t('chart.mark', { label: d.label, values: name(d) }))}>
+            <rect className="ds-chart__hit" x={0} y={top} width={W} height={rowH} rx={4} />
+            <path className={barClass(d.cat)} data-x={x0} data-y={barY} data-end={r1(end)} d={barPath(x0, end, barY, BAR)} />
           </g>
         ))}
       </svg>

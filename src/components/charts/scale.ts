@@ -32,13 +32,14 @@ const NICE = [1, 2, 2.5, 5, 10];
 
 /**
  * Clean ticks from 0 up to at least max, about `count` steps, on a 1-2-2.5-5 step. Values are whole (paise,
- * passes), so the step is never below 1. max 0 (all-zero data) gives just [0].
+ * passes), so every step is a whole number (2.5 is skipped where it would give 2.5 / 7.5). max 0 (all-zero data)
+ * gives just [0].
  */
 export function niceTicks(max: number, count: number): number[] {
   if (!(max > 0)) return [0];
   const raw = max / Math.max(1, count);
   const mag = 10 ** Math.floor(Math.log10(raw));
-  const step = Math.max(1, (NICE.find((n) => n * mag >= raw) ?? 10) * mag);
+  const step = NICE.map((n) => n * mag).find((s) => Number.isInteger(s) && s >= raw) ?? Math.max(1, 10 * mag);
   const top = Math.ceil(max / step);
   return Array.from({ length: top + 1 }, (_, i) => i * step);
 }

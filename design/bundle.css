@@ -413,3 +413,8 @@ a.ds-row:hover, button.ds-row:hover { background: var(--bg); }
 .ds-chart__swatch { flex: none; width: 10px; height: 10px; border-radius: 2px; background: var(--series, var(--accent)); align-self: center; }
 .ds-chart__swatch--line { width: 14px; height: 2px; border-radius: 1px; background: var(--ink); }
 .ds-chart__swatch--muted { background: var(--subtle); }
+/* A focusable mark: a <g> holding a transparent hit area (.ds-chart__hit, the whole column or row) and the drawn mark.
+   Keyboard focus strokes the hit area: an outline on an SVG <g> is not painted by every engine. */
+.ds-chart__hit { fill: transparent; stroke: none; }
+.ds-chart .ds-chart__mark:focus-visible { outline: none; }
+.ds-chart__mark:focus-visible > .ds-chart__hit { stroke: var(--focus-ring); stroke-width: 2; }
