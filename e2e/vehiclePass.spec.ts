@@ -24,8 +24,9 @@ async function openPasses(page: Page): Promise<void> {
 }
 
 /**
- * New pass, type first: the type tile, the registration, Save pass. A registration not on the list is
- * added with its type when the pass is saved. Returns to the Vehicle Pass home. Returns the fee shown
+ * New pass, type first: the type tile, the registration, Save pass (the screen stays, with a toast). A
+ * registration not on the list is added with its type when the pass is saved. Cancel returns to the
+ * Vehicle Pass home. Returns the fee shown
  * for the pass before saving.
  */
 async function addPass(page: Page, reg: string, type: string): Promise<string> {
@@ -36,6 +37,8 @@ async function addPass(page: Page, reg: string, type: string): Promise<string> {
   const shown = ((await fee.textContent()) ?? '').replace('Fee', '').trim();
   await page.getByLabel('Vehicle registration number').fill(reg);
   await page.getByRole('button', { name: 'Save pass' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Pass saved' })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByRole('link', { name: 'New pass' })).toBeVisible();
   return shown;
 }
@@ -131,8 +134,9 @@ test('"Change to" on a listed vehicle made offline syncs one setType and the veh
   // Each answer shows what it charges: Car ₹50, Goods vehicle ₹50.
   await expect(dialog.getByRole('button', { name: 'Keep Goods vehicle · ₹50', exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: 'Change to Car · ₹50', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Pass saved' })).toHaveText('Pass saved: Car · ₹50×');
+  await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByRole('link', { name: 'New pass' })).toBeVisible();
-  await expect(page.getByRole('status').filter({ hasText: 'Pass saved' })).toHaveText('Pass saved: Car · ₹50');
   await expect(page.getByLabel('Waiting to upload')).toHaveCount(1);
   expect(api.state.vehicles.get(listed.id)?.vehicleTypeId).toBe(TYPE_IDS.goods);
 

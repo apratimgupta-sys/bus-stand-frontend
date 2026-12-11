@@ -350,6 +350,53 @@ body,
   gap: var(--space-1-5);
   color: var(--ok);
 }
+.app-toast {
+  position: fixed;
+  left: var(--space-4);
+  right: var(--space-4);
+  bottom: calc(var(--control-lg) + var(--space-8) + var(--space-6) + env(safe-area-inset-bottom));
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+  max-width: calc(var(--form-max) - var(--space-8));
+  margin-inline: auto;
+  padding: var(--space-3) var(--space-3-5);
+  border: 1px solid var(--ok);
+  border-radius: var(--radius-md);
+  background: var(--ok-soft);
+  color: var(--ink);
+  box-shadow: var(--shadow-dialog);
+  font-weight: 600;
+  animation: app-toast-in 160ms ease-out;
+}
+.app-toast__text {
+  flex: 1;
+  min-width: 0;
+}
+.app-toast__close {
+  flex: none;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  margin: calc(var(--space-3) * -1) calc(var(--space-3-5) * -1) calc(var(--space-3) * -1) 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+@keyframes app-toast-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-toast {
+    animation: none;
+  }
+}
 .ds-field .ds-list {
   margin-top: var(--space-1-5);
 }

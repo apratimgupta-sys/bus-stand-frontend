@@ -4,7 +4,6 @@ import en from '@/i18n/en.json';
 import { resetSyncForTests, syncScheduler } from '@/sync/syncScheduler';
 import { pathOf, renderApp } from '../helpers/counterEnv';
 import { doubleClick } from '../helpers/doubleClick';
-import { holdNavigation } from '../helpers/holdNavigation';
 import { VT, seedFeeCache } from '../helpers/feeFixtures';
 import { passEnv } from '../helpers/passEnv';
 import { openTestDb } from '../helpers/testDb';
@@ -23,7 +22,7 @@ afterEach(() => {
 });
 
 const saveBtn = () => screen.getByRole('button', { name: en.pass.save });
-const nextBtn = () => screen.getByRole('button', { name: en.pass.saveNext });
+const cancelBtn = () => screen.getByRole('button', { name: en.pass.cancel });
 const regField = () => screen.getByLabelText(en.pass.regLabel) as HTMLInputElement;
 const tile = (name: string) => screen.getByRole('radio', { name });
 const type = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } });
@@ -53,10 +52,8 @@ describe('New pass: type first', () => {
     expect(screen.queryByTestId('pass-fee')).toBeNull();
     // Save stays disabled with a visible reason, which the buttons point to.
     expect(saveBtn()).toBeDisabled();
-    expect(nextBtn()).toBeDisabled();
     const hint = screen.getByText(en.pass.chooseType);
     expect(saveBtn()).toHaveAttribute('aria-describedby', hint.id);
-    expect(nextBtn()).toHaveAttribute('aria-describedby', hint.id);
     // A number typed first does not enable Save; choosing the type does, and the hint goes.
     type(regField(), 'JH01CC1111');
     await act(async () => {});
@@ -133,7 +130,7 @@ describe('New pass: type first', () => {
   });
 
   it('a bad format blocks Save with "Check the number"; "Use anyway" lets it save; editing the number resets it', async () => {
-    const { db, router } = await open();
+    const { db } = await open();
     await chooseType('Car', '₹ 50.00');
     type(regField(), 'ZZ99999');
     fireEvent.blur(regField());
@@ -149,14 +146,13 @@ describe('New pass: type first', () => {
     expect(await screen.findByText(en.pass.errFormat)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: en.pass.useAnyway }));
     fireEvent.click(saveBtn());
-    await waitFor(() => expect(pathOf(router)).toBe('/pass'));
+    await waitFor(() => expect(db.passes.count()).resolves.toBe(1));
     const rows = await passRows(db);
-    expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ regNoSnapshot: 'ZZ99998', vehicleTypeId: VT.car, feePaise: 5000 });
   });
 
   it('a picked listed vehicle skips the format check even when its number is odd; editing the text checks again', async () => {
-    const { db, env, router } = await open();
+    const { db, env } = await open();
     const odd = await env.vehicles.add({ regNo: 'JH 01 X', vehicleTypeId: VT.car });
     await chooseType('Car', '₹ 50.00');
     type(regField(), 'jh01x');
@@ -170,40 +166,36 @@ describe('New pass: type first', () => {
     type(regField(), 'JH01X');
     fireEvent.click(await screen.findByRole('button', { name: /^JH.?01.?X/ }));
     fireEvent.click(saveBtn());
-    await waitFor(() => expect(pathOf(router)).toBe('/pass'));
+    await waitFor(() => expect(db.passes.count()).resolves.toBe(1));
     const rows = await passRows(db);
-    expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ vehicleId: odd.id });
     expect(await db.vehicles.count()).toBe(4);
   });
 
   it('a new number saves the vehicle (canonical form, chosen type) and the pass together, queued in order', async () => {
-    const { db, router } = await open();
+    const { db } = await open();
     await chooseType('Goods vehicle', '₹ 50.00');
     type(regField(), 'jh 01 ab 123');
     expect(await screen.findByText(en.pass.newVehicle)).toBeInTheDocument();
     fireEvent.click(saveBtn());
-    await waitFor(() => expect(pathOf(router)).toBe('/pass'));
+    await waitFor(() => expect(db.passes.count()).resolves.toBe(1));
     expect((await db.vehicles.where('regKey').equals('JH01AB0123').first())?.vehicleTypeId).toBe(VT.goods);
     expect(await passRows(db)).toHaveLength(1);
     expect(await kinds(db, 'passCreate')).toHaveLength(1);
     expect(nudge).toHaveBeenCalledTimes(1);
-    expect(await screen.findByText('JH01AB0123')).toBeInTheDocument();
   });
 
   it('the same type saves the pass at that fee without a dialog or a second vehicle', async () => {
-    const { db, env, router } = await open();
+    const { db, env } = await open();
     await chooseType('Car', '₹ 50.00');
     type(regField(), 'jh01cc1111');
     fireEvent.click(saveBtn());
-    await waitFor(() => expect(pathOf(router)).toBe('/pass'));
+    await waitFor(() => expect(db.passes.count()).resolves.toBe(1));
     const rows = await passRows(db);
-    expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ vehicleId: env.car.id, feePaise: 5000, vehicleTypeId: VT.car, regNoSnapshot: 'JH01CC1111', shift: 'evening' });
     expect(await kinds(db, 'vehicleType')).toHaveLength(0);
     expect(await db.vehicles.count()).toBe(3);
     expect(nudge).toHaveBeenCalledTimes(1);
-    expect(within(await screen.findByTestId('pass-total-fees')).getByText('₹ 50.00')).toBeInTheDocument();
   });
 });
 
@@ -231,7 +223,8 @@ describe('New pass: the listed type differs', () => {
   it('Change relists the vehicle and charges the chosen type and fee', async () => {
     const { db, env, router, dialog } = await toDialog();
     fireEvent.click(within(dialog).getByRole('button', { name: CHANGE }));
-    await waitFor(() => expect(pathOf(router)).toBe('/pass'));
+    await waitFor(() => expect(db.passes.count()).resolves.toBe(1));
+    expect(pathOf(router)).toBe('/pass/new');
     expect(await screen.findByRole('status')).toHaveTextContent('Pass saved: Goods vehicle · ₹50');
     const rows = await passRows(db);
     expect(rows).toHaveLength(1);
@@ -240,10 +233,12 @@ describe('New pass: the listed type differs', () => {
     expect(await kinds(db, 'vehicleType')).toHaveLength(1);
   });
 
-  it('Keep charges the listed type and fee, says so on the pass list, and leaves the vehicle alone', async () => {
-    const { db, env, router, dialog } = await toDialog();
+  it('Keep charges the listed type and fee, says so in the toast, and leaves the vehicle alone', async () => {
+    const { db, env, dialog } = await toDialog();
     fireEvent.click(within(dialog).getByRole('button', { name: KEEP }));
-    await waitFor(() => expect(pathOf(router)).toBe('/pass'));
+    await waitFor(() => expect(db.passes.count()).resolves.toBe(1));
+    expect(regField()).toHaveValue('');
+    expect(screen.queryByRole('radio', { checked: true })).toBeNull();
     // The officer chose Goods vehicle (₹50) but kept Tempo: the amount to collect is ₹20.
     expect(await screen.findByRole('status')).toHaveTextContent('Pass saved: Tempo · ₹20');
     const rows = await passRows(db);
@@ -279,26 +274,14 @@ describe('New pass: the listed type differs', () => {
     await act(async () => {});
     expect(await db.passes.count()).toBe(1);
   });
-
-  it('Save & next with a different listed type asks too, and after the answer clears both type and registration', async () => {
-    const { db } = await open();
-    await chooseType('Goods vehicle', '₹ 50.00');
-    type(regField(), 'JH03TT3333');
-    fireEvent.click(nextBtn());
-    fireEvent.click(await within(await screen.findByRole('dialog')).findByRole('button', { name: KEEP }));
-    await waitFor(() => expect(db.passes.count()).resolves.toBe(1));
-    expect(await screen.findByRole('status')).toHaveTextContent('Pass saved: Tempo · ₹20');
-    expect(regField()).toHaveValue('');
-    expect(screen.queryByRole('radio', { checked: true })).toBeNull();
-  });
 });
 
 describe('New pass: saving', () => {
-  it('Save & next saves, clears the type and the registration, and puts focus on the type tiles', async () => {
+  it('Save saves, stays, clears the type and the registration, shows the toast and puts focus on the type tiles', async () => {
     const { db, router } = await open();
     await chooseType('Car', '₹ 50.00');
     type(regField(), 'JH01CC1111');
-    fireEvent.click(nextBtn());
+    fireEvent.click(saveBtn());
     await waitFor(() => expect(db.passes.count()).resolves.toBe(1));
     expect(await screen.findByRole('status')).toHaveTextContent('Pass saved: Car · ₹50');
     expect(pathOf(router)).toBe('/pass/new');
@@ -311,8 +294,10 @@ describe('New pass: saving', () => {
     expect(screen.getAllByRole('radio')).toContain(document.activeElement);
     await chooseType('Tempo', '₹ 20.00');
     type(regField(), 'JH03TT3333');
-    fireEvent.click(nextBtn());
+    fireEvent.click(saveBtn());
     await waitFor(() => expect(db.passes.count()).resolves.toBe(2));
+    expect(await screen.findByRole('status')).toHaveTextContent('Pass saved: Tempo · ₹20'); // replaces the first
+    expect(screen.getAllByRole('status')).toHaveLength(1);
   });
 
   it('a double tap on Save saves once', async () => {
@@ -323,6 +308,7 @@ describe('New pass: saving', () => {
     await waitFor(() => expect(db.passes.count()).resolves.toBe(1));
     await act(async () => {});
     expect(await db.passes.count()).toBe(1);
+    expect(screen.getAllByRole('status')).toHaveLength(1);
     expect(await kinds(db, 'passCreate')).toHaveLength(1);
   });
 
@@ -338,43 +324,68 @@ describe('New pass: saving', () => {
     expect(await db.vehicles.count()).toBe(4);
   });
 
-  it('a second tap after Save stored the pass, while the screen is still leaving, saves nothing', async () => {
-    const { db, router, container } = await open();
+  it('Cancel goes back to the pass list and saves nothing', async () => {
+    const { db, router } = await open();
     await chooseType('Car', '₹ 50.00');
     type(regField(), 'JH01CC1111');
-    const nav = holdNavigation(router);
-    fireEvent.click(saveBtn());
-    await waitFor(() => expect(nav.held).toHaveLength(1));
-    expect(await db.passes.count()).toBe(1);
-
-    expect(saveBtn()).toBeDisabled();
-    fireEvent.submit(container.querySelector('form')!);
-    fireEvent.click(saveBtn());
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 20));
-    });
-    expect(await db.passes.count()).toBe(1);
-    expect(await kinds(db, 'passCreate')).toHaveLength(1);
-
-    await nav.release();
-    expect(pathOf(router)).toBe('/pass');
+    fireEvent.click(cancelBtn());
+    await waitFor(() => expect(pathOf(router)).toBe('/pass'));
+    expect(await db.passes.count()).toBe(0);
+    expect(cancelBtn).toThrow();
   });
 
-  it('a double tap on Save & next saves once', async () => {
-    const { db } = await open();
+  it('Cancel is a plain button and is disabled while a save is in flight', async () => {
+    await open();
+    expect(cancelBtn()).toHaveAttribute('type', 'button');
+    expect(cancelBtn()).toBeEnabled();
+    expect(saveBtn()).toHaveAttribute('type', 'submit');
     await chooseType('Car', '₹ 50.00');
     type(regField(), 'JH01CC1111');
-    await doubleClick(nextBtn());
-    await waitFor(() => expect(db.passes.count()).resolves.toBe(1));
-    await act(async () => {});
-    expect(await db.passes.count()).toBe(1);
+    fireEvent.click(saveBtn());
+    expect(cancelBtn()).toBeDisabled();
+    await waitFor(() => expect(cancelBtn()).toBeEnabled());
+  });
+
+  it('the toast shows type and fee, and goes after four seconds', async () => {
+    await open();
+    await chooseType('Car', '₹ 50.00');
+    type(regField(), 'JH01CC1111');
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: new Date(NOW) });
+    fireEvent.click(saveBtn());
+    // the save itself runs on real IndexedDB: let it finish, with timers advancing by hand
+    let toast: HTMLElement | null = null;
+    for (let i = 0; i < 200 && !toast; i++) {
+      await act(async () => {
+        await new Promise((r) => setImmediate(r));
+      });
+      toast = screen.queryByRole('status');
+    }
+    expect(toast).toHaveTextContent('Pass saved: Car · ₹50');
+    expect(toast).toHaveAttribute('aria-live', 'polite');
+    await act(async () => {
+      vi.advanceTimersByTime(3900);
+    });
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    await act(async () => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('the toast can be dismissed with its close button', async () => {
+    await open();
+    await chooseType('Car', '₹ 50.00');
+    type(regField(), 'JH01CC1111');
+    fireEvent.click(saveBtn());
+    expect(await screen.findByRole('status')).toHaveTextContent('Pass saved: Car · ₹50');
+    fireEvent.click(screen.getByRole('button', { name: en.pass.toastDismiss }));
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   it('with no fee history it says to sync once and cannot save', async () => {
     const { db } = await open({ fees: false });
     expect(await screen.findByText(en.pass.syncFees)).toBeInTheDocument();
     expect(saveBtn()).toBeDisabled();
-    expect(nextBtn()).toBeDisabled();
     expect(await db.passes.count()).toBe(0);
   });
 

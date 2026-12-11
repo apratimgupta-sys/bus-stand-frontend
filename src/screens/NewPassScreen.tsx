@@ -6,6 +6,7 @@ import { BackHeader } from '@/components/BackHeader';
 import { Icon } from '@/components/Icon';
 import { RegField } from '@/components/RegField';
 import { RelistDialog } from '@/components/RelistDialog';
+import { Toast } from '@/components/Toast';
 import { TypeTiles } from '@/components/TypeTiles';
 import { istDate } from '@/core/businessDate';
 import { dayMonthTime } from '@/core/display';
@@ -24,13 +25,13 @@ type Failure = 'noFees' | 'failed' | 'reg';
 /** The vehicle is listed under another type: asked before saving, with what each answer charges. */
 interface Relist {
   vehicle: Vehicle;
-  next: boolean;
   listedFeePaise: number | null;
   chosenFeePaise: number | null;
 }
 
-/** What the last save charged: shown in the status here, or on the pass list after a plain Save. */
-export interface SavedPass {
+/** What the last save charged: shown in the toast. `id` makes a new save replace the one showing. */
+interface SavedPass {
+  id: number;
   type: string;
   feePaise: number;
 }
@@ -38,6 +39,7 @@ export interface SavedPass {
 /**
  * New pass: pick the type (its fee shows at once), type the registration, save. An unknown number
  * becomes a vehicle when the pass is saved; a listed vehicle of another type asks which type counts.
+ * Save stays on the screen for the next vehicle and confirms with a toast; Cancel goes back.
  * Saved on this device first; the background sync uploads it.
  */
 export default function NewPassScreen() {
@@ -66,6 +68,7 @@ export default function NewPassScreen() {
   const alive = useRef(true);
   const [failed, setFailed] = useState<Failure | null>(null);
   const [saved, setSaved] = useState<SavedPass | null>(null);
+  const savedSeq = useRef(0);
   const [openedAt] = useState(() => new Date());
   const tiles = useRef<HTMLFieldSetElement>(null);
 
@@ -100,7 +103,7 @@ export default function NewPassScreen() {
   }, [fees]);
 
   // Today's fee for the chosen type: what Save charges, unless the officer keeps another listed type
-  // in the relist dialog (whose buttons show both fees, and the saved status shows what was charged).
+  // in the relist dialog (whose buttons show both fees, and the toast shows what was charged).
   useEffect(() => {
     if (typeId === null) return;
     let live = true;
@@ -162,7 +165,6 @@ export default function NewPassScreen() {
     setReg(v);
     setPicked(false);
     setUseAnyway(false);
-    setSaved(null);
     setFailed(null);
   }
 
@@ -170,16 +172,12 @@ export default function NewPassScreen() {
     setReg(v.regNo);
     setPicked(true);
     setUseAnyway(true); // already listed: no format check until the text is edited
-    setSaved(null);
     setFailed(null);
   }
 
-  /** Stores the pass (and the vehicle when new, or its new type). `leaving`: the guard stays held until the screen is gone. */
-  async function store(vehicleTypeId: string, relistIt: boolean, next: boolean) {
+  /** Stores the pass (and the vehicle when new, or its new type), then clears the form for the next one. */
+  async function store(vehicleTypeId: string, relistIt: boolean) {
     if (!officer) return;
-    // After a plain Save the screen is left: the guard stays held until it unmounts, because the
-    // navigation runs in a transition and the old form can still take a second tap meanwhile.
-    let leaving = false;
     try {
       const { pass } = await passes.createWithVehicle({
         regNo: check.format ? check.canonical : key,
@@ -188,22 +186,16 @@ export default function NewPassScreen() {
         relist: relistIt || undefined,
       });
       syncScheduler.nudge();
-      const charged: SavedPass = { type: pass.vehicleTypeNameSnapshot, feePaise: pass.feePaise };
-      if (next) {
-        if (alive.current) {
-          setRelist(null);
-          setTypeId(null);
-          setReg('');
-          setTouched(false);
-          setUseAnyway(false);
-          setPicked(false);
-          setSaved(charged);
-          tiles.current?.querySelector<HTMLElement>('input')?.focus();
-        }
-      } else {
-        leaving = true;
+      if (alive.current) {
         setRelist(null);
-        void navigate('/pass', { replace: true, state: { savedPass: charged } });
+        setTypeId(null);
+        setReg('');
+        setTouched(false);
+        setUseAnyway(false);
+        setPicked(false);
+        savedSeq.current += 1;
+        setSaved({ id: savedSeq.current, type: pass.vehicleTypeNameSnapshot, feePaise: pass.feePaise });
+        tiles.current?.querySelector<HTMLElement>('input')?.focus();
       }
     } catch (e) {
       if (alive.current) {
@@ -212,21 +204,18 @@ export default function NewPassScreen() {
         if (e instanceof ValidationError && e.field === 'regNo') setTouched(true);
       }
     } finally {
-      if (!leaving) {
-        inFlight.current = false;
-        if (alive.current) setBusy(false);
-      }
+      inFlight.current = false;
+      if (alive.current) setBusy(false);
     }
   }
 
-  async function submit(next: boolean) {
+  async function submit() {
     if (inFlight.current || !ready || busy || relist || typeId === null) return;
     setTouched(true);
     if (key === '' || formatBad) return;
     inFlight.current = true;
     setBusy(true);
     setFailed(null);
-    setSaved(null);
     let found: Vehicle | null;
     try {
       found = await vehicles.findByKey(key);
@@ -244,11 +233,11 @@ export default function NewPassScreen() {
       inFlight.current = false;
       if (alive.current) {
         setBusy(false);
-        setRelist({ vehicle: found, next, listedFeePaise, chosenFeePaise: charge?.feePaise ?? null });
+        setRelist({ vehicle: found, listedFeePaise, chosenFeePaise: charge?.feePaise ?? null });
       }
       return;
     }
-    await store(typeId, false, next);
+    await store(typeId, false);
   }
 
   /** An answer in the dialog: one pass, whichever button, however often it is tapped. */
@@ -256,7 +245,7 @@ export default function NewPassScreen() {
     if (inFlight.current || !relist || typeId === null) return;
     inFlight.current = true;
     setBusy(true);
-    await store(change ? typeId : relist.vehicle.vehicleTypeId, change, relist.next);
+    await store(change ? typeId : relist.vehicle.vehicleTypeId, change);
   }
 
   return (
@@ -268,7 +257,7 @@ export default function NewPassScreen() {
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          void submit(false);
+          void submit();
         }}
       >
         <div className="app-column app-body app-grow">
@@ -288,7 +277,6 @@ export default function NewPassScreen() {
             value={typeId}
             onChange={(id) => {
               setTypeId(id);
-              setSaved(null);
               setFailed(null);
             }}
             groupRef={tiles}
@@ -325,25 +313,13 @@ export default function NewPassScreen() {
               {t('pass.saveFailed')}
             </p>
           )}
-          {saved && (
-            <p className="ds-field__hint app-saved" role="status">
-              <Icon name="check" size={16} strokeWidth={2.4} className="ds-glyph--ok" />
-              {t('pass.savedPass', { type: saved.type, fee: formatRupeesShort(saved.feePaise) })}
-            </p>
-          )}
           <p className="ds-field__hint">{t('pass.helper')}</p>
         </div>
 
         <footer className="app-footer app-footer--add">
           <div className="app-column app-actions">
-            <button
-              type="button"
-              className="ds-btn ds-btn--secondary"
-              onClick={() => void submit(true)}
-              disabled={!ready || busy}
-              aria-describedby={typeId === null ? 'pass-type-hint' : undefined}
-            >
-              {t('pass.saveNext')}
+            <button type="button" className="ds-btn ds-btn--secondary" onClick={() => void navigate('/pass')} disabled={busy}>
+              {t('pass.cancel')}
             </button>
             <button
               type="submit"
@@ -356,6 +332,12 @@ export default function NewPassScreen() {
           </div>
         </footer>
       </form>
+
+      {saved && (
+        <Toast key={saved.id} onDismiss={() => setSaved(null)} dismissLabel={t('pass.toastDismiss')}>
+          {t('pass.savedPass', { type: saved.type, fee: formatRupeesShort(saved.feePaise) })}
+        </Toast>
+      )}
 
       {relist && typeId !== null && (
         <RelistDialog
