@@ -153,7 +153,7 @@ describe('login screen', () => {
     });
     const { router } = renderLogin(login);
     await signIn();
-    await waitFor(() => expect(pathOf(router)).toBe('/admin'));
+    await waitFor(() => expect(pathOf(router)).toBe('/admin/dashboard'));
   });
 
   it('an officer who is signed in already, with someone on duty, goes straight to Today', async () => {

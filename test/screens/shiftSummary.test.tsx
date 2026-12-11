@@ -41,7 +41,7 @@ const deposit = (shift: 'morning' | 'evening', amountPaise: number, expectedAtRe
 
 describe('shift summary: states', () => {
   it('shows expected with its two parts and "Not deposited yet" before any deposit', async () => {
-    renderAdmin('/admin');
+    renderAdmin(`/admin?date=${TODAY}`);
     const m = await card('morning');
     expect(m.getByRole('heading', { name: en.pass.morning })).toBeInTheDocument();
     expect(m.getByText(sh.expected)).toBeInTheDocument();
@@ -59,7 +59,7 @@ describe('shift summary: states', () => {
 
   it('settled when the deposit equals expected (zero difference)', async () => {
     server.state.deposits.push(deposit('morning', 105000, 105000));
-    renderAdmin('/admin');
+    renderAdmin(`/admin?date=${TODAY}`);
     const m = await card('morning');
     expect(m.getByTestId('shift-deposited')).toHaveTextContent('₹ 1,050.00');
     expect(m.getByText(sh.settled).closest('.ds-shift__diff')).toHaveClass('ds-shift__diff--ok');
@@ -71,7 +71,7 @@ describe('shift summary: states', () => {
 
   it('a shortfall is danger, with the amount short', async () => {
     server.state.deposits.push(deposit('morning', 100000, 105000));
-    renderAdmin('/admin');
+    renderAdmin(`/admin?date=${TODAY}`);
     const m = await card('morning');
     const diff = m.getByText('Short ₹ 50.00').closest('.ds-shift__diff');
     expect(diff).toHaveClass('ds-shift__diff--danger');
@@ -79,14 +79,14 @@ describe('shift summary: states', () => {
 
   it('an excess is warn, with the amount over', async () => {
     server.state.deposits.push(deposit('morning', 110000, 105000));
-    renderAdmin('/admin');
+    renderAdmin(`/admin?date=${TODAY}`);
     const m = await card('morning');
     expect(m.getByText('Excess ₹ 50.00').closest('.ds-shift__diff')).toHaveClass('ds-shift__diff--warn');
   });
 
   it('shows "Changed since deposit" with its sign when records changed after the deposit', async () => {
     server.state.deposits.push(deposit('morning', 100000, 100000), deposit('evening', 1280000, 1290000));
-    renderAdmin('/admin');
+    renderAdmin(`/admin?date=${TODAY}`);
     const m = await card('morning');
     expect(m.getByText('Changed since deposit: +₹ 50.00')).toHaveClass('ds-shift__changed');
     expect(m.getByText('Short ₹ 50.00')).toBeInTheDocument(); // 1,000.00 deposited, 1,050.00 expected
@@ -98,7 +98,7 @@ describe('shift summary: states', () => {
 
 describe('shift summary: record a deposit', () => {
   it('records amount and note for the shift; the card then shows the result', async () => {
-    renderAdmin('/admin');
+    renderAdmin(`/admin?date=${TODAY}`);
     const m = await card('morning');
     click(m.getByRole('button', { name: sh.record }));
     type(screen.getByLabelText(sh.amountLabel), '1050');
@@ -113,7 +113,7 @@ describe('shift summary: record a deposit', () => {
   });
 
   it('Record deposit opens a dialog over the day: titled by the shift, Close / Cancel / Escape close it and focus goes back to the button', async () => {
-    renderAdmin('/admin');
+    renderAdmin(`/admin?date=${TODAY}`);
     const m = await card('morning');
     const open = m.getByRole('button', { name: sh.record });
     open.focus();
@@ -137,7 +137,7 @@ describe('shift summary: record a deposit', () => {
   });
 
   it('the offline notice shows inside the dialog, which stays open', async () => {
-    renderAdmin('/admin');
+    renderAdmin(`/admin?date=${TODAY}`);
     const m = await card('morning');
     click(m.getByRole('button', { name: sh.record }));
     type(screen.getByLabelText(sh.amountLabel), '1050');
@@ -151,7 +151,7 @@ describe('shift summary: record a deposit', () => {
   });
 
   it('converts rupees with paise exactly and refuses more than two decimals', async () => {
-    renderAdmin('/admin');
+    renderAdmin(`/admin?date=${TODAY}`);
     const m = await card('morning');
     click(m.getByRole('button', { name: sh.record }));
     type(screen.getByLabelText(sh.amountLabel), '1049.505');
@@ -164,7 +164,7 @@ describe('shift summary: record a deposit', () => {
   });
 
   it('a second deposit for the shift (409) shows the one that exists', async () => {
-    renderAdmin('/admin');
+    renderAdmin(`/admin?date=${TODAY}`);
     const m = await card('morning');
     click(m.getByRole('button', { name: sh.record }));
     type(screen.getByLabelText(sh.amountLabel), '900');
@@ -177,7 +177,7 @@ describe('shift summary: record a deposit', () => {
   });
 
   it('is online only: offline turns the save off', async () => {
-    renderAdmin('/admin');
+    renderAdmin(`/admin?date=${TODAY}`);
     const m = await card('morning');
     click(m.getByRole('button', { name: sh.record }));
     type(screen.getByLabelText(sh.amountLabel), '1050');
@@ -200,7 +200,7 @@ describe('shift summary: record a deposit', () => {
 describe('shift summary: correct a deposit', () => {
   it('needs a reason; sends amount, note and reason; the card follows', async () => {
     server.state.deposits.push(deposit('morning', 100000, 105000));
-    renderAdmin('/admin');
+    renderAdmin(`/admin?date=${TODAY}`);
     const m = await card('morning');
     click(m.getByRole('button', { name: sh.correct }));
     expect(screen.getByRole('dialog', { name: `${sh.correct} · ${en.pass.morning}` })).toBeInTheDocument();
@@ -220,7 +220,7 @@ describe('shift summary: correct a deposit', () => {
 
   it('a correction clears "Changed since deposit" (the server re-snapshots the expected cash)', async () => {
     server.state.deposits.push(deposit('morning', 100000, 100000)); // a ₹ 50.00 pass came in after the deposit
-    renderAdmin('/admin');
+    renderAdmin(`/admin?date=${TODAY}`);
     const m = await card('morning');
     expect(m.getByText('Changed since deposit: +₹ 50.00')).toBeInTheDocument();
     click(m.getByRole('button', { name: sh.correct }));
@@ -233,7 +233,7 @@ describe('shift summary: correct a deposit', () => {
 
   it('a note that is cleared is sent as no note', async () => {
     server.state.deposits.push(deposit('morning', 100000, 105000));
-    renderAdmin('/admin');
+    renderAdmin(`/admin?date=${TODAY}`);
     const m = await card('morning');
     click(m.getByRole('button', { name: sh.correct }));
     type(screen.getByLabelText(sh.noteLabel), '');
@@ -245,7 +245,7 @@ describe('shift summary: correct a deposit', () => {
 
   it('the cancel button closes the dialog without a request', async () => {
     server.state.deposits.push(deposit('morning', 100000, 105000));
-    renderAdmin('/admin');
+    renderAdmin(`/admin?date=${TODAY}`);
     const m = await card('morning');
     click(m.getByRole('button', { name: sh.correct }));
     click(screen.getByRole('button', { name: sh.cancel }));
@@ -269,7 +269,7 @@ describe('module switch on the Daily record', () => {
 describe('shift summary: when it cannot load', () => {
   it('says so once, without a second "needs internet" notice, and reloads on request', async () => {
     server.state.failNext.set('GET /api/admin/shifts', { status: 500, code: 'INTERNAL' });
-    renderAdmin('/admin');
+    renderAdmin(`/admin?date=${TODAY}`);
     expect(await screen.findByText(sh.notLoaded)).toBeInTheDocument();
     click(screen.getByRole('button', { name: sh.tryAgain }));
     expect(await screen.findByTestId('shift-morning')).toBeInTheDocument();

@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
-import { Navigate, createBrowserRouter, useLocation, type RouteObject } from 'react-router';
+import { t } from 'i18next';
+import { lazy, Suspense, type ReactNode } from 'react';
+import { Navigate, createBrowserRouter, useLocation, useParams, type RouteObject } from 'react-router';
 import AddBusScreen from '@/screens/AddBusScreen';
 import DailyRecordScreen from '@/screens/DailyRecordScreen';
 import DutyScreen from '@/screens/DutyScreen';
@@ -23,10 +24,34 @@ const ticketRoute = (path: string, element: ReactNode, elseTo = '/pass'): RouteO
   element: TICKET_ENTRIES_ENABLED ? element : <Navigate to={elseTo} replace />,
 });
 
-/** `/admin` (the Daily record) opens on the passes when Ticket Entries are off; the date stays. */
-function AdminHomeRedirect() {
+// The dashboard (and its charts) is its own chunk: the counter never downloads it.
+const DashboardScreen = lazy(() => import('@/screens/admin/DashboardScreen'));
+
+function DashboardRoute() {
+  return (
+    <Suspense
+      fallback={
+        <div className="ds-empty ds-empty--plain" role="status">
+          <p className="ds-empty__body">{t('admin.loading')}</p>
+        </div>
+      }
+    >
+      <DashboardScreen />
+    </Suspense>
+  );
+}
+
+/**
+ * `/admin` is the dashboard. `/admin?date=` and `/admin/entry/:id` are the Ticket Entries day and its correction (both
+ * render the one element, so the day stays mounted under the correction dialog); with Ticket Entries off they go to
+ * the passes instead (the date stays on `/admin`).
+ */
+function AdminDay() {
   const { search } = useLocation();
-  return <Navigate to={`/admin/passes${search}`} replace />;
+  const { id } = useParams();
+  if (!id && !new URLSearchParams(search).has('date')) return <Navigate to="/admin/dashboard" replace />;
+  if (!TICKET_ENTRIES_ENABLED) return <Navigate to={id ? '/admin/passes' : `/admin/passes${search}`} replace />;
+  return <DailyRecordScreen />;
 }
 
 export const appRoutes: RouteObject[] = [
@@ -60,9 +85,10 @@ export const appRoutes: RouteObject[] = [
         // Admin
         element: <RequireRole role="admin" />,
         children: [
-          { path: '/admin', element: TICKET_ENTRIES_ENABLED ? <DailyRecordScreen /> : <AdminHomeRedirect /> }, // ?date=YYYY-MM-DD
+          { path: '/admin', element: <AdminDay /> }, // the dashboard; ?date=YYYY-MM-DD is the Daily record of that day
+          { path: '/admin/dashboard', element: <DashboardRoute /> }, // ?range=7d | from=&to= &type= &shift= &officer=
           // The correction is a dialog over the day's list: the same screen, so the list stays mounted while it opens and closes.
-          ticketRoute('/admin/entry/:id', <DailyRecordScreen />, '/admin/passes'), // ?date=YYYY-MM-DD
+          { path: '/admin/entry/:id', element: <AdminDay /> }, // ?date=YYYY-MM-DD
           { path: '/admin/passes', element: <PassDayScreen /> }, // ?date=YYYY-MM-DD&feeDiffers=true
           { path: '/admin/pass/:id', element: <PassDayScreen /> }, // ?date=YYYY-MM-DD&feeDiffers=true
           { path: '/admin/manage/:tab', element: <ManageScreen /> }, // buses | vehicles | officers | password | rejected

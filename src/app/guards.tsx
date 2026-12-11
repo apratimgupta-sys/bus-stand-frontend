@@ -5,7 +5,7 @@ import { UpdateBanner } from '@/components/UpdateBanner';
 import { useSessionStore, type SessionState } from '@/state/session';
 import { useServices } from './services';
 
-export const homeFor = (state: SessionState): string => (state === 'admin' ? '/admin' : state === 'officer' ? COUNTER_HOME : '/login');
+export const homeFor = (state: SessionState): string => (state === 'admin' ? '/admin/dashboard' : state === 'officer' ? COUNTER_HOME : '/login');
 
 /** Top of every route: the update banner (not over an entry form), and nothing else until the stored session has been read. */
 export function RootLayout() {

@@ -48,7 +48,7 @@ const tabLoaded = (name: string) => screen.findByRole('tab', { name });
 
 describe('admin daily record', () => {
   it('day_screen_shows_server_rows_and_totals; voided rows are struck through and left out of the totals', async () => {
-    renderAdmin('/admin');
+    renderAdmin(`/admin?date=${TODAY}`);
     await dayLoaded();
     expect(calls('GET', '/api/admin/entries')[0]?.query.get('date')).toBe(TODAY);
     expect(screen.getByRole('heading', { name: a.dailyRecord })).toBeInTheDocument();
@@ -74,7 +74,7 @@ describe('admin daily record', () => {
   });
 
   it('shows EDITED only when updatedAt is more than 2 seconds after serverReceivedAt', async () => {
-    renderAdmin('/admin');
+    renderAdmin(`/admin?date=${TODAY}`);
     await dayLoaded();
     expect(within(screen.getByTestId(`admin-row-${IDS.e1}`)).getByText(a.chipEdited)).toBeInTheDocument(); // +10 min
     expect(within(screen.getByTestId(`admin-row-${IDS.e2}`)).queryByText(a.chipEdited)).toBeNull(); // untouched
@@ -83,7 +83,7 @@ describe('admin daily record', () => {
   });
 
   it('previous and next day change ?date=; next is disabled at today', async () => {
-    const { router } = renderAdmin('/admin');
+    const { router } = renderAdmin(`/admin?date=${TODAY}`);
     await dayLoaded();
     expect(button(a.nextDay)).toBeDisabled();
     click(button(a.prevDay));
@@ -110,7 +110,7 @@ describe('admin daily record', () => {
       { id: 1, itemId: IDS.e1, kind: 'entry', op: 'update', code: 'DAY_LOCKED', deviceId: 'dev-aaaa-1234', payload: {}, at: '2026-12-03T08:00:00Z' },
       { id: 2, itemId: IDS.busOld, kind: 'bus', op: 'create', code: 'VALIDATION', deviceId: 'dev-aaaa-1234', payload: { regNo: 'JH01' }, at: '2026-12-03T08:01:00Z' },
     );
-    const { router } = renderAdmin('/admin');
+    const { router } = renderAdmin(`/admin?date=${TODAY}`);
     await dayLoaded();
     const banner = await screen.findByText('2 uploads were rejected — review');
     const q = calls('GET', '/api/admin/rejected-items')[0]?.query;
@@ -121,14 +121,14 @@ describe('admin daily record', () => {
   });
 
   it('has no banner when nothing was rejected', async () => {
-    renderAdmin('/admin');
+    renderAdmin(`/admin?date=${TODAY}`);
     await dayLoaded();
     expect(screen.queryByText(/rejected — review/)).toBeNull();
   });
 
   it('offline_shows_needs_internet_message, and Retry loads the day', async () => {
     server.state.offline = true;
-    renderAdmin('/admin');
+    renderAdmin(`/admin?date=${TODAY}`);
     expect(await screen.findByText(a.needsInternet)).toBeInTheDocument();
     expect(screen.queryByTestId(`admin-row-${IDS.e1}`)).toBeNull();
     server.state.offline = false;
@@ -141,7 +141,7 @@ describe('admin daily record', () => {
     it('a load that times out says the server is starting, retries by itself and then shows the day', async () => {
       server.state.sleepFor = 1;
       server.state.sleepOn = 'GET /api/admin/entries';
-      renderAdmin('/admin', { timeoutMs: 50 });
+      renderAdmin(`/admin?date=${TODAY}`, { timeoutMs: 50 });
       expect(await screen.findByText(a.serverStarting, {}, { timeout: 4_000 })).toBeInTheDocument();
       expect(screen.queryByText(a.needsInternet)).toBeNull();
       await screen.findByTestId(`admin-row-${IDS.e1}`, {}, { timeout: 4_000 }); // the second request is answered, no tap on Retry
@@ -153,7 +153,7 @@ describe('admin daily record', () => {
     it('gives up after 3 tries in all and leaves Retry', async () => {
       server.state.sleepFor = 3;
       server.state.sleepOn = 'GET /api/admin/entries';
-      renderAdmin('/admin', { timeoutMs: 30 });
+      renderAdmin(`/admin?date=${TODAY}`, { timeoutMs: 30 });
       await waitFor(() => expect(server.state.sleeps).toBe(3), { timeout: 5_000 });
       expect(await screen.findByText(a.serverStarting, {}, { timeout: 4_000 })).toBeInTheDocument();
       await new Promise((r) => setTimeout(r, 1_300));
@@ -183,14 +183,14 @@ describe('admin daily record', () => {
       act(() => setOnline(false));
       server.state.sleepFor = 1;
       server.state.sleepOn = 'GET /api/admin/entries';
-      renderAdmin('/admin', { timeoutMs: 50 });
+      renderAdmin(`/admin?date=${TODAY}`, { timeoutMs: 50 });
       expect(await screen.findByText(a.needsInternet)).toBeInTheDocument();
       expect(screen.queryByText(a.serverStarting)).toBeNull();
     });
   });
 
   it('shows a neutral offline notice while the browser is offline', async () => {
-    renderAdmin('/admin');
+    renderAdmin(`/admin?date=${TODAY}`);
     await dayLoaded();
     expect(screen.queryByText(a.needsInternet)).toBeNull();
     act(() => setOnline(false));
@@ -200,7 +200,7 @@ describe('admin daily record', () => {
   });
 
   it('pending counter notice: entries waiting on this device under an admin session', async () => {
-    const { db } = renderAdmin('/admin');
+    const { db } = renderAdmin(`/admin?date=${TODAY}`);
     await dayLoaded();
     expect(screen.queryByText(/waiting to sync/)).toBeNull();
     const item = (n: number) => ({ id: `op-${n}`, kind: 'entryCreate' as const, payloadJson: '{}', createdAt: NOW_ISO, attempts: 0, lastError: null, seq: n });
@@ -212,7 +212,7 @@ describe('admin daily record', () => {
   });
 
   it('signs out through the auth repo and goes to sign-in', async () => {
-    const { router, auth } = renderAdmin('/admin');
+    const { router, auth } = renderAdmin(`/admin?date=${TODAY}`);
     await dayLoaded();
     click(button(a.signOut));
     await waitFor(() => expect(pathOf(router)).toBe('/login'));
@@ -220,7 +220,7 @@ describe('admin daily record', () => {
   });
 
   it('asks before signing out when counter entries are still on this device', async () => {
-    const { db, auth } = renderAdmin('/admin');
+    const { db, auth } = renderAdmin(`/admin?date=${TODAY}`);
     await dayLoaded();
     await db.outbox.add({ id: 'op-1', kind: 'entryCreate', payloadJson: '{}', createdAt: NOW_ISO, attempts: 0, lastError: null, seq: 1 });
     click(button(a.signOut));
@@ -232,14 +232,14 @@ describe('admin daily record', () => {
 
   it('phone width shows rows, not a table; desktop shows the table with the day totals in its foot', async () => {
     setViewport(390);
-    const phone = renderAdmin('/admin');
+    const phone = renderAdmin(`/admin?date=${TODAY}`);
     await dayLoaded();
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.getByTestId(`admin-row-${IDS.e1}`).tagName).toBe('A');
     phone.unmount();
 
     setViewport(1280);
-    renderAdmin('/admin');
+    renderAdmin(`/admin?date=${TODAY}`);
     const table = await screen.findByRole('table', { name: a.table.caption });
     expect(table.closest('.ds-table-wrap')).toBeInTheDocument();
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
@@ -509,7 +509,7 @@ describe('admin correct entry', () => {
 
     it('opens from the row, keeps the list where it is, and puts focus on the first field', async () => {
       setViewport(1280);
-      const { router } = renderAdmin('/admin');
+      const { router } = renderAdmin(`/admin?date=${TODAY}`);
       await dayLoaded();
       const loads = calls('GET', '/api/admin/entries').length;
       click(rowLink());
@@ -523,7 +523,7 @@ describe('admin correct entry', () => {
 
     it('Escape closes it, returns to the list and puts focus back on the row link', async () => {
       setViewport(1280);
-      const { router } = renderAdmin('/admin');
+      const { router } = renderAdmin(`/admin?date=${TODAY}`);
       await dayLoaded();
       const link = rowLink();
       link.focus();
@@ -536,7 +536,7 @@ describe('admin correct entry', () => {
     });
 
     it('Cancel and the Close button close it without sending anything', async () => {
-      const { router } = renderAdmin('/admin');
+      const { router } = renderAdmin(`/admin?date=${TODAY}`);
       await dayLoaded();
       click(screen.getByTestId(`admin-row-${IDS.e1}`));
       const dialog = await entryDialog();
@@ -554,7 +554,7 @@ describe('admin correct entry', () => {
     });
 
     it("the browser's Back closes it; Forward opens it again", async () => {
-      const { router } = renderAdmin('/admin');
+      const { router } = renderAdmin(`/admin?date=${TODAY}`);
       await dayLoaded();
       click(screen.getByTestId(`admin-row-${IDS.e1}`));
       await entryDialog();

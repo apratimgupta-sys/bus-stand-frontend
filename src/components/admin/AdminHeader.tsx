@@ -1,9 +1,32 @@
 import { t } from 'i18next';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { Icon } from '@/components/Icon';
-import { weekday } from '@/core/businessDate';
+import { TICKET_ENTRIES_ENABLED } from '@/config/features';
+import { istDate, weekday } from '@/core/businessDate';
 import { dayMonthYear } from '@/core/display';
+import { useSessionStore } from '@/state/session';
+
+/** The Daily record screens: the day list (`/admin?date=`), the pass list and its correction, the ticket correction. */
+const isDailyRecord = (path: string): boolean => path === '/admin' || /^\/admin\/(passes|pass|entry)(\/|$)/.test(path);
+
+/** Dashboard and Daily record, for the admin only (the counter's Settings uses this header too). The current one is marked. */
+function AdminNav() {
+  const admin = useSessionStore((s) => s.state === 'admin');
+  const { pathname } = useLocation();
+  if (!admin) return null;
+  const daily = TICKET_ENTRIES_ENABLED ? `/admin?date=${istDate(new Date())}` : '/admin/passes';
+  return (
+    <nav className="ds-header__nav" aria-label={t('admin.dashboard.navLabel')}>
+      <Link to="/admin/dashboard" className="ds-header__link" aria-current={pathname.startsWith('/admin/dashboard') ? 'page' : undefined}>
+        {t('admin.dashboard.navDashboard')}
+      </Link>
+      <Link to={daily} className="ds-header__link" aria-current={isDailyRecord(pathname) ? 'page' : undefined}>
+        {t('admin.dashboard.navDaily')}
+      </Link>
+    </nav>
+  );
+}
 
 /**
  * Dark header of every admin screen: "Admin" overline, the title, an optional back link and actions.
@@ -41,6 +64,7 @@ export function AdminHeader({
           </div>
           {actions && <div className="ds-header__actions">{actions}</div>}
         </div>
+        <AdminNav />
         {children}
       </div>
     </header>

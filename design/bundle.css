@@ -154,6 +154,13 @@ a.ds-row:hover, button.ds-row:hover { background: var(--bg); }
 .ds-header__date-label { flex: 1; min-height: var(--target-min); display: flex; align-items: center; justify-content: center;
   border-radius: var(--radius-md); background: var(--admin-raised); font: 600 16px/24px var(--font-sans); }
 @media (min-width: 960px) { .ds-header__date { max-width: var(--form-max); } }
+/* Admin header navigation: the screens of the admin (Dashboard, Daily record); the current one is marked with aria-current="page". */
+.ds-header__nav { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.ds-header__link { display: inline-flex; align-items: center; min-height: var(--target-min); padding: 0 var(--space-3-5); border-radius: var(--radius-md);
+  color: var(--admin-sub); text-decoration: none; font: 600 14px/20px var(--font-sans); }
+.ds-header__link:hover { color: var(--on-accent); background: var(--admin-raised); }
+.ds-header__link[aria-current="page"] { color: var(--on-accent); background: var(--admin-raised); box-shadow: inset 0 -2px 0 var(--on-accent); }
+.ds-header__link:focus-visible { outline: 2px solid var(--on-accent); outline-offset: 2px; }
 
 /* Detail list */
 .ds-dl { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-2xl); padding: var(--space-1) 18px; }
@@ -255,6 +262,7 @@ a.ds-row:hover, button.ds-row:hover { background: var(--bg); }
 .ds-flag--neutral { background: var(--neutral-soft); color: var(--ink-2); }
 .ds-flag--danger { background: var(--danger-soft); color: var(--danger-ink); }
 .ds-flag--accent { background: var(--accent-soft); color: var(--accent); }
+.ds-flag--ok { background: var(--ok-soft); color: var(--ok); }
 .ds-flags { display: inline-flex; flex-wrap: wrap; gap: var(--space-1-5); }
 
 /* ------------------------------------------------------------------------------------------------
@@ -326,7 +334,8 @@ a.ds-row:hover, button.ds-row:hover { background: var(--bg); }
 .ds-stats--tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 @media (min-width: 960px) { .ds-stats--tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .ds-stat--tile { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: var(--space-3-5) var(--space-4); }
-.ds-stat--tile .ds-stat__value { font: 700 26px/32px var(--font-sans); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ds-stat--tile .ds-stat__value { font: 700 21px/28px var(--font-sans); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+@media (min-width: 960px) { .ds-stat--tile .ds-stat__value { font: 700 26px/32px var(--font-sans); } }
 .ds-stat__delta { display: inline-flex; align-items: baseline; gap: var(--space-1); font: 600 13px/18px var(--font-sans); font-variant-numeric: tabular-nums; }
 .ds-stat__delta--up { color: var(--ok); }
 .ds-stat__delta--down { color: var(--danger); }
@@ -345,6 +354,7 @@ a.ds-row:hover, button.ds-row:hover { background: var(--bg); }
 .ds-range__chip[aria-pressed="true"]:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 .ds-range__custom { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); }
 .ds-range__custom .ds-input { width: auto; min-width: 150px; height: var(--target-min); font-size: 15px; }
+.ds-range__custom > .ds-field__error, .ds-range__custom > .ds-field__hint { flex: 1 0 100%; }
 @media (min-width: 960px) {
   .ds-range { flex-direction: row; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-4); }
   .ds-range__chips { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
@@ -377,8 +387,17 @@ a.ds-row:hover, button.ds-row:hover { background: var(--bg); }
 .ds-chartcard__toggle[aria-pressed="true"] { background: var(--accent-soft); }
 .ds-chartcard__body { min-width: 0; }
 .ds-chartcard__body > .ds-table-wrap { border-radius: var(--radius-md); }
+.ds-chartcard .ds-table--compact th, .ds-chartcard .ds-table--compact td { padding-inline: var(--space-2); }
 .ds-chartcard__empty { min-height: 160px; display: flex; align-items: center; justify-content: center; padding: var(--space-6) var(--space-4); text-align: center;
   font: 400 14px/20px var(--font-sans); color: var(--muted); }
+/* Chart grid: cards one under the other on the phone, two across from 960px; a card that spans (ds-chartgrid__wide) takes the full row. */
+.ds-chartgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+@media (min-width: 960px) { .ds-chartgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ds-chartgrid__wide { grid-column: 1 / -1; } }
+.ds-chartgrid > * { display: flex; flex-direction: column; min-width: 0; }
+.ds-chartgrid > * > .ds-chartcard { flex: 1; }
+/* A long table inside a card scrolls in place (the head stays); give the wrap tabindex=0 and a label so the keyboard can scroll it. */
+.ds-table-wrap--scroll { max-height: 440px; }
+.ds-table-wrap--scroll:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 /* Chart: hand-built SVG on tokens. Colour of a series comes from --series (set by a ds-chart__cat-N class), default accent.
    Render the SVG at its real pixel width so 12px ticks stay 12px. */
@@ -418,3 +437,16 @@ a.ds-row:hover, button.ds-row:hover { background: var(--bg); }
 .ds-chart__hit { fill: transparent; stroke: none; }
 .ds-chart .ds-chart__mark:focus-visible { outline: none; }
 .ds-chart__mark:focus-visible > .ds-chart__hit { stroke: var(--focus-ring); stroke-width: 2; }
+
+/* Loading. A refetch keeps the old figures and dims them (no skeleton, no layout jump); the first load shows skeleton blocks in the cards.
+   The dim fades in only when the person has not asked for reduced motion. */
+.ds-chartcard--loading .ds-chartcard__body, .ds-stats--loading .ds-stat--tile { opacity: .5; }
+@media (prefers-reduced-motion: no-preference) {
+  .ds-chartcard--loading .ds-chartcard__body, .ds-stats--loading .ds-stat--tile { transition: opacity 150ms ease-out; }
+  .ds-skeleton { animation: ds-skeleton-pulse 1.4s ease-in-out infinite; }
+}
+@keyframes ds-skeleton-pulse { 50% { opacity: .55; } }
+.ds-skeleton { display: block; height: 16px; border-radius: var(--radius-md); background: var(--divider); }
+.ds-skeleton--value { width: 60%; height: 32px; }
+.ds-skeleton--short { width: 40%; }
+.ds-skeleton--block { height: 180px; }

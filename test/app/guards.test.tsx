@@ -65,10 +65,10 @@ describe('route guards', () => {
     expect(await screen.findByRole('heading', { name: /^Today, \d+ \w+$/ })).toBeInTheDocument();
   });
 
-  it.each(['/', '/duty', '/entry/new', '/entry/abc', '/entry/abc/edit', '/bus/new'])('admin on %s goes to /admin', async (path) => {
+  it.each(['/', '/duty', '/entry/new', '/entry/abc', '/entry/abc/edit', '/bus/new'])('admin on %s goes to /admin/dashboard', async (path) => {
     const router = await renderAt(path, 'admin');
-    await waitFor(() => expect(at(router)).toBe('/admin'));
-    expect(await screen.findByRole('heading', { name: 'Daily record' })).toBeInTheDocument();
+    await waitFor(() => expect(at(router)).toBe('/admin/dashboard'));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
   });
 
   it.each(['/', '/entry/new', '/entry/abc', '/entry/abc/edit', '/bus/new'])(
