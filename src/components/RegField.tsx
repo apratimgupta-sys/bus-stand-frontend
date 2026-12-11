@@ -82,7 +82,7 @@ export function RegField({
           <p className="ds-field__error" role="alert">
             {error}{' '}
             {onUseAnyway && (
-              <button type="button" className="app-linkbtn" onClick={onUseAnyway}>
+              <button type="button" className="ds-btn ds-btn--text" onClick={onUseAnyway}>
                 {t('pass.useAnyway')}
               </button>
             )}

@@ -29,7 +29,7 @@ export function Toast({
     <div className="app-toast" role="status" aria-live="polite">
       <Icon name="check" size={20} strokeWidth={2.4} className="ds-glyph--ok" />
       <span className="app-toast__text">{children}</span>
-      <button type="button" className="app-toast__close" aria-label={dismissLabel} onClick={onDismiss}>
+      <button type="button" className="ds-iconbtn app-toast__close" aria-label={dismissLabel} onClick={onDismiss}>
         <span aria-hidden="true">×</span>
       </button>
     </div>

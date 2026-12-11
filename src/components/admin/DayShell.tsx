@@ -42,7 +42,7 @@ export function DayShell({ module, extra = '', children }: { module: Module; ext
             <Link to={TICKET_ENTRIES_ENABLED ? '/admin/manage/buses' : '/admin/manage/vehicles'} className="ds-btn ds-btn--on-dark ds-btn--sm">
               {t('admin.manageButton')}
             </Link>
-            <SignOutButton className="ds-btn ds-btn--on-dark ds-btn--sm" />
+            <SignOutButton className="ds-btn--on-dark ds-btn--sm" />
           </>
         }
       >

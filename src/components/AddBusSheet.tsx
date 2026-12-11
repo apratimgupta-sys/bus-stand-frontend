@@ -126,7 +126,7 @@ export function AddBusSheet({
             <Icon name="alert-circle" />
             <span>
               {t('bus.duplicate', { reg: existing.regNo })}{' '}
-              <button type="button" className="app-linkbtn" onClick={() => onUseExisting(existing)}>
+              <button type="button" className="ds-btn ds-btn--text" onClick={() => onUseExisting(existing)}>
                 {t('bus.useThat')}
               </button>
             </span>

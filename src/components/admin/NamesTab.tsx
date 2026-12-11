@@ -77,7 +77,7 @@ export function NamesTab() {
                   </button>
                   <button
                     type="button"
-                    className={o.isActive ? 'ds-btn ds-btn--danger ds-btn--sm' : 'ds-btn ds-btn--secondary ds-btn--sm'}
+                    className="ds-btn ds-btn--secondary ds-btn--sm"
                     aria-label={`${t(o.isActive ? 'admin.manage.deactivate' : 'admin.manage.restore')} ${o.name}`}
                     disabled={gate.blocked}
                     onClick={() => void change(officers, o, { isActive: !o.isActive })}

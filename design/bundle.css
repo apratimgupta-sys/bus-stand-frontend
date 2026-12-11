@@ -20,14 +20,22 @@
 .ds-btn--secondary:hover { color: var(--accent-hover); border-color: var(--accent-hover); }
 .ds-btn--danger { background: var(--surface); color: var(--danger); border-color: var(--danger); }
 .ds-btn--block { display: flex; width: 100%; }
-.ds-btn--sm { min-height: var(--target-min); min-width: var(--target-min); padding: 0 var(--space-3-5); border-radius: var(--radius-md); font-size: 14px; line-height: 20px; }
+.ds-btn--sm { min-height: var(--target-min); min-width: var(--target-min); padding: 0 var(--space-3-5); border-radius: var(--radius-md); font-size: 14px; line-height: 20px; white-space: nowrap; }
+/* Text button: no ground, no border, accent label. Low-key and inline actions; keeps the 44px tap target. */
+.ds-btn--text { background: transparent; border-color: transparent; color: var(--accent); min-height: var(--target-min); min-width: var(--target-min);
+  padding: 0 var(--space-2); border-radius: var(--radius-md); font-size: 15px; line-height: 22px; }
+.ds-btn--text:hover { color: var(--accent-hover); text-decoration: underline; }
+.ds-btn--text[disabled]:hover, .ds-btn--text[aria-disabled="true"]:hover { color: var(--accent); text-decoration: none; }
 .ds-btn--on-dark { background: transparent; color: var(--on-accent); border: 1px solid var(--admin-line); }
 .ds-btn[disabled], .ds-btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 .ds-iconbtn { width: var(--target-min); height: var(--target-min); display: inline-flex; align-items: center; justify-content: center;
   border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink); cursor: pointer; }
 .ds-iconbtn--on-dark { background: var(--admin-raised); color: var(--on-accent); }
-.ds-link { color: var(--accent); font-weight: 600; text-decoration: none; }
+/* Link: navigation only. Also safe on a <button>: the browser's button chrome is reset. */
+.ds-link { appearance: none; -webkit-appearance: none; background: none; border: 0; padding: 0; margin: 0; font: inherit; text-align: inherit;
+  color: var(--accent); font-weight: 600; text-decoration: none; cursor: pointer; }
 .ds-link:hover { color: var(--accent-hover); text-decoration: underline; }
+.ds-link[disabled], .ds-link[aria-disabled="true"] { opacity: .45; cursor: not-allowed; text-decoration: none; }
 
 /* Field */
 .ds-field { display: flex; flex-direction: column; gap: var(--space-1-5); }
@@ -180,7 +188,9 @@ a.ds-row:hover, button.ds-row:hover { background: var(--bg); }
 .ds-fees__item { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--control-md);
   padding: var(--space-2) var(--space-3-5); border-bottom: 1px solid var(--divider); font: 400 15px/22px var(--font-sans); }
 .ds-fees__item:last-child { border-bottom: 0; }
+.ds-fees__name { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1-5) var(--space-2); }
 .ds-fees__type { font-weight: 600; }
+.ds-fees__item--off .ds-fees__type, .ds-fees__item--off .ds-fees__fee { color: var(--muted); }
 .ds-fees__fee { font: 700 15px/22px var(--font-sans); font-variant-numeric: tabular-nums; }
 .ds-fees__upcoming { display: block; margin-top: 2px; font: 400 13px/18px var(--font-sans); color: var(--warn-ink); }
 .ds-fees__history { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }

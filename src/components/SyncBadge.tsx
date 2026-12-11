@@ -33,6 +33,7 @@ export function SyncBadge() {
   }
 
   return (
+    // ds-compliance-ok: the sync badge is a ds-badge (a design-system component) that doubles as a button; app.css resets the chrome and gives it a focus ring
     <button type="button" className={`ds-badge ds-badge--${tone} app-badge`} onClick={() => syncScheduler.nudge()}>
       {text}
     </button>

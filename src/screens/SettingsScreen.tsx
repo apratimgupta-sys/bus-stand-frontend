@@ -123,7 +123,7 @@ export default function SettingsScreen() {
           }}
         />
       ) : (
-        <button type="button" className="ds-link" onClick={() => setAdding(true)}>
+        <button type="button" className="ds-btn ds-btn--secondary ds-btn--block" onClick={() => setAdding(true)}>
           {t('settings.addType')}
         </button>
       )}

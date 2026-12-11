@@ -46,10 +46,12 @@ export function FeeTable({
         {list.types.map((ty) => {
           const fee = feeFor(list.history, ty.id, today);
           return (
-            <div key={ty.id} className="ds-fees__item" data-testid={`fee-type-${ty.id}`}>
+            <div key={ty.id} className={ty.isActive ? 'ds-fees__item' : 'ds-fees__item ds-fees__item--off'} data-testid={`fee-type-${ty.id}`}>
               <span>
-                <span className="ds-fees__type">{ty.name}</span>
-                {!ty.isActive && <span className="ds-field__hint">{t('settings.deactivated')}</span>}
+                <span className="ds-fees__name">
+                  <span className="ds-fees__type">{ty.name}</span>
+                  {!ty.isActive && <span className="ds-flag ds-flag--neutral">{t('settings.deactivated')}</span>}
+                </span>
                 {upcomingDates(list.history, ty.id, today).map((d) => (
                   <span key={d} className="ds-fees__upcoming">
                     {t('settings.upcoming', { fee: formatRupeesShort(feeFor(list.history, ty.id, d) ?? 0), date: feeDate(d, today) })}
@@ -60,7 +62,7 @@ export function FeeTable({
                 <span className="ds-fees__fee">{fee === null ? '' : formatPaise(fee)}</span>
                 <button
                   type="button"
-                  className="ds-link"
+                  className="ds-btn ds-btn--secondary ds-btn--sm"
                   disabled={blocked}
                   aria-label={`${t(ty.isActive ? 'settings.deactivate' : 'settings.restore')} ${ty.name}`}
                   onClick={() => onToggleActive(ty)}

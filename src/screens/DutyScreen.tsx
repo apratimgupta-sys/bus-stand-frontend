@@ -123,7 +123,7 @@ export default function DutyScreen() {
         <ul className="app-officers" aria-label={t('duty.listLabel')}>
           {shown.map((o) => (
             <li key={o.id}>
-              <button type="button" className="app-officer" onClick={() => void choose(o)} disabled={busy}>
+              <button type="button" className="ds-row app-officer" onClick={() => void choose(o)} disabled={busy}>
                 <span className="app-officer__avatar" aria-hidden="true">
                   {initials(o.name)}
                 </span>

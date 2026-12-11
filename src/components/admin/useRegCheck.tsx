@@ -31,7 +31,7 @@ export function useRegFormat(text: string, original: string, id?: string): RegFo
     warning: bad ? (
       <p id={id} className="ds-field__error" role="alert">
         {t('pass.errFormat')}{' '}
-        <button type="button" className="app-linkbtn" onClick={() => setAccepted(text)}>
+        <button type="button" className="ds-btn ds-btn--text" onClick={() => setAccepted(text)}>
           {t('pass.useAnyway')}
         </button>
       </p>
