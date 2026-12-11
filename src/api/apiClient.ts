@@ -63,6 +63,8 @@ export interface ApiClient {
   get<T>(path: string, opts?: RequestOptions): Promise<T>;
   post<T>(path: string, body?: unknown, opts?: Omit<RequestOptions, 'body'>): Promise<T>;
   put<T>(path: string, body?: unknown, opts?: Omit<RequestOptions, 'body'>): Promise<T>;
+  /** An authenticated GET whose answer is a file: the bytes and the filename from Content-Disposition (null if absent). */
+  getFile(path: string): Promise<{ blob: Blob; filename: string | null }>;
 }
 
 const nonEmpty = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
@@ -99,6 +101,8 @@ interface Answer {
   status: number;
   statusText: string;
   text: string;
+  blob?: Blob;
+  disposition?: string | null;
 }
 
 function toApiError(res: Answer): ApiError {
@@ -124,12 +128,13 @@ async function send(
   token: string | null,
   timeoutMs: number,
   options: ClientOptions,
+  asFile = false,
 ): Promise<Answer> {
   const root = options.baseUrl ?? (import.meta.env.VITE_API_BASE_URL as string | undefined);
   if (!root) throw new Error('API base URL is not configured'); // before any network call
   const url = `${root.replace(/\/+$/, '')}${path}`;
   const doFetch = options.fetch ?? fetch;
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = { Accept: asFile ? '*/*' : 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
   const controller = new AbortController();
@@ -145,6 +150,9 @@ async function send(
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
     });
+    if (asFile && res.status >= 200 && res.status <= 299) {
+      return { status: res.status, statusText: res.statusText, text: '', blob: await res.blob(), disposition: res.headers.get('Content-Disposition') };
+    }
     const text = await res.text();
     return { status: res.status, statusText: res.statusText, text };
   } catch (e) {
@@ -153,6 +161,22 @@ async function send(
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** The filename of a Content-Disposition header (filename*=UTF-8'' wins over filename=), or null. */
+export function filenameOf(header: string | null): string | null {
+  if (!header) return null;
+  const star = /filename\*\s*=\s*(?:UTF-8|utf-8)''([^;]+)/.exec(header);
+  if (star) {
+    try {
+      return decodeURIComponent(star[1]!.trim());
+    } catch {
+      // fall through to the plain form
+    }
+  }
+  const plain = /filename\s*=\s*(?:"([^"]*)"|([^;]+))/.exec(header);
+  const name = (plain?.[1] ?? plain?.[2])?.trim();
+  return name ? name : null;
 }
 
 function parse<T>(res: Answer): T {
@@ -213,7 +237,19 @@ export function createApiClient(hooks: AuthHooks, options: ClientOptions = {}): 
     return parse<T>(retry);
   }
 
+  async function getFile(path: string): Promise<{ blob: Blob; filename: string | null }> {
+    let res = await send('GET', path, undefined, await hooks.getAccessToken(), timeoutMs, options, true);
+    if (res.status === 401) {
+      await refresh();
+      res = await send('GET', path, undefined, await hooks.getAccessToken(), timeoutMs, options, true);
+      if (res.status === 401) await hooks.onExpired();
+    }
+    if (res.status < 200 || res.status > 299) throw toApiError(res);
+    return { blob: res.blob ?? new Blob(), filename: filenameOf(res.disposition ?? null) };
+  }
+
   return {
+    getFile,
     get: (path, opts) => request('GET', path, opts),
     post: (path, body, opts) => request('POST', path, { ...opts, body }),
     put: (path, body, opts) => request('PUT', path, { ...opts, body }),

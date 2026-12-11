@@ -400,6 +400,15 @@
       "bus": "Bus saved.",
       "vehicle": "Vehicle saved.",
       "officer": "Name saved."
+    },
+    "dashboard": {
+      "range": {
+        "incomplete": "Pick both dates",
+        "fromAfterTo": "The start date is after the end date",
+        "toInFuture": "The end date cannot be after today",
+        "tooEarly": "Dates start from 1 Jan 2020",
+        "tooLong": "Pick at most a year"
+      }
     }
   },
   "pass": {
