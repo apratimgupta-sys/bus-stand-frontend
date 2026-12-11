@@ -33,6 +33,12 @@
   --admin-line: #4b5563;
   --admin-sub: #d1d5db;
   --focus-ring: var(--accent);
+  --chart-cat-1: #0b5cad;
+  --chart-cat-2: #e8651a;
+  --chart-cat-3: #6a4ce2;
+  --chart-cat-4: #c93c8a;
+  --chart-cat-5: #7a8200;
+  --chart-cat-6: #0b8aa8;
   /* font */
   --font-sans: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   /* spacing */
