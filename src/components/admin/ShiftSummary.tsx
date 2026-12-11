@@ -76,33 +76,33 @@ function ShiftCard({ row, date, today, onChanged }: { row: ShiftRow; date: strin
         {changed !== null && changed !== 0 && <p className="ds-shift__changed">{t('admin.shift.changed', { amount: signed(changed) })}</p>}
       </div>
       <div className="ds-shifts__action">
-      {notice && (
-        <p className="ds-field__hint" role="status">
-          {notice}
-        </p>
-      )}
-      {editing ? (
-        <DepositForm
-          date={date}
-          today={today}
-          row={row}
-          onCancel={() => setEditing(false)}
-          onSaved={() => {
-            setEditing(false);
-            setNotice(null);
-            onChanged();
-          }}
-          onConflict={() => {
-            setEditing(false);
-            setNotice(t('admin.shift.exists'));
-            onChanged();
-          }}
-        />
-      ) : (
-        <button type="button" className="ds-btn ds-btn--secondary ds-btn--block" onClick={() => setEditing(true)}>
-          {t(row.deposit ? 'admin.shift.correct' : 'admin.shift.record')}
-        </button>
-      )}
+        {notice && (
+          <p className="ds-field__hint" role="status">
+            {notice}
+          </p>
+        )}
+        {editing ? (
+          <DepositForm
+            date={date}
+            today={today}
+            row={row}
+            onCancel={() => setEditing(false)}
+            onSaved={() => {
+              setEditing(false);
+              setNotice(null);
+              onChanged();
+            }}
+            onConflict={() => {
+              setEditing(false);
+              setNotice(t('admin.shift.exists'));
+              onChanged();
+            }}
+          />
+        ) : (
+          <button type="button" className="ds-btn ds-btn--secondary ds-btn--block" onClick={() => setEditing(true)}>
+            {t(row.deposit ? 'admin.shift.correct' : 'admin.shift.record')}
+          </button>
+        )}
       </div>
     </section>
   );
