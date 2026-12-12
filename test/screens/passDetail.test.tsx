@@ -46,6 +46,18 @@ describe('Pass detail', () => {
     expect(screen.queryByText(en.detail.closed)).toBeNull();
   });
 
+  it('a pass without a registration is headed by its type and never says "No number", in the void question too', async () => {
+    const db = openTestDb();
+    const env = await passEnv(db);
+    const pass = await env.passes.createWithoutVehicle({ vehicleTypeId: env.bus.vehicleTypeId, officerId: env.officer.id });
+    renderApp(`/pass/${pass.id}`, { db });
+    expect(await screen.findAllByText('Bus (interstate)')).toHaveLength(2); // the heading and the type
+    expect(screen.queryByText(en.pass.noNumber)).toBeNull();
+    fireEvent.click(voidBtn());
+    const dialog = await screen.findByRole('dialog', { name: en.pass.voidTitle });
+    expect(within(dialog).getByText('Bus (interstate), ₹ 150.00. The pass stays in the list, struck through, and is left out of the totals.')).toBeInTheDocument();
+  });
+
   it('shows the Fee differs flag', async () => {
     const { db, pass } = await makePass();
     await db.passes.update(pass.id, { feeDiffers: true, syncState: 'synced' });

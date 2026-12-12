@@ -1,5 +1,4 @@
 import { t } from 'i18next';
-import { regLabel } from '@/components/regLabel';
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useServices } from '@/app/services';
@@ -28,7 +27,7 @@ function PassCard({ pass }: { pass: Pass }) {
     <>
       <div className="ds-card ds-card--detail">
         <div className="app-header-row">
-          <span className={struck ? `app-reg ${struck}` : 'app-reg'}>{regLabel(pass.regNoSnapshot)}</span>
+          <span className={struck ? `app-reg ${struck}` : 'app-reg'}>{pass.regNoSnapshot ?? pass.vehicleTypeNameSnapshot}</span>
           <span className="app-chips">
             {pass.feeDiffers && <span className="ds-flag ds-flag--warn">{t('pass.feeDiffers')}</span>}
             {pass.isVoided && <span className="ds-flag ds-flag--neutral">{t('pass.voidedChip')}</span>}
@@ -154,7 +153,11 @@ export default function PassDetailScreen() {
       {voiding && pass && (
         <VoidDialog
           title={t('pass.voidTitle')}
-          body={t('pass.voidBody', { reg: regLabel(pass.regNoSnapshot), type: pass.vehicleTypeNameSnapshot, fee: formatPaise(pass.feePaise) })}
+          body={
+            pass.regNoSnapshot === null
+              ? t('pass.voidBodyNoReg', { type: pass.vehicleTypeNameSnapshot, fee: formatPaise(pass.feePaise) })
+              : t('pass.voidBody', { reg: pass.regNoSnapshot, type: pass.vehicleTypeNameSnapshot, fee: formatPaise(pass.feePaise) })
+          }
           confirmLabel={t('pass.void')}
           failed={failed}
           onConfirm={voidIt}

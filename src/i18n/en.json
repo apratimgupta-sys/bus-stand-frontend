@@ -557,6 +557,7 @@
     "void": "Void pass",
     "voidTitle": "Void this pass?",
     "voidBody": "{{reg}}, {{type}}, {{fee}}. The pass stays in the list, struck through, and is left out of the totals.",
+    "voidBodyNoReg": "{{type}}, {{fee}}. The pass stays in the list, struck through, and is left out of the totals.",
     "notFound": "This pass is not on this device.",
     "needsAdmin": "The server did not accept this pass as saved. The admin will check it.",
     "voidedChip": "VOID"

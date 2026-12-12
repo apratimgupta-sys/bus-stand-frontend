@@ -63,7 +63,7 @@ describe('Pass today', () => {
     await waitFor(() => expect(pathOf(app.router)).toBe('/duty'));
   });
 
-  it('lists passes newest first with time, registration, type, fee and status', async () => {
+  it('lists passes newest first with time, type, registration, fee and status', async () => {
     const db = openTestDb();
     const env = await passEnv(db);
     const a = await env.passes.create({ vehicleId: env.car.id, officerId: env.officer.id });
@@ -75,14 +75,26 @@ describe('Pass today', () => {
     const rowA = screen.getByTestId(`pass-row-${a.id}`);
     expect(rowB.compareDocumentPosition(rowA) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(rowB).getByText('14:07')).toBeInTheDocument();
-    expect(within(rowB).getByText('JH02BB2222')).toBeInTheDocument();
-    expect(within(rowB).getByText('Bus (interstate)')).toBeInTheDocument();
+    // The type is the title, the registration the line under it.
+    expect(within(rowB).getByText('Bus (interstate)')).toHaveClass('ds-row__title');
+    expect(within(rowB).getByText('JH02BB2222')).toHaveClass('ds-row__meta');
     expect(within(rowB).getByText('₹ 150.00')).toBeInTheDocument();
     expect(within(rowB).getByRole('img', { name: en.counter.statusSynced })).toBeInTheDocument();
     expect(within(rowA).getByText('₹ 50.00')).toBeInTheDocument();
     expect(within(rowA).getByRole('img', { name: en.counter.statusPending })).toBeInTheDocument();
     expect(rowA).toHaveAttribute('href', `/pass/${a.id}`);
     expect(within(rowA).queryByText(en.pass.feeDiffers)).toBeNull();
+  });
+
+  it('a pass without a registration shows only its type, with no line for the number', async () => {
+    const db = openTestDb();
+    const env = await passEnv(db);
+    const p = await env.passes.createWithoutVehicle({ vehicleTypeId: env.bus.vehicleTypeId, officerId: env.officer.id });
+    renderApp('/pass', { db });
+    const row = await screen.findByTestId(`pass-row-${p.id}`);
+    expect(within(row).getByText(p.vehicleTypeNameSnapshot)).toHaveClass('ds-row__title');
+    expect(row.querySelector('.ds-row__meta')).toBeNull();
+    expect(within(row).queryByText(en.pass.noNumber)).toBeNull();
   });
 
   it('marks a pass whose fee differs with the warn flag', async () => {
