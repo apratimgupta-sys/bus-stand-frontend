@@ -99,4 +99,5 @@ export const appRoutes: RouteObject[] = [
   },
 ];
 
-export const createAppRouter = () => createBrowserRouter(appRoutes);
+/** Routes live under the build's base path (`/`, or `/bus-mis/` on RSCCL); route paths stay as they are. */
+export const createAppRouter = () => createBrowserRouter(appRoutes, { basename: import.meta.env.BASE_URL });

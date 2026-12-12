@@ -4,6 +4,7 @@ import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { openDb } from '@/db/client';
 import { runBackgroundSync } from '@/pwa/swSync';
 import { BACKGROUND_SYNC_TAG } from '@/sync/backgroundTag';
+import { apiPathPattern } from '@/pwa/apiPath';
 
 // The DOM lib is on for the app; these are the few worker types this file needs.
 interface WorkerEvent extends Event {
@@ -26,9 +27,11 @@ const sw = self as unknown as WorkerScope;
 const manifest = (self as unknown as Pick<WorkerScope, '__WB_MANIFEST'>).__WB_MANIFEST;
 
 // The built app is precached; the API is never cached (its answers are the sync engine's business).
+// Everything lives under the base path (`/`, or `/bus-mis/` on RSCCL), the API included.
+const BASE = import.meta.env.BASE_URL;
 cleanupOutdatedCaches();
 precacheAndRoute(manifest);
-registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { denylist: [/^\/api\//] }));
+registerRoute(new NavigationRoute(createHandlerBoundToURL(`${BASE}index.html`), { denylist: [apiPathPattern(BASE)] }));
 
 clientsClaim();
 

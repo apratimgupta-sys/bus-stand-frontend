@@ -2,8 +2,14 @@ import { fileURLToPath, URL } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
+import { basePath } from './src/config/basePath';
+
+// `/` (Render) unless VITE_BASE_PATH says otherwise, e.g. `/bus-mis/` on RSCCL. One setting drives the asset
+// URLs, the router (import.meta.env.BASE_URL), the service worker's fallback and scope, and the manifest.
+const base = basePath(process.env.VITE_BASE_PATH);
 
 export default defineConfig({
+  base,
   plugins: [
     react(),
     // Not in the test run: the tests mock 'virtual:pwa-register'.
@@ -18,15 +24,15 @@ export default defineConfig({
             injectRegister: false,
             includeAssets: ['icons/apple-touch-icon-180x180.png'],
             manifest: {
-              id: '/',
+              id: base,
               name: 'Bus Stand MIS',
               short_name: 'Bus Stand',
               description: 'Record buses, tickets and collection for the day.',
               display: 'standalone',
               orientation: 'any',
               categories: ['business', 'productivity'],
-              start_url: '/',
-              scope: '/',
+              start_url: base,
+              scope: base,
               theme_color: '#0B5CAD',
               background_color: '#F5F6F8',
               lang: 'en-IN',

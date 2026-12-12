@@ -44,5 +44,13 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: 240_000,
     },
+    {
+      // The default build served under /bus-mis/ (as on RSCCL), for e2e/basePath.spec.ts.
+      command:
+        'VITE_BASE_PATH=/bus-mis/ VITE_API_BASE_URL=http://api.test npx vite build --outDir dist-base --emptyOutDir && VITE_BASE_PATH=/bus-mis/ npx vite preview --bypass-lock --outDir dist-base --port 4175 --strictPort',
+      url: 'http://localhost:4175/bus-mis/',
+      reuseExistingServer: !process.env.CI,
+      timeout: 240_000,
+    },
   ],
 });
