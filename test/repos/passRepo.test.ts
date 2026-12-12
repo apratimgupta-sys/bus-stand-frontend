@@ -324,4 +324,39 @@ describe('passRepo.getDay', () => {
       expect(await pending(s.db)).toHaveLength(0);
     });
   });
+
+  describe('createWithoutVehicle', () => {
+    it('saves a pass with no vehicle and no registration, charged the chosen type, and queues only the pass', async () => {
+      const s = await setup();
+      const pass = await s.passes.createWithoutVehicle({ vehicleTypeId: VT.tempo, officerId: s.off.id });
+
+      expect(pass).toMatchObject({
+        vehicleId: null,
+        regNoSnapshot: null,
+        vehicleTypeId: VT.tempo,
+        feePaise: 2000,
+        officerId: s.off.id,
+        businessDate: TODAY,
+        syncState: 'pending',
+      });
+      expect(await s.db.passes.get(pass.id)).toEqual(pass);
+      expect(await s.db.vehicles.count()).toBe(2); // the two set up; none added
+      const items = await payloads(s.db);
+      expect(items.map((x) => x.kind)).toEqual(['passCreate']);
+      expect(items[0]!.p).toMatchObject({ op: 'create', id: pass.id, vehicleId: null, vehicleTypeId: VT.tempo, feePaise: 2000 });
+      // it counts in the day like any pass
+      expect((await s.passes.getDay(TODAY)).totals).toMatchObject({ count: 1, feePaise: 2000 });
+    });
+
+    it('refuses with NO_FEES, an unknown officer or a deactivated type, writing nothing', async () => {
+      const none = await setup(NOW, { fees: false });
+      expect(await field(none.passes.createWithoutVehicle({ vehicleTypeId: VT.car, officerId: none.off.id }))).toBe('NO_FEES');
+      const s = await setup();
+      expect(await field(s.passes.createWithoutVehicle({ vehicleTypeId: VT.car, officerId: 'nope' }))).toBe('officerId');
+      await s.db.vehicleTypes.update(VT.car, { isActive: false });
+      expect(await field(s.passes.createWithoutVehicle({ vehicleTypeId: VT.car, officerId: s.off.id }))).toBe('vehicleTypeId');
+      expect(await pending(s.db)).toHaveLength(0);
+      expect(await pending(none.db)).toHaveLength(0);
+    });
+  });
 });

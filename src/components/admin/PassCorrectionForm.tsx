@@ -30,7 +30,9 @@ export interface PassActions {
  */
 export function PassCorrectionForm({ pass, types, actions }: { pass: AdminPass; types: FeeType[]; actions: PassActions }) {
   const [typeId, setTypeId] = useState(pass.vehicleTypeId);
-  const [regNo, setRegNo] = useState(pass.regNoSnapshot);
+  // A pass saved without a registration starts empty; left empty, it stays without one.
+  const original = pass.regNoSnapshot ?? '';
+  const [regNo, setRegNo] = useState(original);
   // Typed in rupees; only amountError (parseRupeesToPaise) turns it into paise.
   const [fee, setFee] = useState(paiseToInput(pass.feePaise));
   const [reason, setReason] = useState('');
@@ -44,20 +46,20 @@ export function PassCorrectionForm({ pass, types, actions }: { pass: AdminPass; 
   if (seen !== pass.updatedAt) {
     setSeen(pass.updatedAt);
     setTypeId(pass.vehicleTypeId);
-    setRegNo(pass.regNoSnapshot);
+    setRegNo(pass.regNoSnapshot ?? '');
     setFee(paiseToInput(pass.feePaise));
   }
 
   const am = amountError(fee, t);
   const reg = regNo.trim();
-  const regProblem = reg.length === 0 || reg.length > MAX_REG_NO ? t('admin.pass.errReg', { max: MAX_REG_NO }) : null;
-  const fmt = useRegFormat(regNo, pass.regNoSnapshot);
+  const regProblem = (reg.length === 0 && original !== '') || reg.length > MAX_REG_NO ? t('admin.pass.errReg', { max: MAX_REG_NO }) : null;
+  const fmt = useRegFormat(regNo, original);
   const trimmed = reason.trim();
   const reasonOk = trimmed.length > 0 && trimmed.length <= MAX_REASON && !reason.includes('\u0000');
 
   const changes: PassChanges = {};
   if (typeId !== pass.vehicleTypeId) changes.vehicleTypeId = typeId;
-  if (fmt.edited && regProblem === null && fmt.value !== pass.regNoSnapshot) changes.regNo = fmt.value;
+  if (fmt.edited && regProblem === null && reg.length > 0 && fmt.value !== original) changes.regNo = fmt.value;
   if (am.value !== null && am.value !== pass.feePaise) changes.feePaise = am.value;
   const changed = Object.keys(changes).length > 0;
   const valuesOk = am.value !== null && am.value > 0 && regProblem === null && !fmt.blocked;
@@ -112,6 +114,7 @@ export function PassCorrectionForm({ pass, types, actions }: { pass: AdminPass; 
           autoCapitalize="characters"
           spellCheck={false}
           value={regNo}
+          placeholder={original === '' ? t('pass.noNumber') : undefined}
           onChange={(e) => setRegNo(e.target.value)}
           aria-invalid={regProblem ? true : undefined}
           aria-describedby={regProblem ? ids.regErr : undefined}

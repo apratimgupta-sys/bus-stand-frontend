@@ -235,3 +235,24 @@ test('a pass that arrives after the deposit shows as "changed since deposit" on 
   await expect(evening.getByTestId('shift-expected')).toHaveText('₹ 50.00');
   await expect(evening.getByText('Not deposited yet')).toBeVisible();
 });
+
+test('a pass saved without a registration syncs with no vehicle and shows "No number"', async ({ page, context }) => {
+  const api = await startAtTenIst(context);
+
+  await startDuty(page);
+  await expect(page.getByRole('button', { name: 'All synced' })).toBeVisible();
+  await openPasses(page);
+
+  await page.getByRole('link', { name: 'New pass' }).click();
+  await page.getByRole('radio', { name: 'Tempo', exact: true }).check();
+  await expect(page.getByTestId('pass-fee')).toContainText('₹');
+  await page.getByRole('button', { name: 'Save pass' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Pass saved' })).toHaveText('Pass saved: Tempo · ₹20×');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+
+  await expect(page.getByText('No number')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'All synced' })).toBeVisible({ timeout: 45_000 });
+  const passes = [...api.state.passes.values()];
+  expect(passes.map((p) => [p.vehicleId, p.regNoSnapshot, p.vehicleTypeId, p.feePaise])).toEqual([[null, null, TYPE_IDS.tempo, 2000]]);
+  expect(api.state.vehicles.size).toBe(0);
+});

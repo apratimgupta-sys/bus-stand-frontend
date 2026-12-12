@@ -144,6 +144,23 @@ describe('admin pass correction', () => {
     expect(putCalls()[0]?.body).toEqual({ vehicleTypeId: VT.car, regNo: 'JH09ZZ0001', reason: 'Wrong vehicle picked', updatedAt: '2026-12-03T09:00:05.654321+00:00' });
   });
 
+  it('a pass without a registration says "No number"; left empty it saves a type change, typed it sends the number', async () => {
+    const pass = server.state.passes.find((x) => x.id === PASS.p2)!;
+    pass.regNoSnapshot = null;
+    pass.vehicleId = null;
+    await openEdit(PASS.p2, en.pass.noNumber);
+    const reg = screen.getByLabelText(p.regLabel) as HTMLInputElement;
+    expect(reg).toHaveValue('');
+    expect(reg).toHaveAttribute('placeholder', en.pass.noNumber);
+    click(screen.getByRole('radio', { name: 'Car' }));
+    type(reasonField(), 'Was a car');
+    expect(screen.queryByText(p.errReg.replace('{{max}}', '20'))).toBeNull();
+    click(button(p.save));
+    await waitFor(() => expect(putCalls()).toHaveLength(1));
+    expect(putCalls()[0]?.body).toMatchObject({ vehicleTypeId: VT.car, reason: 'Was a car' });
+    expect(putCalls()[0]?.body).not.toHaveProperty('regNo');
+  });
+
   // Saved before the format check: an unpadded number (valid format, not canonical) or an odd one.
   it.each(['JH02BB222', 'JH 02 X'])('an untouched legacy registration %j is neither warned about nor sent', async (legacy) => {
     server.state.passes.find((x) => x.id === PASS.p2)!.regNoSnapshot = legacy;

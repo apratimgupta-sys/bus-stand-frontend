@@ -67,7 +67,7 @@ function checkServerPass(p: unknown, where: string): void {
   if (
     !x ||
     !isText(x.id) ||
-    !isText(x.vehicleId) ||
+    (x.vehicleId !== null && !isText(x.vehicleId)) ||
     !isText(x.vehicleTypeId) ||
     !isText(x.officerId) ||
     !isInt(x.feePaise) ||
@@ -244,8 +244,8 @@ async function putServerEntry(t: Tables, e: ServerEntry, syncState: Entry['syncS
 async function putServerPass(t: Tables, p: ServerPass, syncState: Pass['syncState'], at: string): Promise<void> {
   await t.passes.put({
     id: p.id,
-    vehicleId: p.vehicleId,
-    regNoSnapshot: p.regNoSnapshot,
+    vehicleId: p.vehicleId ?? null,
+    regNoSnapshot: p.vehicleId == null ? null : p.regNoSnapshot,
     vehicleTypeId: p.vehicleTypeId,
     vehicleTypeNameSnapshot: p.vehicleTypeNameSnapshot,
     feePaise: p.feePaise,

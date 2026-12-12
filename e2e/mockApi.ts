@@ -88,8 +88,8 @@ interface Vehicle {
 }
 interface Pass {
   id: string;
-  vehicleId: string;
-  regNoSnapshot: string;
+  vehicleId: string | null;
+  regNoSnapshot: string | null;
   vehicleTypeId: string;
   vehicleTypeNameSnapshot: string;
   feePaise: number;
@@ -429,11 +429,12 @@ export function createMockApi(opts: { now?: () => Date } = {}) {
           results.push({ id, status: 'duplicate' });
           continue;
         }
-        const vehicle = canonicalVehicle(String(item.vehicleId));
+        // No vehicleId: a pass saved without a registration.
+        const vehicle = item.vehicleId == null ? null : canonicalVehicle(String(item.vehicleId));
         const officer = state.officers.get(String(item.officerId));
         const type = state.vehicleTypes.get(String(item.vehicleTypeId));
         const fee = item.feePaise;
-        if (!vehicle || !officer || !type || !Number.isInteger(fee) || (fee as number) < 1) {
+        if (vehicle === undefined || !officer || !type || !Number.isInteger(fee) || (fee as number) < 1) {
           results.push({ id, status: 'rejected', code: 'VALIDATION' });
           continue;
         }
@@ -441,8 +442,8 @@ export function createMockApi(opts: { now?: () => Date } = {}) {
         const date = istDate(at);
         state.passes.set(id, {
           id,
-          vehicleId: vehicle.id,
-          regNoSnapshot: vehicle.regNo,
+          vehicleId: vehicle?.id ?? null,
+          regNoSnapshot: vehicle?.regNo ?? null,
           vehicleTypeId: type.id,
           vehicleTypeNameSnapshot: type.name,
           feePaise: fee as number,
@@ -625,7 +626,7 @@ export function createMockApi(opts: { now?: () => Date } = {}) {
         p.businessDate,
         istClock(new Date(p.deviceCreatedAt)),
         p.shift === 'morning' ? 'Morning' : 'Evening',
-        p.regNoSnapshot,
+        p.regNoSnapshot ?? '',
         p.vehicleTypeNameSnapshot,
         (p.feePaise / 100).toFixed(2),
         p.feeDiffers ? 'Yes' : 'No',

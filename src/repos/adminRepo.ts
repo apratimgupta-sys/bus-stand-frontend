@@ -72,8 +72,9 @@ export interface RejectedItem {
 /** A pass as the admin API returns it (PassDto, sync contract 7.2). */
 export interface AdminPass {
   id: string;
-  vehicleId: string;
-  regNoSnapshot: string;
+  /** Null for a pass saved without a registration. */
+  vehicleId: string | null;
+  regNoSnapshot: string | null;
   vehicleTypeId: string;
   vehicleTypeNameSnapshot: string;
   feePaise: number;

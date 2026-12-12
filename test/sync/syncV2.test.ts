@@ -193,6 +193,17 @@ describe('push v2', () => {
     expect(await c.db.vehicles.get(v.id)).toMatchObject({ regKey: 'JH01CD5678', isActive: true });
   });
 
+  it('end to end: a pass without a registration is pushed with no vehicle and comes back from the pull as such', async () => {
+    const c = await setup();
+    const { off } = await ready(c);
+    const p = await c.passes.createWithoutVehicle({ vehicleTypeId: VT.tempo, officerId: off.id });
+
+    expect(await c.engine.runOnce()).toMatchObject({ kind: 'done', pushed: 1, rejected: 0 });
+
+    expect(c.fake.state.passes.get(p.id)).toMatchObject({ vehicleId: null, regNoSnapshot: null, feePaise: 2000 });
+    expect(await c.passes.get(p.id)).toMatchObject({ vehicleId: null, regNoSnapshot: null, syncState: 'synced' });
+  });
+
   it('a pass stays pending while a later change for it waits in the outbox', async () => {
     const c = await setup();
     const { off } = await ready(c);

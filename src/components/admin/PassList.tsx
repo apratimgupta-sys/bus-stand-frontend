@@ -1,4 +1,5 @@
 import { t } from 'i18next';
+import { regLabel } from '@/components/regLabel';
 import { Link } from 'react-router';
 import { formatCount, istTime } from '@/core/display';
 import { formatPaise } from '@/core/money';
@@ -35,7 +36,7 @@ export function AdminPassList({ passes, date, filtered }: { passes: AdminPass[];
         <Link key={p.id} to={passHref(p.id, date, filtered)} data-testid={`admin-pass-${p.id}`} className={p.isVoided ? 'ds-row ds-row--void' : 'ds-row'}>
           <span className="ds-row__time">{istTime(p.deviceCreatedAt)}</span>
           <span className="ds-row__main">
-            <span className="ds-row__title">{p.regNoSnapshot}</span>
+            <span className="ds-row__title">{regLabel(p.regNoSnapshot)}</span>
             <span className="ds-row__meta">{t('admin.pass.rowLine', { type: p.vehicleTypeNameSnapshot, officer: p.officerNameSnapshot })}</span>
           </span>
           <span className="ds-row__end">
@@ -91,7 +92,7 @@ export function AdminPassTable({
               <tr key={p.id} data-testid={`admin-pass-${p.id}`} className={cls || undefined} aria-current={p.id === selectedId ? 'true' : undefined}>
                 <td className="ds-nowrap">{istTime(p.deviceCreatedAt)}</td>
                 <td className={struck ? `ds-nowrap ${struck}` : 'ds-nowrap'}>
-                  <strong>{p.regNoSnapshot}</strong>
+                  <strong>{regLabel(p.regNoSnapshot)}</strong>
                 </td>
                 <td>{p.vehicleTypeNameSnapshot}</td>
                 <td>{p.officerNameSnapshot}</td>
@@ -100,7 +101,7 @@ export function AdminPassTable({
                   <PassFlags pass={p} />
                 </td>
                 <td className="ds-action-col">
-                  <Link to={passHref(p.id, date, filtered)} className="ds-btn ds-btn--secondary ds-btn--sm" aria-label={`${t('admin.pass.correct')} ${p.regNoSnapshot}`}>
+                  <Link to={passHref(p.id, date, filtered)} className="ds-btn ds-btn--secondary ds-btn--sm" aria-label={`${t('admin.pass.correct')} ${regLabel(p.regNoSnapshot)}`}>
                     {t('admin.pass.correct')}
                   </Link>
                 </td>

@@ -37,8 +37,9 @@ interface SavedPass {
 }
 
 /**
- * New pass: pick the type (its fee shows at once), type the registration, save. An unknown number
- * becomes a vehicle when the pass is saved; a listed vehicle of another type asks which type counts.
+ * New pass: pick the type (its fee shows at once), optionally type the registration, save. Left empty,
+ * the pass is saved without a vehicle. An unknown number becomes a vehicle when the pass is saved; a
+ * listed vehicle of another type asks which type counts.
  * Save stays on the screen for the next vehicle and confirms with a toast; Cancel goes back.
  * Saved on this device first; the background sync uploads it.
  */
@@ -74,6 +75,8 @@ export default function NewPassScreen() {
 
   const check = checkReg(reg);
   const key = check.key;
+  /** Nothing typed: the pass is saved without a registration. */
+  const empty = reg.trim() === '';
 
   // StrictMode runs effect, cleanup, effect: the body must set the flag back to true.
   useEffect(() => {
@@ -159,7 +162,8 @@ export default function NewPassScreen() {
   const newVehicle = key !== '' && match?.key === key && match.vehicle === null;
 
   const formatBad = check.format === null && key !== '' && !useAnyway;
-  const problem = !touched ? null : key === '' ? t('pass.errEmpty') : formatBad ? t('pass.errFormat') : failed === 'reg' ? t('pass.errReg') : null;
+  const problem =
+    !touched || empty ? null : key === '' || formatBad ? t('pass.errFormat') : failed === 'reg' ? t('pass.errReg') : null;
 
   function changeReg(v: string) {
     setReg(v);
@@ -179,12 +183,16 @@ export default function NewPassScreen() {
   async function store(vehicleTypeId: string, relistIt: boolean) {
     if (!officer) return;
     try {
-      const { pass } = await passes.createWithVehicle({
-        regNo: check.format ? check.canonical : key,
-        vehicleTypeId,
-        officerId: officer.id,
-        relist: relistIt || undefined,
-      });
+      const pass = empty
+        ? await passes.createWithoutVehicle({ vehicleTypeId, officerId: officer.id })
+        : (
+            await passes.createWithVehicle({
+              regNo: check.format ? check.canonical : key,
+              vehicleTypeId,
+              officerId: officer.id,
+              relist: relistIt || undefined,
+            })
+          ).pass;
       syncScheduler.nudge();
       if (alive.current) {
         setRelist(null);
@@ -212,6 +220,13 @@ export default function NewPassScreen() {
   async function submit() {
     if (inFlight.current || !ready || busy || relist || typeId === null) return;
     setTouched(true);
+    if (empty) {
+      inFlight.current = true;
+      setBusy(true);
+      setFailed(null);
+      await store(typeId, false);
+      return;
+    }
     if (key === '' || formatBad) return;
     inFlight.current = true;
     setBusy(true);

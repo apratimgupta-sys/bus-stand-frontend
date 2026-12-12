@@ -1,4 +1,5 @@
 import { t } from 'i18next';
+import { regLabel } from '@/components/regLabel';
 import { Link } from 'react-router';
 import { istTime } from '@/core/display';
 import { formatPaise } from '@/core/money';
@@ -21,7 +22,7 @@ export function PassList({ passes }: { passes: Pass[] }) {
           <Link key={p.id} to={`/pass/${p.id}`} data-testid={`pass-row-${p.id}`} className={p.isVoided ? 'ds-row ds-row--void' : 'ds-row'}>
             <span className="ds-row__time">{istTime(p.deviceCreatedAt)}</span>
             <span className="ds-row__main">
-              <span className="ds-row__title">{p.regNoSnapshot}</span>
+              <span className="ds-row__title">{regLabel(p.regNoSnapshot)}</span>
               <span className="ds-row__meta">{p.vehicleTypeNameSnapshot}</span>
             </span>
             {p.feeDiffers && <span className="ds-flag ds-flag--warn">{t('pass.feeDiffers')}</span>}

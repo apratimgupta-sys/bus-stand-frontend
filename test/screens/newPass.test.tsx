@@ -23,7 +23,7 @@ afterEach(() => {
 
 const saveBtn = () => screen.getByRole('button', { name: en.pass.save });
 const cancelBtn = () => screen.getByRole('button', { name: en.pass.cancel });
-const regField = () => screen.getByLabelText(en.pass.regLabel) as HTMLInputElement;
+const regField = () => screen.getByLabelText(en.pass.regLabelOptional) as HTMLInputElement;
 const tile = (name: string) => screen.getByRole('radio', { name });
 const type = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } });
 
@@ -115,18 +115,39 @@ describe('New pass: type first', () => {
     expect(screen.queryByRole('button', { name: /JH01CC1111/ })).toBeNull();
   });
 
-  it('an empty registration says to enter it, on Save and on leaving the field', async () => {
+  it('the registration is optional: type then Save stores a pass with no vehicle, no error, and clears for the next', async () => {
     const { db } = await open();
-    await chooseType('Car', '₹ 50.00');
+    const vehiclesBefore = await db.vehicles.count();
+    const queuedVehiclesBefore = (await kinds(db, 'vehicle')).length;
+    await chooseType('Tempo', '₹ 20.00');
     fireEvent.focus(regField());
     fireEvent.blur(regField());
-    expect(await screen.findByText(en.pass.errEmpty)).toBeInTheDocument();
-    type(regField(), 'JH01CC1111');
-    expect(screen.queryByText(en.pass.errEmpty)).toBeNull();
-    type(regField(), '');
+    expect(screen.queryByRole('alert')).toBeNull(); // leaving it empty is fine
+    expect(saveBtn()).toBeEnabled();
     fireEvent.click(saveBtn());
-    expect(await screen.findByText(en.pass.errEmpty)).toBeInTheDocument();
-    expect(await db.passes.count()).toBe(0);
+    await waitFor(() => expect(db.passes.count()).resolves.toBe(1));
+    const [pass] = await passRows(db);
+    expect(pass).toMatchObject({ vehicleId: null, regNoSnapshot: null, vehicleTypeId: VT.tempo, feePaise: 2000 });
+    expect(await db.vehicles.count()).toBe(vehiclesBefore);
+    expect(await kinds(db, 'vehicle')).toHaveLength(queuedVehiclesBefore);
+    expect(await kinds(db, 'passCreate')).toHaveLength(1);
+    expect(await screen.findByRole('status')).toHaveTextContent('Pass saved: Tempo · ₹20');
+    expect(screen.queryByRole('dialog')).toBeNull(); // no relist question without a number
+    expect(nudge).toHaveBeenCalledTimes(1);
+  });
+
+  it('spaces alone count as empty; symbols alone say to check the number', async () => {
+    const { db } = await open();
+    await chooseType('Car', '₹ 50.00');
+    type(regField(), '   ');
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(db.passes.count()).resolves.toBe(1));
+    expect((await passRows(db))[0]?.regNoSnapshot).toBeNull();
+    await chooseType('Car', '₹ 50.00');
+    type(regField(), '--');
+    fireEvent.click(saveBtn());
+    expect(await screen.findByText(en.pass.errFormat)).toBeInTheDocument();
+    expect(await db.passes.count()).toBe(1);
   });
 
   it('a bad format blocks Save with "Check the number"; "Use anyway" lets it save; editing the number resets it', async () => {
@@ -288,7 +309,7 @@ describe('New pass: saving', () => {
     expect(regField()).toHaveValue('');
     expect(screen.queryByRole('radio', { checked: true })).toBeNull();
     expect(screen.queryByTestId('pass-fee')).toBeNull();
-    expect(screen.queryByText(en.pass.errEmpty)).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(saveBtn()).toBeDisabled();
     expect(screen.getByText(en.pass.chooseType)).toBeInTheDocument(); // the next pass needs a type again
     expect(screen.getAllByRole('radio')).toContain(document.activeElement);

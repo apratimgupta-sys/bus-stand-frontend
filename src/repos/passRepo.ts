@@ -31,6 +31,12 @@ export interface NewPassWithVehicle {
   relist?: boolean;
 }
 
+/** The new-pass flow when no registration was typed: the pass has no vehicle. */
+export interface NewPassWithoutVehicle {
+  vehicleTypeId: string;
+  officerId: string;
+}
+
 export interface PassWithVehicle {
   pass: Pass;
   vehicle: Vehicle;
@@ -92,15 +98,15 @@ export function createPassRepo(db: BusStandDb, now: () => Date = () => new Date(
     return type;
   }
 
-  /** Inserts the pass for `vehicle` (already stored) with `typeId`'s fee, and its outbox item. */
-  async function insertPass(tx: Transaction, vehicle: Vehicle, typeId: string, officer: Officer): Promise<Pass> {
+  /** Inserts the pass for `vehicle` (already stored; null: no registration) with `typeId`'s fee, and its outbox item. */
+  async function insertPass(tx: Transaction, vehicle: Vehicle | null, typeId: string, officer: Officer): Promise<Pass> {
     const at = now();
     const businessDate = istDate(at);
     const { name, feePaise } = await charge(typeId, businessDate);
     const pass: Pass = {
       id: newId(),
-      vehicleId: vehicle.id,
-      regNoSnapshot: vehicle.regNo,
+      vehicleId: vehicle?.id ?? null,
+      regNoSnapshot: vehicle?.regNo ?? null,
       vehicleTypeId: typeId,
       vehicleTypeNameSnapshot: name,
       feePaise,
@@ -201,6 +207,18 @@ export function createPassRepo(db: BusStandDb, now: () => Date = () => new Date(
         }
         const pass = await insertPass(tx, vehicle, type.id, officer);
         return { pass, vehicle, vehicleCreated };
+      });
+    },
+
+    /**
+     * The new-pass flow with the registration left empty: a pass of `vehicleTypeId` at today's fee (IST),
+     * with no vehicle and no registration. No vehicle is created.
+     */
+    async createWithoutVehicle(input: NewPassWithoutVehicle): Promise<Pass> {
+      return runTx(db, writeTables(), async (tx) => {
+        const type = await requireActiveType(input.vehicleTypeId);
+        const officer = await requireOfficer(input.officerId);
+        return insertPass(tx, null, type.id, officer);
       });
     },
 

@@ -58,8 +58,8 @@ export interface FRejected {
 
 export interface FPass {
   id: string;
-  vehicleId: string;
-  regNoSnapshot: string;
+  vehicleId: string | null;
+  regNoSnapshot: string | null;
   vehicleTypeId: string;
   vehicleTypeNameSnapshot: string;
   feePaise: number;

@@ -225,10 +225,11 @@ export function createFakeSyncServer(opts: { businessDate: string; token?: strin
           results.push({ id, status: 'duplicate' });
           continue;
         }
-        const vehicle = state.vehicles.get(resolveVehicle(p.vehicleId as string));
+        // No vehicleId: a pass saved without a registration.
+        const vehicle = p.vehicleId == null ? null : state.vehicles.get(resolveVehicle(p.vehicleId as string));
         const officer = state.officers.get(resolveOfficer(p.officerId as string));
         const name = typeName(p.vehicleTypeId as string);
-        if (!vehicle || !officer || !name) {
+        if (vehicle === undefined || !officer || !name) {
           results.push({ id, status: 'rejected', code: 'VALIDATION' });
           continue;
         }
@@ -236,8 +237,8 @@ export function createFakeSyncServer(opts: { businessDate: string; token?: strin
         const businessDate = istDate(at);
         state.passes.set(id, {
           id,
-          vehicleId: vehicle.id,
-          regNoSnapshot: vehicle.regNo,
+          vehicleId: vehicle?.id ?? null,
+          regNoSnapshot: vehicle?.regNo ?? null,
           vehicleTypeId: p.vehicleTypeId as string,
           vehicleTypeNameSnapshot: name,
           feePaise: p.feePaise as number,

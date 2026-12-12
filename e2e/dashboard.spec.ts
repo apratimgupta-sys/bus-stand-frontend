@@ -120,7 +120,7 @@ test('a day bar opens that Daily record, and Back returns with the filters kept'
   await card.getByRole('button', { name: new RegExp(`^${Number(day.slice(8))} `) }).click();
   await expect(page).toHaveURL(new RegExp(`/admin/passes\\?date=${day}`));
   await expect(page.getByRole('heading', { name: 'Passes' })).toBeVisible();
-  for (const p of api.state.passes.values()) if (p.businessDate === day) await expect(page.getByText(p.regNoSnapshot).first()).toBeVisible();
+  for (const p of api.state.passes.values()) if (p.businessDate === day) await expect(page.getByText(p.regNoSnapshot ?? 'No number').first()).toBeVisible();
 
   await page.goBack();
   await expect(page).toHaveURL(new RegExp(`/admin/dashboard\\?.*range=30d.*type=${TYPE_IDS.car}`));

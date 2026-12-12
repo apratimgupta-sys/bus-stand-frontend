@@ -39,7 +39,7 @@ export function RegField({
   return (
     <div className="ds-field">
       <label htmlFor={inputId} className="ds-label">
-        {t('pass.regLabel')}
+        {t('pass.regLabelOptional')}
       </label>
       <div className="app-search">
         <Icon name="search" size={18} />

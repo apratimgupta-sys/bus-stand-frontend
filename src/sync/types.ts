@@ -26,8 +26,9 @@ export interface ServerEntry {
 /** The server's copy of a vehicle pass (PassDto, contract 7.1). */
 export interface ServerPass {
   id: string;
-  vehicleId: string;
-  regNoSnapshot: string;
+  /** Null for a pass saved without a registration. */
+  vehicleId: string | null;
+  regNoSnapshot: string | null;
   vehicleTypeId: string;
   vehicleTypeNameSnapshot: string;
   feePaise: number;

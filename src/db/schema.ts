@@ -76,8 +76,9 @@ export interface Vehicle {
 /** One vehicle passing the barrier, with the type and fee charged frozen at creation. */
 export interface Pass {
   id: string;
-  vehicleId: string;
-  regNoSnapshot: string;
+  /** Null for a pass saved without a registration (and then so is `regNoSnapshot`). */
+  vehicleId: string | null;
+  regNoSnapshot: string | null;
   vehicleTypeId: string;
   vehicleTypeNameSnapshot: string;
   feePaise: number;

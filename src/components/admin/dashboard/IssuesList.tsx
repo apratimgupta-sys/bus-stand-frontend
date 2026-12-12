@@ -1,4 +1,5 @@
 import { t } from 'i18next';
+import { regLabel } from '@/components/regLabel';
 import { Link } from 'react-router';
 import type { DashboardResponse } from '@/admin/dashboard/dashboardApi';
 import { rupeesFull } from '@/components/charts/format';
@@ -31,7 +32,7 @@ export function IssuesList({ issues, voids, feeDiffers, dim }: { issues: Dashboa
                 <tr key={`${i.passId}-${i.kind}`} data-testid={`issue-${i.passId}`} className={i.kind === 'void' ? 'ds-row--void' : undefined}>
                   <td className="ds-nowrap">
                     <Link to={passHref(i.passId, i.date)} className="ds-link">
-                      <strong>{i.regNo}</strong>
+                      <strong>{regLabel(i.regNo)}</strong>
                     </Link>
                     <div className="ds-row__meta ds-truncate" title={i.type}>
                       {i.type}

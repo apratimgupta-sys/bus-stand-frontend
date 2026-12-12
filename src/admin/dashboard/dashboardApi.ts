@@ -46,7 +46,7 @@ export interface DashboardResponse {
   /** `depositedPaise` and `differencePaise` are null when the shift has no deposit. */
   deposits: { date: string; shift: DashboardShift; expectedPaise: number; depositedPaise: number | null; differencePaise: number | null }[];
   /** `time` is HH:mm IST; `kind` is 'void' or 'feeDiffers'. */
-  issues: { passId: string; date: string; time: string; regNo: string; type: string; kind: 'void' | 'feeDiffers'; feePaise: number; officer: string }[];
+  issues: { passId: string; date: string; time: string; regNo: string | null; type: string; kind: 'void' | 'feeDiffers'; feePaise: number; officer: string }[];
 }
 
 /** The API's query string for a filter (the URL uses `type`/`officer`; the API says `vehicleTypeId`/`officerId`). */

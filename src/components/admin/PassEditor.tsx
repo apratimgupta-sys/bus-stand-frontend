@@ -1,4 +1,5 @@
 import { t } from 'i18next';
+import { regLabel } from '@/components/regLabel';
 import { useCallback, useMemo } from 'react';
 import { dayMonthTime } from '@/core/display';
 import { createFeesApi, type FeeType } from '@/api/feesApi';
@@ -35,7 +36,7 @@ export function PassEditor({ pass, onClose, onChanged, onConflict }: { pass: Adm
     </DialogActions>
   );
   return (
-    <Dialog form wide title={t('admin.pass.dialogTitle', { reg: pass.regNoSnapshot })} onCancel={onClose}>
+    <Dialog form wide title={t('admin.pass.dialogTitle', { reg: regLabel(pass.regNoSnapshot) })} onCancel={onClose}>
       <div className="ds-stack">
         <p className="ds-field__hint">{t('admin.pass.subLine', { when: dayMonthTime(new Date(pass.deviceCreatedAt)), officer: pass.officerNameSnapshot })}</p>
         {pass.isVoided ? (
