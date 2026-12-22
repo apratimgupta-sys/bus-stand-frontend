@@ -42,29 +42,44 @@ const lookup = (tree: Tree, key: string): string | undefined => {
   for (const part of key.split('.')) node = typeof node === 'object' ? node[part] : undefined;
   return typeof node === 'string' ? node : undefined;
 };
+const hiBytes = () => readFileSync(hi, 'utf8');
+const hiValue = (key: string) => lookup(readTree(hi), key)!;
 
-/** A quoted CSV field; always quoted here so the tests do not depend on the script's quoting. */
+/** A quoted cell; always quoted here so the tests do not depend on the script's quoting. */
 const q = (s: string) => `"${s.replace(/"/g, '""')}"`;
 
-/** A sheet made from the copies, with the given corrections; headings may be overridden. */
-function buildSheet(corrections: Record<string, string> = {}, opts: { hindi?: Record<string, string>; eol?: string; bom?: boolean; header?: string[] } = {}) {
+type SheetOpts = {
+  hindi?: Record<string, string>;
+  eol?: string;
+  bom?: boolean;
+  header?: string[];
+  delimiter?: string;
+  /** Changes the records (header first) before they are written: removes, reorders, adds rows. */
+  transform?: (lines: string[]) => string[];
+};
+
+/** A sheet made from the copies, with the given corrections. */
+function buildSheet(corrections: Record<string, string> = {}, opts: SheetOpts = {}) {
   const enTree = readTree(en);
   const hiTree = readTree(hi);
-  const eol = opts.eol ?? '\r\n';
-  const lines = [(opts.header ?? HEADER).map(q).join(',')];
+  const delimiter = opts.delimiter ?? ',';
+  const cell = (v: string) => q(v);
+  let lines = [(opts.header ?? HEADER).map(cell).join(delimiter)];
   for (const [key, english] of leaves(enTree)) {
     const hindi = opts.hindi?.[key] ?? lookup(hiTree, key) ?? '';
-    lines.push([key, 'Whole app', english, hindi, corrections[key] ?? ''].map(q).join(','));
+    lines.push([key, 'Whole app', english, hindi, corrections[key] ?? ''].map(cell).join(delimiter));
   }
-  writeFileSync(sheet, (opts.bom === false ? '' : '\uFEFF') + lines.join(eol) + eol);
+  if (opts.transform) lines = opts.transform(lines);
+  writeFileSync(sheet, (opts.bom === false ? '' : '\uFEFF') + lines.join(opts.eol ?? '\r\n') + (opts.eol ?? '\r\n'));
 }
 
-const run = (corrections: Record<string, string> = {}, opts?: Parameters<typeof buildSheet>[1], force = false) => {
+const run = (corrections: Record<string, string> = {}, opts?: SheetOpts, force = false) => {
   buildSheet(corrections, opts);
   return importSheet({ file: sheet, enPath: en, hiPath: hi, force });
 };
 
-const hiBytes = () => readFileSync(hi, 'utf8');
+/** A line of the sheet with the given key, as the export writes it, for the transform option. */
+const lineOf = (lines: string[], key: string) => lines.find((l) => l.startsWith(`"${key}",`))!;
 
 describe('export', () => {
   it('writes a UTF-8 CSV with a BOM, the five headings and CRLF line ends', () => {
@@ -158,6 +173,30 @@ describe('export', () => {
     const row = parseCsv(readFileSync(sheet, 'utf8')).find((r) => r[0] === 'login.title');
     expect(row?.[2]).toBe('Bus, "Stand"\nMIS');
   });
+
+  it('refuses to overwrite an existing sheet that has a correction filled in, and leaves it unchanged', () => {
+    buildSheet({ 'login.signIn': 'परीक्षण पाठ' });
+    const before = readFileSync(sheet, 'utf8');
+    expect(() => exportSheet({ file: sheet, enPath: en, hiPath: hi })).toThrow(/--force|another/);
+    expect(readFileSync(sheet, 'utf8')).toBe(before);
+  });
+
+  it('overwrites an existing sheet that has no correction filled in', () => {
+    buildSheet({});
+    expect(() => exportSheet({ file: sheet, enPath: en, hiPath: hi })).not.toThrow();
+    expect(parseCsv(readFileSync(sheet, 'utf8')).find((r) => r[0] === 'login.signIn')?.[4]).toBe('');
+  });
+
+  it('overwrites a sheet with corrections when forced', () => {
+    buildSheet({ 'login.signIn': 'परीक्षण पाठ' });
+    exportSheet({ file: sheet, enPath: en, hiPath: hi, force: true });
+    expect(parseCsv(readFileSync(sheet, 'utf8')).find((r) => r[0] === 'login.signIn')?.[4]).toBe('');
+  });
+
+  it('refuses to overwrite a file it cannot read, since it may hold corrections', () => {
+    writeFileSync(sheet, Buffer.from([0x4b, 0x65, 0x79, 0xff, 0xfe, 0x00]));
+    expect(() => exportSheet({ file: sheet, enPath: en, hiPath: hi })).toThrow(/--force|another/);
+  });
 });
 
 describe('import: reading the sheet', () => {
@@ -183,17 +222,40 @@ describe('import: reading the sheet', () => {
     const result = importSheet({ file: sheet, enPath: en, hiPath: hi });
     expect(result.problems).toEqual([]);
     expect(result.changes.map((c) => c.key)).toEqual(['login.signIn']);
-    expect(lookup(readTree(hi), 'login.signIn')).toBe('नया');
+    expect(hiValue('login.signIn')).toBe('नया');
   });
 
-  it('reads unquoted fields that contain no commas or quotes', () => {
+  it('reads unquoted cells that contain no commas or quotes, and applies their corrections', () => {
     const enTree = readTree(en);
     const hiTree = readTree(hi);
+    const cell = (v: string) => (/[,"]/.test(v) ? q(v) : v);
     const lines = ['Key,Screen,English,Hindi,Correction'];
-    for (const [key, english] of leaves(enTree)) lines.push(`${key},Whole app,${english.replace(/,/g, '')},${lookup(hiTree, key)},`);
+    for (const [key, english] of leaves(enTree)) {
+      const correction = key === 'login.signIn' ? 'लॉग इन' : '';
+      lines.push([key, 'Whole app', english, lookup(hiTree, key) ?? '', correction].map(cell).join(','));
+    }
     writeFileSync(sheet, lines.join('\r\n') + '\r\n');
     const result = importSheet({ file: sheet, enPath: en, hiPath: hi });
-    expect(result.problems.filter((p: string) => /missing|heading/i.test(p))).toEqual([]);
+    expect(result.problems).toEqual([]);
+    expect(result.changes).toEqual([{ key: 'login.signIn', old: 'साइन इन करें', new: 'लॉग इन' }]);
+    expect(hiValue('login.signIn')).toBe('लॉग इन');
+  });
+
+  it('reads only the rows that are present, in any order, and leaves other texts alone', () => {
+    const result = run(
+      { 'login.signIn': 'लॉग इन', 'counter.today': 'आज की तारीख' },
+      { transform: (lines) => [lines[0]!, lineOf(lines, 'counter.today'), lineOf(lines, 'login.signIn')] },
+    );
+    expect(result.problems).toEqual([]);
+    expect(result.changes.map((c) => c.key).sort()).toEqual(['counter.today', 'login.signIn']);
+    expect(hiValue('login.signIn')).toBe('लॉग इन');
+    expect(hiValue('login.signingIn')).toBe(lookup(readTree(REAL_HI), 'login.signingIn'));
+  });
+
+  it('keeps a sheet that is missing most rows working on the rows it still has', () => {
+    const result = run({ 'duty.onDuty': 'ड्यूटी पर: {{name}}' }, { transform: (lines) => [lines[0]!, lineOf(lines, 'duty.onDuty')] });
+    expect(result.problems).toEqual([]);
+    expect(result.written).toBe(false);
   });
 });
 
@@ -213,8 +275,7 @@ describe('import: applying corrections', () => {
 
   it('does not write when a correction equals the Hindi already in hi.json', () => {
     const before = hiBytes();
-    const current = lookup(readTree(hi), 'login.signIn')!;
-    const result = run({ 'login.signIn': current });
+    const result = run({ 'login.signIn': hiValue('login.signIn') });
     expect(result.problems).toEqual([]);
     expect(result.changes).toEqual([]);
     expect(hiBytes()).toBe(before);
@@ -229,15 +290,21 @@ describe('import: applying corrections', () => {
   });
 
   it('reads the BOM-less and BOM sheets alike', () => {
-    const result = run({ 'login.signIn': 'साइन इन' }, { bom: false });
+    const result = run({ 'login.signIn': 'परीक्षण पाठ' }, { bom: false });
     expect(result.problems).toEqual([]);
-    expect(lookup(readTree(hi), 'login.signIn')).toBe('साइन इन');
+    expect(hiValue('login.signIn')).toBe('परीक्षण पाठ');
   });
 
   it('keeps a correction that holds commas and quotes intact', () => {
-    const result = run({ 'login.signIn': 'साइन इन, "अभी"' });
+    const result = run({ 'login.signIn': 'परीक्षण, "अभी"' });
     expect(result.problems).toEqual([]);
-    expect(lookup(readTree(hi), 'login.signIn')).toBe('साइन इन, "अभी"');
+    expect(hiValue('login.signIn')).toBe('परीक्षण, "अभी"');
+  });
+
+  it('applies a correction when the placeholders are in another order', () => {
+    const result = run({ 'admin.history.change': '{{to}} ← {{from}}: {{field}}' });
+    expect(result.problems).toEqual([]);
+    expect(hiValue('admin.history.change')).toBe('{{to}} ← {{from}}: {{field}}');
   });
 });
 
@@ -255,7 +322,7 @@ describe('import: refusals', () => {
 
   it('refuses a key that appears twice with different corrections', () => {
     buildSheet({ 'login.signIn': 'एक' });
-    writeFileSync(sheet, readFileSync(sheet, 'utf8') + `${q('login.signIn')},${q('Whole app')},${q('Sign in')},${q(lookup(readTree(hi), 'login.signIn')!)},${q('दो')}\r\n`);
+    writeFileSync(sheet, readFileSync(sheet, 'utf8') + `${q('login.signIn')},${q('Whole app')},${q('Sign in')},${q(hiValue('login.signIn'))},${q('दो')}\r\n`);
     const result = importSheet({ file: sheet, enPath: en, hiPath: hi });
     expect(result.problems.join('\n')).toMatch(/login\.signIn.*twice|twice.*login\.signIn/);
     expect(result.written).toBe(false);
@@ -263,10 +330,10 @@ describe('import: refusals', () => {
 
   it('accepts a key that appears twice with the same correction', () => {
     buildSheet({ 'login.signIn': 'एक' });
-    writeFileSync(sheet, readFileSync(sheet, 'utf8') + `${q('login.signIn')},${q('Whole app')},${q('Sign in')},${q(lookup(readTree(hi), 'login.signIn')!)},${q('एक')}\r\n`);
+    writeFileSync(sheet, readFileSync(sheet, 'utf8') + `${q('login.signIn')},${q('Whole app')},${q('Sign in')},${q(hiValue('login.signIn'))},${q('एक')}\r\n`);
     const result = importSheet({ file: sheet, enPath: en, hiPath: hi });
     expect(result.problems).toEqual([]);
-    expect(lookup(readTree(hi), 'login.signIn')).toBe('एक');
+    expect(hiValue('login.signIn')).toBe('एक');
   });
 
   it('refuses a correction that drops a placeholder, naming the key', () => {
@@ -283,13 +350,7 @@ describe('import: refusals', () => {
     expect(result.written).toBe(false);
   });
 
-  it('accepts placeholders in another order, and a text with the same placeholders', () => {
-    const result = run({ 'duty.onDuty': 'ड्यूटी पर: {{name}}' });
-    expect(result.problems).toEqual([]);
-    expect(lookup(readTree(hi), 'duty.onDuty')).toBe('ड्यूटी पर: {{name}}');
-  });
-
-  it.each(['<b>साइन</b>', 'साइन >', 'साइन <इन'])('refuses a correction with < or >: %s', (text) => {
+  it.each(['परीक्षण <b>पाठ</b>', 'परीक्षण >', 'परीक्षण <पाठ'])('refuses a correction with < or >: %s', (text) => {
     const result = run({ 'login.signIn': text });
     expect(result.problems.join('\n')).toMatch(/login\.signIn/);
     expect(result.written).toBe(false);
@@ -321,7 +382,7 @@ describe('import: refusals', () => {
   it('applies the correction when forced past a stale Hindi column', () => {
     const result = run({ 'login.signIn': 'नया' }, { hindi: { 'login.signIn': 'पुराना' } }, true);
     expect(result.problems).toEqual([]);
-    expect(lookup(readTree(hi), 'login.signIn')).toBe('नया');
+    expect(hiValue('login.signIn')).toBe('नया');
   });
 
   it('writes nothing when one row is bad, even if every other row is good', () => {
@@ -339,13 +400,203 @@ describe('import: refusals', () => {
     expect(result.problems.join('\n')).toMatch(/duty\.onDuty/);
     expect(result.problems.join('\n')).toMatch(/login\.signingIn/);
   });
+
+  it('refuses a quote that opens in the middle of a cell', () => {
+    const lines = ['Key,Screen,English,Hindi,Correction', 'login.signIn,Whole app,Sign "in",x,'];
+    writeFileSync(sheet, lines.join('\r\n') + '\r\n');
+    const result = importSheet({ file: sheet, enPath: en, hiPath: hi });
+    expect(result.problems.join('\n')).toMatch(/quote/);
+    expect(result.written).toBe(false);
+  });
+});
+
+describe('damaged sheets', () => {
+  it.each([false, true])('refuses a file that is not valid UTF-8 and says to save as CSV UTF-8 (force: %s)', (force) => {
+    writeFileSync(sheet, Buffer.concat([Buffer.from('Key,Screen,English,Hindi,Correction\r\nlogin.signIn,Sign in,Sign in,'), Buffer.from([0xe9]), Buffer.from('\r\n')]));
+    const before = hiBytes();
+    const result = importSheet({ file: sheet, enPath: en, hiPath: hi, force });
+    expect(result.problems.join('\n')).toMatch(/CSV UTF-8/);
+    expect(result.written).toBe(false);
+    expect(hiBytes()).toBe(before);
+  });
+
+  it('refuses a UTF-16 file and says to save as CSV UTF-8', () => {
+    writeFileSync(sheet, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('Key,Screen,English,Hindi,Correction\r\n', 'utf16le')]));
+    const result = importSheet({ file: sheet, enPath: en, hiPath: hi });
+    expect(result.problems.join('\n')).toMatch(/CSV UTF-8/);
+    expect(result.written).toBe(false);
+  });
+
+  it.each([false, true])('refuses a Hindi cell that became question marks where hi.json has Hindi, even when forced (force: %s)', (force) => {
+    const before = hiBytes();
+    const result = run({}, { hindi: { 'login.signIn': '???????' } }, force);
+    expect(result.problems.join('\n')).toMatch(/login\.signIn.*CSV UTF-8|CSV UTF-8.*login\.signIn/);
+    expect(result.written).toBe(false);
+    expect(hiBytes()).toBe(before);
+  });
+
+  it('refuses a Hindi cell with no Devanagari where hi.json has Devanagari, even when forced', () => {
+    const result = run({}, { hindi: { 'login.signIn': 'Sign in' } }, true);
+    expect(result.problems.join('\n')).toMatch(/login\.signIn/);
+    expect(result.problems.join('\n')).toMatch(/CSV UTF-8/);
+    expect(result.written).toBe(false);
+  });
+
+  it('refuses a Hindi cell with U+FFFD, even when forced', () => {
+    const result = run({}, { hindi: { 'login.signIn': 'साइन \uFFFD इन' } }, true);
+    expect(result.problems.join('\n')).toMatch(/CSV UTF-8/);
+    expect(result.written).toBe(false);
+  });
+
+  it.each([
+    ['question marks', 'परीक्षण ?? पाठ'],
+    ['U+FFFD', 'परीक्षण \uFFFD पाठ'],
+  ])('refuses a correction with %s, even when forced', (_, text) => {
+    const result = run({ 'login.signIn': text }, undefined, true);
+    expect(result.problems.join('\n')).toMatch(/login\.signIn/);
+    expect(result.problems.join('\n')).toMatch(/CSV UTF-8/);
+    expect(result.written).toBe(false);
+  });
+});
+
+describe('blank rows', () => {
+  it('skips rows whose cells are all blank, wherever they are', () => {
+    const result = run(
+      { 'login.signIn': 'परीक्षण पाठ' },
+      { transform: (lines) => [lines[0]!, ',,,,', '   ,  ,  , ,', ...lines.slice(1), ',,,,,,'] },
+    );
+    expect(result.problems).toEqual([]);
+    expect(hiValue('login.signIn')).toBe('परीक्षण पाठ');
+  });
+
+  it('counts a blank row when it reports the row of a later problem', () => {
+    const result = run({ 'language.label': 'परीक्षण <x>' }, { transform: (lines) => [lines[0]!, ',,,,', ...lines.slice(1)] });
+    expect(result.problems.join('\n')).toMatch(/row 3:.*language\.label/);
+  });
+});
+
+describe('spreadsheet damage in corrections', () => {
+  it.each(['#NAME?', '#VALUE!', '#REF!', '#N/A', '#DIV/0!', '#NULL!', '#NUM!', '#ERROR!'])('refuses the spreadsheet error %s', (text) => {
+    const result = run({ 'login.signIn': text });
+    expect(result.problems.join('\n')).toMatch(/login\.signIn/);
+    expect(result.written).toBe(false);
+  });
+
+  it('accepts text that merely mentions an error code', () => {
+    const result = run({ 'login.signIn': 'परीक्षण N/A पाठ' });
+    expect(result.problems).toEqual([]);
+    expect(hiValue('login.signIn')).toBe('परीक्षण N/A पाठ');
+  });
+
+  it.each([
+    ["'= परीक्षण", '= परीक्षण'],
+    ["'+ नई बस", '+ नई बस'],
+    ["'- परीक्षण", '- परीक्षण'],
+    ["'@ परीक्षण", '@ परीक्षण'],
+  ])('strips the apostrophe that spreadsheets keep before %s', (typed, stored) => {
+    const result = run({ 'login.signIn': typed });
+    expect(result.problems).toEqual([]);
+    expect(hiValue('login.signIn')).toBe(stored);
+  });
+});
+
+describe('normal forms', () => {
+  it('stores a correction in NFC: a precomposed nukta letter becomes letter plus nukta', () => {
+    const result = run({ 'login.signIn': 'परीक्षण \u0958 पाठ' });
+    expect(result.problems).toEqual([]);
+    expect(hiValue('login.signIn')).toBe('परीक्षण \u0915\u093C पाठ');
+  });
+
+  it('counts a correction typed in precomposed form as the text hi.json already has', () => {
+    const KEY_PRE = /([\u0915\u0916\u0917\u091C\u0921\u0922\u092B\u092F])\u093C/;
+    const key = leaves(readTree(hi)).find(([, text]) => KEY_PRE.test(text))?.[0];
+    expect(key).toBeDefined();
+    const stored = hiValue(key!);
+    const precomposed = stored.replace(/([\u0915\u0916\u0917\u091C\u0921\u0922\u092B\u092F])\u093C/g, (_, base: string) => {
+      const map: Record<string, string> = { '\u0915': '\u0958', '\u0916': '\u0959', '\u0917': '\u095A', '\u091C': '\u095B', '\u0921': '\u095C', '\u0922': '\u095D', '\u092B': '\u095E', '\u092F': '\u095F' };
+      return map[base]!;
+    });
+    expect(precomposed).not.toBe(stored);
+    const result = run({ [key!]: precomposed });
+    expect(result.problems).toEqual([]);
+    expect(result.changes).toEqual([]);
+  });
+
+  it('does not call a Hindi cell stale when it differs only in normal form', () => {
+    const KEY_PRE = /([\u0915\u0916\u0917\u091C\u0921\u0922\u092B\u092F])\u093C/;
+    const key = leaves(readTree(hi)).find(([, text]) => KEY_PRE.test(text))?.[0];
+    expect(key).toBeDefined();
+    const precomposed = hiValue(key!).replace(/\u0915\u093C/g, '\u0958').replace(/\u091C\u093C/g, '\u095B');
+    const result = run({}, { hindi: { [key!]: precomposed } });
+    expect(result.problems).toEqual([]);
+  });
+});
+
+describe('clean corrections', () => {
+  it('turns a non-breaking space into a normal space', () => {
+    const result = run({ 'login.signIn': 'परीक्षण\u00A0पाठ' });
+    expect(result.problems).toEqual([]);
+    expect(hiValue('login.signIn')).toBe('परीक्षण पाठ');
+  });
+
+  it('removes zero-width spaces and byte order marks', () => {
+    const result = run({ 'login.signIn': 'परीक्षण\u200B\uFEFFपाठ' });
+    expect(result.problems).toEqual([]);
+    expect(hiValue('login.signIn')).toBe('परीक्षणपाठ');
+  });
+
+  it('keeps the zero-width joiner and non-joiner that Hindi uses', () => {
+    const text = 'क\u094D\u200Dष और क्\u200Cष';
+    const result = run({ 'login.signIn': text });
+    expect(result.problems).toEqual([]);
+    expect(hiValue('login.signIn')).toBe(text);
+  });
+
+  it.each(['परीक्षण\nपाठ', 'परीक्षण\r\nपाठ', 'परीक्षण\tपाठ'])('refuses a line break or tab inside a correction: %j', (text) => {
+    const result = run({ 'login.signIn': text });
+    expect(result.problems.join('\n')).toMatch(/login\.signIn/);
+    expect(result.written).toBe(false);
+  });
+
+  it('refuses $t( in a correction', () => {
+    const result = run({ 'login.signIn': 'परीक्षण $t(common.x)' });
+    expect(result.problems.join('\n')).toMatch(/login\.signIn/);
+    expect(result.written).toBe(false);
+  });
+
+  it.each(['ड्यूटी पर: {{name}} }', 'ड्यूटी पर: {{name}} {', 'ड्यूटी पर: {{{name}}}'])('refuses unbalanced braces: %s', (text) => {
+    const result = run({ 'duty.onDuty': text });
+    expect(result.problems.join('\n')).toMatch(/duty\.onDuty/);
+    expect(result.written).toBe(false);
+  });
+});
+
+describe('separators', () => {
+  it('reads a semicolon-separated sheet', () => {
+    const result = run({ 'login.signIn': 'परीक्षण पाठ' }, { delimiter: ';' });
+    expect(result.problems).toEqual([]);
+    expect(hiValue('login.signIn')).toBe('परीक्षण पाठ');
+  });
+
+  it('reads a tab-separated sheet', () => {
+    const result = run({ 'login.signIn': 'परीक्षण पाठ' }, { delimiter: '\t' });
+    expect(result.problems).toEqual([]);
+    expect(hiValue('login.signIn')).toBe('परीक्षण पाठ');
+  });
+
+  it('refuses a sheet whose heading row has no separator it knows, saying to save as CSV UTF-8', () => {
+    writeFileSync(sheet, 'Key Screen English Hindi Correction\r\nlogin.signIn x\r\n');
+    const result = importSheet({ file: sheet, enPath: en, hiPath: hi });
+    expect(result.problems.join('\n')).toMatch(/CSV UTF-8/);
+    expect(result.written).toBe(false);
+  });
 });
 
 describe('command line', () => {
   /** The command runs on the temporary copies: the --en and --hi options point it away from the app's files. */
   const cli = (args: string[]) => spawnSync(process.execPath, [SCRIPT, ...args, '--en', en, '--hi', hi], { cwd: dir, encoding: 'utf8' });
 
-  it('exports to the file it is given, leaving hi.json alone', () => {
+  it('exports to the file it is given', () => {
     const out = join(dir, 'out.csv');
     const res = cli(['export', out]);
     expect(res.status).toBe(0);
@@ -365,5 +616,21 @@ describe('command line', () => {
     expect(res.status).toBe(0);
     expect(res.stdout).toMatch(/1 text/);
     expect(res.stdout).toContain('परीक्षण पाठ');
+  });
+
+  it('applies a stale sheet only with --force', () => {
+    buildSheet({ 'login.signIn': 'परीक्षण पाठ' }, { hindi: { 'login.signIn': 'पुराना' } });
+    expect(cli(['import', sheet]).status).toBe(1);
+    expect(hiValue('login.signIn')).toBe(lookup(readTree(REAL_HI), 'login.signIn'));
+    const forced = cli(['import', sheet, '--force']);
+    expect(forced.status).toBe(0);
+    expect(hiValue('login.signIn')).toBe('परीक्षण पाठ');
+  });
+
+  it('refuses to export over a sheet with corrections unless --force is given', () => {
+    buildSheet({ 'login.signIn': 'परीक्षण पाठ' });
+    expect(cli(['export', sheet]).status).toBe(1);
+    expect(parseCsv(readFileSync(sheet, 'utf8')).find((r) => r[0] === 'login.signIn')?.[4]).toBe('परीक्षण पाठ');
+    expect(cli(['export', sheet, '--force']).status).toBe(0);
   });
 });

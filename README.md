@@ -98,11 +98,18 @@ Shorter ranges are quicker: Today 17 ms, 7 days 21 ms, 30 days 64 ms, 182 days 2
 A Hindi speaker checks the Hindi text from a sheet with each English text beside its Hindi:
 
 ```sh
-npm run language:export                      # writes ./language-sheet.csv (UTF-8 with BOM, Excel-ready)
+npm run language:export                        # writes ./language-sheet.csv
 npm run language:import -- language-sheet.csv  # reads the Correction column back into src/i18n/hi.json
 ```
 
-Fill only the Correction column. The import is all or nothing: a bad row (an unknown key, a key twice with different corrections, placeholders that differ from English, `<` or `>`, a missing heading, or a Hindi that no longer matches `hi.json`) refuses the whole sheet and lists every problem; nothing changes. Add `--force` only to apply corrections from a sheet whose Hindi column is out of date. An import with no corrections changes nothing. The sheet file is git-ignored.
+- **Save the sheet as "CSV UTF-8"** (Excel: Save As, then "CSV UTF-8 (Comma delimited)"). Plain "CSV" saves Hindi as question marks, and the import refuses that. Semicolon- or tab-separated files are read too.
+- Fill only the Correction column. Rows can be removed or reordered: only the rows present are read. Blank rows are skipped.
+- To check a text that starts with `=`, `+`, `-` or `@`, type an apostrophe first, or format the column as Text. A spreadsheet error such as `#NAME?` is refused.
+- The export refuses to overwrite a sheet that has a correction in it. Export to another file name, or add `--force` to overwrite it.
+- The import is all or nothing. It refuses the whole sheet, and lists every problem, when a key is unknown, a key appears twice with different corrections, the placeholders differ from English, a correction has `<` or `>`, a line break, a tab, `$t(` or unbalanced braces, or a heading is missing. A damaged sheet (not UTF-8, or Hindi turned into question marks) is refused even with `--force`. A Hindi cell that no longer matches `hi.json` is refused unless you add `--force`.
+- An import with no corrections changes nothing. Corrections are cleaned on import: text is set to NFC, no-break spaces become normal spaces, and zero-width spaces and byte order marks are removed (zero-width joiners and non-joiners stay).
+
+The sheet file is git-ignored.
 
 ## Design system
 

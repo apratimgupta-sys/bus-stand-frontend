@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Word-check sheet for the Hindi text.
-//   node scripts/language-sheet.mjs export [file]           writes the sheet (default ./language-sheet.csv)
-//   node scripts/language-sheet.mjs import <file> [--force]  reads the Correction column back into hi.json
-// Import is all or nothing: any problem refuses the whole sheet and changes no file.
-import { readFileSync, writeFileSync, renameSync } from 'node:fs';
+//   node scripts/language-sheet.mjs export [file] [--force]   writes the sheet (default ./language-sheet.csv)
+//   node scripts/language-sheet.mjs import <file> [--force]   reads the Correction column back into hi.json
+// Save the sheet as "CSV UTF-8". Import is all or nothing: any problem refuses the whole sheet and changes no file.
+import { existsSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -14,6 +14,10 @@ const DEFAULT_SHEET = 'language-sheet.csv';
 const BOM = '\uFEFF';
 const HEADINGS = ['Key', 'Screen', 'English', 'Hindi', 'Correction'];
 const NEEDED = ['Key', 'English', 'Hindi', 'Correction'];
+const DELIMITERS = [',', ';', '\t'];
+const DEVANAGARI = /\p{Script=Devanagari}/u;
+const PLACEHOLDER = /\{\{[^{}]*\}\}/g;
+const SPREADSHEET_ERROR = /^#(NAME\?|ERROR!|VALUE!|REF!|DIV\/0!|N\/A|NUM!|NULL!)$/;
 
 /** The screen each top group of en.json appears on, as the counter officer and admin know it. */
 export const SCREENS = {
@@ -81,75 +85,139 @@ const valueAt = (tree, key) => {
   return typeof node === 'string' ? node : undefined;
 };
 
-/** Reads CSV text: quoted fields, "" for a quote, CRLF or LF, optional BOM, blank lines skipped. */
-export function parseCsv(text) {
+/** Reads CSV text with the given separator: quoted cells, "" for a quote, CRLF or LF; every record is returned, blank ones too. */
+export function parseCsv(text, delimiter = ',') {
   const src = text.startsWith(BOM) ? text.slice(1) : text;
   const rows = [];
   let row = [];
   let field = '';
   let quoted = false;
+  let afterQuote = false;
   for (let i = 0; i < src.length; ) {
     const c = src[i];
     if (quoted) {
       if (c === '"' && src[i + 1] === '"') { field += '"'; i += 2; continue; }
-      if (c === '"') { quoted = false; i += 1; continue; }
+      if (c === '"') { quoted = false; afterQuote = true; i += 1; continue; }
       field += c;
       i += 1;
-    } else if (c === '"') {
+      continue;
+    }
+    if (c === '"') {
+      if (field !== '') throw new Error(`line ${rows.length + 1}: a quote opens in the middle of a cell`);
       quoted = true;
       i += 1;
-    } else if (c === ',') {
+      continue;
+    }
+    if (afterQuote && c !== delimiter && c !== '\r' && c !== '\n') {
+      throw new Error(`line ${rows.length + 1}: a quote closes before the end of a cell`);
+    }
+    if (c === delimiter) {
       row.push(field);
       field = '';
+      afterQuote = false;
       i += 1;
     } else if (c === '\r' || c === '\n') {
       row.push(field);
       rows.push(row);
       row = [];
       field = '';
+      afterQuote = false;
       i += c === '\r' && src[i + 1] === '\n' ? 2 : 1;
     } else {
       field += c;
       i += 1;
     }
   }
-  if (quoted) throw new Error('a quoted field is not closed');
+  if (quoted) throw new Error('a quoted cell is not closed');
   if (field !== '' || row.length > 0) {
     row.push(field);
     rows.push(row);
   }
-  return rows.filter((r) => !(r.length === 1 && r[0] === ''));
+  return rows;
 }
+
+/** Reads a sheet's text, or refuses it when it is not UTF-8 (a sheet saved as plain CSV, or as UTF-16). */
+function readSheetText(file) {
+  const bytes = readFileSync(file);
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error(`${file} is not valid UTF-8; save the sheet as "CSV UTF-8" and try again`);
+  }
+}
+
+/** Finds the separator whose heading row has every needed heading (commas, semicolons or tabs). */
+function readSheet(text) {
+  let fallback = null;
+  let firstError = null;
+  for (const delimiter of DELIMITERS) {
+    let rows;
+    try {
+      rows = parseCsv(text, delimiter);
+    } catch (error) {
+      firstError ??= error;
+      continue;
+    }
+    const headings = (rows[0] ?? []).map((h) => h.trim().toLowerCase());
+    const missing = NEEDED.filter((h) => !headings.includes(h.toLowerCase()));
+    if (missing.length === 0) return { rows, missing };
+    fallback ??= { rows, missing };
+  }
+  if (fallback) return fallback;
+  throw firstError ?? new Error('the sheet is empty');
+}
+
+/** Cleans a cell: no-break and zero-width spaces and byte order marks go, joiners stay, normal form NFC. */
+export function cleanText(text) {
+  return text.replace(/\u00A0/g, ' ').replace(/[\u200B\uFEFF]/g, '').trim().normalize('NFC');
+}
+
+const placeholders = (text) => [...new Set(text.match(PLACEHOLDER) ?? [])].sort().join(' ');
 
 const csvField = (s) => (/[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 const toCsv = (rows) => rows.map((r) => r.map(csvField).join(',')).join('\r\n') + '\r\n';
 
+/** True when the file holds a correction, or when it cannot be read to tell (then it is kept). */
+function holdsCorrections(file) {
+  try {
+    const { rows, missing } = readSheet(readSheetText(file));
+    if (missing.includes('Correction')) return true;
+    const column = rows[0].findIndex((h) => h.trim().toLowerCase() === 'correction');
+    return rows.slice(1).some((cells) => cleanText(cells[column] ?? '') !== '');
+  } catch {
+    return true;
+  }
+}
+
 /** Writes the sheet: one row per text of en.json, with the Hindi now in hi.json and an empty Correction. */
-export function exportSheet({ file = DEFAULT_SHEET, enPath = DEFAULT_EN, hiPath = DEFAULT_HI } = {}) {
+export function exportSheet({ file = DEFAULT_SHEET, enPath = DEFAULT_EN, hiPath = DEFAULT_HI, force = false } = {}) {
   const en = readJson(enPath);
   const hi = readJson(hiPath);
   const rows = flatten(en).map(({ key, text }) => [key, screenOf(key), text, valueAt(hi, key) ?? '', '']);
+  if (!force && existsSync(file) && holdsCorrections(file)) {
+    throw new Error(`${file} already has corrections in it; export to another file name, or use --force to overwrite it`);
+  }
   writeFileSync(file, BOM + toCsv([HEADINGS, ...rows]), 'utf8');
   return { rows: rows.length, file };
 }
 
-const placeholders = (text) => [...new Set(text.match(/\{\{.*?\}\}/g) ?? [])].sort().join(' ');
-
 /**
  * Reads the Correction column into hi.json. Returns { problems, changes, written }.
- * Any problem refuses the whole sheet: nothing is written.
+ * Any problem refuses the whole sheet: nothing is written. Damage to the text is refused even with force.
  */
 export function importSheet({ file, enPath = DEFAULT_EN, hiPath = DEFAULT_HI, force = false }) {
   const refuse = (problems) => ({ problems, changes: [], written: false });
-  let rows;
+  let sheet;
   try {
-    rows = parseCsv(readFileSync(file, 'utf8'));
+    sheet = readSheet(readSheetText(file));
   } catch (error) {
     return refuse([`cannot read the sheet: ${error.message}`]);
   }
-  const headings = (rows[0] ?? []).map((h) => h.trim().toLowerCase());
-  const missing = NEEDED.filter((h) => !headings.includes(h.toLowerCase()));
-  if (missing.length > 0) return refuse(missing.map((h) => `the sheet has no "${h}" heading`));
+  const { rows, missing } = sheet;
+  if (missing.length > 0) {
+    return refuse(missing.map((h) => `the sheet has no "${h}" heading (save it as "CSV UTF-8", with commas, semicolons or tabs between cells)`));
+  }
+  const headings = rows[0].map((h) => h.trim().toLowerCase());
   const col = Object.fromEntries(NEEDED.map((h) => [h, headings.indexOf(h.toLowerCase())]));
 
   const en = new Map(flatten(readJson(enPath)).map(({ key, text }) => [key, text]));
@@ -159,9 +227,10 @@ export function importSheet({ file, enPath = DEFAULT_EN, hiPath = DEFAULT_HI, fo
   const problems = [];
   const corrections = new Map();
   rows.slice(1).forEach((cells, index) => {
-    const at = (h) => (cells[col[h]] ?? '').trim();
     const n = index + 2;
-    const key = at('Key');
+    const cell = (h) => cells[col[h]] ?? '';
+    if (cells.every((c) => c.trim() === '')) return;
+    const key = cell('Key').trim();
     if (!en.has(key)) {
       problems.push(`row ${n}: unknown key "${key}"`);
       return;
@@ -170,14 +239,44 @@ export function importSheet({ file, enPath = DEFAULT_EN, hiPath = DEFAULT_HI, fo
       problems.push(`row ${n}: "${key}" is missing from hi.json`);
       return;
     }
-    const sheetHindi = (cells[col.Hindi] ?? '').trim();
-    if (sheetHindi !== hi.get(key).trim() && !force) {
-      problems.push(`row ${n}: the Hindi for "${key}" differs from hi.json, so the sheet is out of date (export again, or use --force)`);
+
+    const sheetHindi = cleanText(cell('Hindi'));
+    const hiHindi = cleanText(hi.get(key));
+    if (/\uFFFD|\?\?/.test(sheetHindi) || (DEVANAGARI.test(hiHindi) && sheetHindi !== '' && !DEVANAGARI.test(sheetHindi))) {
+      problems.push(`row ${n}: the Hindi of "${key}" in the sheet is damaged (question marks or lost letters); save the sheet as "CSV UTF-8" and export it again`);
+    } else if (sheetHindi !== hiHindi && !force) {
+      problems.push(`row ${n}: the Hindi for "${key}" differs from hi.json, so the sheet is out of date (export again, or use --force; only the Correction column is read)`);
     }
-    const correction = at('Correction');
-    if (correction === '') return;
+
+    const cleaned = cleanText(cell('Correction'));
+    if (cleaned === '') return;
+    const correction = cleaned.replace(/^'(?=[=+\-@])/, '');
+    if (/[\r\n]/.test(correction)) {
+      problems.push(`row ${n}: the correction for "${key}" has a line break`);
+      return;
+    }
+    if (/\p{Cc}/u.test(correction)) {
+      problems.push(`row ${n}: the correction for "${key}" has a tab or other control character`);
+      return;
+    }
+    if (/\uFFFD|\?\?/.test(correction)) {
+      problems.push(`row ${n}: the correction for "${key}" has question marks or a broken character; save the sheet as "CSV UTF-8" and type it again`);
+      return;
+    }
+    if (SPREADSHEET_ERROR.test(correction)) {
+      problems.push(`row ${n}: the correction for "${key}" is a spreadsheet error (${correction}); start the text with an apostrophe or format the column as Text`);
+      return;
+    }
+    if (/\$t\(/.test(correction)) {
+      problems.push(`row ${n}: the correction for "${key}" contains $t(`);
+      return;
+    }
     if (/[<>]/.test(correction)) {
       problems.push(`row ${n}: the correction for "${key}" contains < or >`);
+      return;
+    }
+    if (/[{}]/.test(correction.replace(PLACEHOLDER, ''))) {
+      problems.push(`row ${n}: the correction for "${key}" has braces that do not close a placeholder`);
       return;
     }
     if (placeholders(correction) !== placeholders(en.get(key))) {
@@ -192,7 +291,7 @@ export function importSheet({ file, enPath = DEFAULT_EN, hiPath = DEFAULT_HI, fo
 
   const changes = [...corrections]
     .map(([key, { value }]) => ({ key, old: hi.get(key), new: value }))
-    .filter((c) => c.old !== c.new);
+    .filter((c) => c.old.normalize('NFC') !== c.new);
   if (changes.length === 0) return { problems: [], changes, written: false };
 
   for (const { key, new: value } of changes) {
@@ -208,42 +307,38 @@ export function importSheet({ file, enPath = DEFAULT_EN, hiPath = DEFAULT_HI, fo
 }
 
 /** Takes `--en <file>` and `--hi <file>` out of the arguments; the defaults are the app's two language files. */
-function takePaths(args) {
-  const paths = { enPath: DEFAULT_EN, hiPath: DEFAULT_HI };
+function takeOptions(args) {
+  const options = { enPath: DEFAULT_EN, hiPath: DEFAULT_HI, force: args.includes('--force') };
   const rest = [];
   for (let i = 0; i < args.length; i += 1) {
-    if (args[i] === '--en' || args[i] === '--hi') paths[args[i] === '--en' ? 'enPath' : 'hiPath'] = resolve(args[(i += 1)] ?? '');
-    else rest.push(args[i]);
+    if (args[i] === '--en' || args[i] === '--hi') options[args[i] === '--en' ? 'enPath' : 'hiPath'] = resolve(args[(i += 1)] ?? '');
+    else if (args[i] !== '--force') rest.push(args[i]);
   }
-  return { ...paths, rest };
+  return { ...options, rest };
 }
 
 function main(argv) {
   const [command, ...tail] = argv;
-  const { enPath, hiPath, rest: args } = takePaths(tail);
+  const { enPath, hiPath, force, rest: args } = takeOptions(tail);
   try {
     if (command === 'export' && args.length <= 1) {
       const file = resolve(args[0] ?? DEFAULT_SHEET);
-      const { rows } = exportSheet({ file, enPath, hiPath });
+      const { rows } = exportSheet({ file, enPath, hiPath, force });
       console.log(`Wrote ${rows} rows to ${file}`);
       return 0;
     }
-    if (command === 'import') {
-      const force = args.includes('--force');
-      const files = args.filter((a) => a !== '--force');
-      if (files.length === 1) {
-        const result = importSheet({ file: resolve(files[0]), enPath, hiPath, force });
-        if (result.problems.length > 0) {
-          for (const problem of result.problems) console.error(`- ${problem}`);
-          console.error(`Refused: ${result.problems.length} problem(s). No file was changed.`);
-          return 1;
-        }
-        console.log(`${result.changes.length} ${result.changes.length === 1 ? 'text' : 'texts'} changed`);
-        for (const { key, old, new: value } of result.changes) console.log(`${key}\n  old: ${old}\n  new: ${value}`);
-        return 0;
+    if (command === 'import' && args.length === 1) {
+      const result = importSheet({ file: resolve(args[0]), enPath, hiPath, force });
+      if (result.problems.length > 0) {
+        for (const problem of result.problems) console.error(`- ${problem}`);
+        console.error(`Refused: ${result.problems.length} problem(s). No file was changed.`);
+        return 1;
       }
+      console.log(`${result.changes.length} ${result.changes.length === 1 ? 'text' : 'texts'} changed`);
+      for (const { key, old, new: value } of result.changes) console.log(`${key}\n  old: ${old}\n  new: ${value}`);
+      return 0;
     }
-    console.error('Usage: language-sheet.mjs export [file] [--en file] [--hi file]\n       language-sheet.mjs import <file> [--force] [--en file] [--hi file]');
+    console.error('Usage: language-sheet.mjs export [file] [--force]\n       language-sheet.mjs import <file> [--force]');
     return 2;
   } catch (error) {
     console.error(`Error: ${error.message}`);
