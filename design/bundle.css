@@ -451,3 +451,11 @@ a.ds-row:hover, button.ds-row:hover { background: var(--bg); }
 .ds-skeleton--value { width: 60%; height: 32px; }
 .ds-skeleton--short { width: 40%; }
 .ds-skeleton--block { height: 180px; }
+
+/* Hindi. Capitals styling and letter-spacing break Devanagari apart, and vowel signs need room above and below:
+   no uppercase, no tracking, and small text goes up one size. Keyed on the page language (<html lang="hi">). */
+.overline:lang(hi), .ds-overline:lang(hi), .ds-stat__label:lang(hi), .ds-table th:lang(hi),
+.ds-row__meta:lang(hi), .ds-flag:lang(hi), .ds-chart__tooltip-title:lang(hi) { font-size: 13px; line-height: 20px; letter-spacing: normal; text-transform: none; }
+.ds-header--admin .ds-overline:lang(hi) { letter-spacing: normal; }
+.ds-chip:lang(hi) { font-size: 12px; line-height: 18px; letter-spacing: normal; text-transform: none; }
+.title-xl:lang(hi) { line-height: 1.3; }

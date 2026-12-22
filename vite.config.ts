@@ -44,8 +44,8 @@ export default defineConfig({
             },
             injectManifest: {
               rollupFormat: 'iife',
-              // Only the latin and latin-ext Inter files are precached; the other scripts' subsets are not used.
-              globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}', '**/inter-latin-*.woff2', '**/inter-latin-ext-*.woff2'],
+              // Fonts: the latin and latin-ext Inter files and the Devanagari one (Hindi); other subsets are not used.
+              globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}', '**/inter-latin-*.woff2', '**/inter-latin-ext-*.woff2', '**/noto-sans-devanagari-devanagari-wght-*.woff2'],
               globIgnores: ['**/inter-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*.woff2'],
             },
           }),
