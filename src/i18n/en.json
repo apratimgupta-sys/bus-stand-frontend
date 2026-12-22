@@ -53,7 +53,8 @@
     "signOutTitle": "Sign out?",
     "signOutConfirm_one": "{{count}} entry is not uploaded yet. It stays on this device and uploads after the next counter sign-in.",
     "signOutConfirm_other": "{{count}} entries are not uploaded yet. They stay on this device and upload after the next counter sign-in.",
-    "onDutyLabel": "On duty:"
+    "onDutyLabel": "On duty:",
+    "signOutFailed": "Could not sign out. Try again."
   },
   "counter": {
     "today": "Today",
@@ -301,7 +302,13 @@
       "passNotCounted": "This pass is not in the day's passes or expected cash, but its fee was collected.",
       "voidDetail": "Void reason: {{reason}}",
       "noDetail": "No details",
-      "deviceLine": "{{when}} · device …{{device}}"
+      "deviceLine": "{{when}} · device …{{device}}",
+      "code": {
+        "VALIDATION": "Wrong details",
+        "NOT_FOUND": "Not on server",
+        "DAY_LOCKED": "Day is over"
+      },
+      "codeOther": "Not accepted"
     },
     "password": {
       "title": "Counter login password",
@@ -613,7 +620,8 @@
     },
     "changeBy": "Saved as {{name}}, on duty.",
     "deactivateLabel": "Deactivate {{name}}",
-    "restoreLabel": "Restore {{name}}"
+    "restoreLabel": "Restore {{name}}",
+    "needsInternet": "Settings need internet."
   },
   "chart": {
     "showTable": "Show as table",

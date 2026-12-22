@@ -7,6 +7,7 @@ import { NotifyProvider, useNotify } from '@/components/admin/Notify';
 import { AdminPage } from '@/components/admin/AdminPage';
 import { LoadGate } from '@/components/admin/LoadGate';
 import { OfflineNotice } from '@/components/admin/OfflineNotice';
+import { OfflineText } from '@/components/admin/offlineText';
 import { useSave } from '@/components/admin/useSave';
 import { BackHeader } from '@/components/BackHeader';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
@@ -36,7 +37,10 @@ async function keepLocalCopy(db: BusStandDb, rows: { type?: FeeType; fee?: FeeHi
 export default function SettingsScreen() {
   return (
     <NotifyProvider>
-      <Settings />
+      {/* Officers use Settings too: its offline notices do not speak of the admin. */}
+      <OfflineText.Provider value="settings.needsInternet">
+        <Settings />
+      </OfflineText.Provider>
     </NotifyProvider>
   );
 }

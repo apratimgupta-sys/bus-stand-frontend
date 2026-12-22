@@ -80,7 +80,7 @@ function Cards({ data, dim, typeOrder, depositsIgnore, onBucket }: { data: Dashb
         true,
         card(c('time'), <SmallMultiplesTable labels={labels} series={series} labelHeader={dateHeader} />, <SmallMultiples labels={labels} series={series} onSelect={onBucket} />, data.series.length === 0),
       )}
-      {frame(false, card(c('byType'), <HBarTable data={types} valueLabel={c('collection')} />, <HBarChart data={types} valueLabel={c('collection')} />, types.length === 0))}
+      {frame(false, card(c('byType'), <HBarTable data={types} valueLabel={c('collection')} subLabel={c('passes')} />, <HBarChart data={types} valueLabel={c('collection')} />, types.length === 0))}
       {frame(false, card(c('byHour'), <HourTable data={hours} valueLabel={c('passes')} />, <HourChart data={hours} valueLabel={c('passes')} />, data.kpis.passes === 0))}
       {frame(true, <DepositsTable rows={data.deposits} dim={dim} ignoresFilters={depositsIgnore} />)}
       {frame(false, <OfficersTable rows={data.byOfficer} dim={dim} />)}

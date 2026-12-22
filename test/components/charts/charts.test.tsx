@@ -242,6 +242,14 @@ describe('HBarChart', () => {
     expect([...container.querySelectorAll('.ds-chart__value')].map((v) => v.textContent)).toEqual(['₹1,24,500', '₹82,500', '₹61,200']);
   });
 
+  it('keeps the names clear of the axis line when they sit above the bars (phones)', () => {
+    size.width = 328;
+    const { container } = render(<HBarChart data={TYPES} valueLabel="Collection" />);
+    const axis = Number(container.querySelector('.ds-chart__axis')!.getAttribute('x1'));
+    const names = [...container.querySelectorAll('.ds-chart__label')].map((n) => Number(n.getAttribute('x')));
+    expect(names.every((x) => x - axis >= 8)).toBe(true);
+  });
+
   it('a tiny non-zero value draws a bar at least 2px wide; 0 draws none', () => {
     const { container } = render(
       <HBarChart
@@ -301,7 +309,7 @@ describe('HBarChart', () => {
     const narrow = render(<HBarChart data={TYPES} valueLabel="Collection" />);
     const nl = narrow.container.querySelector('.ds-chart__label')!;
     const nb = narrow.container.querySelector('.ds-chart__bar')!;
-    expect(Number(nb.getAttribute('data-x'))).toBe(Number(nl.getAttribute('x')));
+    expect(Number(nl.getAttribute('x'))).toBe(Number(nb.getAttribute('data-x')) + 8);
     expect(Number(nl.getAttribute('y'))).toBeLessThan(Number(nb.getAttribute('data-y')));
   });
 

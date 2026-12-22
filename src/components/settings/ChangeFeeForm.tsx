@@ -70,7 +70,7 @@ export function ChangeFeeForm({
         }}
       >
         <TypeRadios legend={t('settings.typeLabel')} options={types.map((ty) => ({ id: ty.id, name: vehicleTypeLabel(ty.name) }))} value={typeId} onChange={setTypeId} />
-        <div className="ds-fields-2">
+        <div className="ds-fields-2 ds-fields-2--stack">
           <div className="ds-field">
             <label htmlFor={ids.fee} className="ds-label">
               {t('settings.feeLabel')}

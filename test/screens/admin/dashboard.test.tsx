@@ -181,6 +181,7 @@ describe('dashboard: figures', () => {
     const card = within(screen.getByRole('region', { name: d.charts.byType }));
     click(card.getByRole('button', { name: en.chart.showTable }));
     expect(card.getByRole('row', { name: /Car/ })).toHaveTextContent('₹24,250');
+    expect(card.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Category', d.charts.collection, d.charts.passes]);
   });
 
   it('Short / excess says short, excess or settled in words, with the previous period in words and no percentage', async () => {

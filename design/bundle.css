@@ -54,6 +54,8 @@
 .ds-fields-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 /* Paired fields share one height, so a figure input and a plain one line up. */
 .ds-fields-2 .ds-input:not(.ds-textarea) { height: var(--control-lg); }
+/* A pair whose values need the width (a date box cuts off its year in half of a phone): one column below 480px. */
+@media (max-width: 479.98px) { .ds-fields-2--stack { grid-template-columns: minmax(0, 1fr); } }
 
 /* Card */
 .ds-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl); }
@@ -86,7 +88,7 @@
 /* Sync badge */
 .ds-badge { height: 30px; padding: 0 var(--space-3); border-radius: var(--radius-pill); display: inline-flex; align-items: center; gap: var(--space-1-5);
   font: 600 13px/18px var(--font-sans); white-space: nowrap; }
-.ds-badge::before { content: ""; width: 8px; height: 8px; border-radius: 4px; background: currentColor; }
+.ds-badge::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 4px; background: currentColor; }
 .ds-badge--ok { background: var(--ok-soft); color: var(--ok); }
 .ds-badge--wait { background: var(--warn-soft); color: var(--warn); }
 .ds-badge--offline { background: var(--neutral-soft); color: var(--ink-2); }
@@ -264,6 +266,7 @@ a.ds-row:hover, button.ds-row:hover { background: var(--bg); }
   padding: 10px var(--space-3-5); border-bottom: 1px solid var(--divider); font: 400 13px/18px var(--font-sans); color: var(--muted); }
 .ds-fees__history li:last-child { border-bottom: 0; }
 .ds-fees__history b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.ds-fees__who { grid-column: 1 / -1; }
 .ds-fees__reason { grid-column: 1 / -1; color: var(--ink-2); }
 
 /* Flag: small inline marker beside a title */

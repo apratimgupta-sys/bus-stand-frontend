@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '@/i18n/en.json';
+import { setLanguage } from '@/i18n/language';
 import { DUTY_OFFICER_KEY } from '@/db/kvKeys';
 import { createOfficerRepo } from '@/repos/officerRepo';
 import { createSyncScheduler, resetSyncForTests, syncScheduler, type SyncScheduler } from '@/sync/syncScheduler';
@@ -200,6 +201,19 @@ describe('sign out', () => {
     await waitFor(() => expect(useSessionStore.getState().state).toBe('signedOut'));
     expect(auth.logout).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(pathOf(router)).toBe('/login'));
+  });
+
+  it('says that signing out failed, and stays signed in', async () => {
+    const auth = fakeAuth({ logout: vi.fn(async () => Promise.reject(new Error('blocked'))) });
+    const english = renderApp('/duty', { auth });
+    fireEvent.click(await screen.findByRole('button', { name: en.duty.signOut }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not sign out. Try again.');
+    expect(useSessionStore.getState().state).toBe('officer');
+    english.unmount();
+    await setLanguage('hi');
+    renderApp('/duty', { auth });
+    fireEvent.click(await screen.findByRole('button', { name: 'साइन आउट' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('साइन आउट नहीं हुआ। फिर कोशिश करें।');
   });
 
   it('asks first when entries are not uploaded, and keeps them on the device', async () => {

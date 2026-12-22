@@ -85,7 +85,7 @@ export function FeeTable({
             <li key={r.id} data-testid={`fee-history-${r.id}`}>
               <span>{t('settings.historyRow', { type: typeName.get(r.vehicleTypeId) ?? '', date: feeDate(r.effectiveFrom, today) })}</span>
               <b>{formatPaise(r.feePaise)}</b>
-              <span>{t('settings.historyWho', { who: whoChanged(r), when: dayMonthTime(new Date(r.createdAt)) })}</span>
+              <span className="ds-fees__who">{t('settings.historyWho', { who: whoChanged(r), when: dayMonthTime(new Date(r.createdAt)) })}</span>
               {r.reason && <span className="ds-fees__reason">{t('settings.historyReason', { reason: r.reason })}</span>}
             </li>
           ))}

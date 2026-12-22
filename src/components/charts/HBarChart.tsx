@@ -38,6 +38,8 @@ const swatchClass = (cat?: ChartCat) =>
 const NARROW = 480;
 const LABEL_CHAR = 7; // average px per character of a 13px label
 const BAR = 20;
+/** Names above the bars start this far right of the axis line, so it never crosses their first letter. */
+const NAME_INSET = 8;
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 /** Bar path: square on the baseline (left), 4px rounded at the data end (right). */
@@ -65,7 +67,8 @@ export function HBarChart({ data, valueLabel, format = 'rupees', onSelect, ariaL
   const valueW = showValues ? 88 : 8;
   const max = Math.max(0, ...data.map((d) => d.value));
   const xs = linear([0, max || 1], [x0, W - valueW]);
-  const labelPx = narrow ? W - valueW : labelW - 12;
+  const labelX = narrow ? NAME_INSET : 0;
+  const labelPx = narrow ? W - valueW - NAME_INSET : labelW - 12;
   const H = data.length * rowH;
 
   const rows = data.map((d, i) => {
@@ -89,7 +92,7 @@ export function HBarChart({ data, valueLabel, format = 'rupees', onSelect, ariaL
             const shown = truncate(d.label, Math.max(3, fitChars(d.label, labelPx, LABEL_CHAR)));
             return (
               <g key={i}>
-                <text className="ds-chart__label" x={0} y={r1(labelY)}>
+                <text className="ds-chart__label" x={labelX} y={r1(labelY)}>
                   {shown}
                   {shown !== d.label && <title>{d.label}</title>}
                 </text>

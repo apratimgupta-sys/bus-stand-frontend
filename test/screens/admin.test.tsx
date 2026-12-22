@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '@/i18n/en.json';
+import { setLanguage } from '@/i18n/language';
 import { pathOf } from '../helpers/counterEnv';
 import { doubleClick } from '../helpers/doubleClick';
 import { IDS, newAdminServer, renderAdmin, setOnline, setViewport, TODAY, useAdminClock } from '../helpers/adminEnv';
@@ -622,11 +623,14 @@ describe('admin manage', () => {
     const bus = within(await screen.findByTestId('rejected-1'));
     expect(bus.getByText(a.rejected.titleBusCreate)).toBeInTheDocument();
     expect(bus.getByText('JH 99 BAD')).toBeInTheDocument();
-    expect(bus.getByText('VALIDATION')).toBeInTheDocument();
+    expect(bus.getByText('Wrong details')).toHaveClass('ds-flag');
+    // The server's code stays, small, on the detail line for support.
+    expect(bus.getByText('VALIDATION')).toHaveClass('ds-field__hint');
     expect(bus.getByText('3 Dec, 14:00 · device …a1b2')).toBeInTheDocument();
     const entry = within(screen.getByTestId('rejected-2'));
     expect(entry.getByText(a.rejected.titleEntryUpdate)).toBeInTheDocument();
-    expect(entry.getByText('DAY_LOCKED')).toBeInTheDocument();
+    expect(entry.getByText('Day is over')).toHaveClass('ds-flag');
+    expect(entry.getByText('DAY_LOCKED')).toHaveClass('ds-field__hint');
     expect(entry.getByText('40 tickets · ₹ 12,000.00')).toBeInTheDocument();
     expect(calls('GET', '/api/admin/rejected-items')[0]?.query.toString()).toBe(''); // everything the server keeps
   });
@@ -650,6 +654,23 @@ describe('admin manage', () => {
     expect(voided.getByText(a.rejected.titlePassVoid)).toBeInTheDocument();
     expect(voided.getByText('Void reason: Entered twice')).toBeInTheDocument();
     expect(voided.queryByText(a.rejected.passNotCounted)).toBeNull();
+  });
+
+  it('Rejected tab words every code the server can send, in both languages, and any other as not accepted', async () => {
+    const codes = ['VALIDATION', 'NOT_FOUND', 'DAY_LOCKED', 'SOMETHING_NEW'];
+    server.state.rejected.push(
+      ...codes.map((code, i) => ({ id: i + 1, itemId: `p${i}`, kind: 'pass', op: 'void', code, deviceId: 'dev-a1b2', payload: {}, at: '2026-12-03T08:30:00Z' })),
+    );
+    const english = renderAdmin('/admin/manage/rejected');
+    await screen.findByTestId('rejected-1');
+    const words = () => codes.map((_, i) => screen.getByTestId(`rejected-${i + 1}`).querySelector('.ds-flag')!.textContent);
+    expect(words()).toEqual(['Wrong details', 'Not on server', 'Day is over', 'Not accepted']);
+    english.unmount();
+    await setLanguage('hi');
+    renderAdmin('/admin/manage/rejected');
+    await screen.findByTestId('rejected-1');
+    expect(words()).toEqual(['जानकारी सही नहीं', 'सर्वर पर नहीं मिला', 'दिन निकल चुका', 'स्वीकार नहीं हुआ']);
+    expect(screen.getByText('SOMETHING_NEW')).toBeInTheDocument();
   });
 
   it('Rejected tab says so when there are none', async () => {

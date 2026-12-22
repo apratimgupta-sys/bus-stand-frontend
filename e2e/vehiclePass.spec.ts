@@ -34,7 +34,8 @@ async function addPass(page: Page, reg: string, type: string): Promise<string> {
   await page.getByRole('radio', { name: type, exact: true }).check();
   const fee = page.getByTestId('pass-fee');
   await expect(fee).toContainText('₹');
-  const shown = ((await fee.textContent()) ?? '').replace('Fee', '').trim();
+  // The app keeps ₹ and its figure together with a no-break space; the specs compare with a plain one.
+  const shown = ((await fee.textContent()) ?? '').replace('Fee', '').replace(/\u00a0/g, ' ').trim();
   await page.getByLabel('Vehicle registration number').fill(reg);
   await page.getByRole('button', { name: 'Save pass' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Pass saved' })).toBeVisible();

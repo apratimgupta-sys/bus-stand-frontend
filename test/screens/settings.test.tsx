@@ -75,6 +75,8 @@ describe('settings: fee list', () => {
     const b = within(screen.getByTestId('fee-history-fee-b'));
     expect(b.getByText('Tempo from 3 Dec')).toBeInTheDocument();
     expect(b.getByText('₹ 25.00')).toBeInTheDocument();
+    // Who and when have a line of their own, so a narrow screen never squeezes them.
+    expect(b.getByText('Admin · 3 Dec, 10:30')).toHaveClass('ds-fees__who');
     expect(b.getByText('Admin · 3 Dec, 10:30')).toBeInTheDocument();
     const a = within(screen.getByTestId('fee-history-fee-a'));
     expect(a.getByText('Car from 10 Dec')).toBeInTheDocument();
@@ -90,7 +92,7 @@ describe('settings: online only', () => {
     setOnline(false);
     renderAdmin('/settings');
     await loaded();
-    expect(screen.getByText(en.admin.needsInternet).closest('.ds-banner')).toHaveClass('ds-banner--neutral');
+    expect(screen.getByText(en.settings.needsInternet).closest('.ds-banner')).toHaveClass('ds-banner--neutral');
     click(button(s.changeFee));
     fillFee('Car', '60');
     expect(button(s.saveFee)).toBeDisabled();
@@ -103,7 +105,7 @@ describe('settings: online only', () => {
     expect(button(`${s.deactivate} Car`)).toBeDisabled();
     expect(feeCalls()).toHaveLength(0);
     act(() => setOnline(true));
-    expect(screen.queryByText(en.admin.needsInternet)).toBeNull();
+    expect(screen.queryByText(en.settings.needsInternet)).toBeNull();
     click(button(s.changeFee));
     fillFee('Car', '60');
     expect(button(s.saveFee)).toBeEnabled();
@@ -116,14 +118,14 @@ describe('settings: opened offline', () => {
     server.state.offline = true;
     renderAdmin('/settings');
     await screen.findByRole('button', { name: en.admin.retry });
-    expect(screen.getAllByText(en.admin.needsInternet)).toHaveLength(1);
+    expect(screen.getAllByText(en.settings.needsInternet)).toHaveLength(1);
   });
 
   it('shows one notice when the list loads from the cache of the connection', async () => {
     setOnline(false);
     renderAdmin('/settings');
     await loaded();
-    expect(screen.getAllByText(en.admin.needsInternet)).toHaveLength(1);
+    expect(screen.getAllByText(en.settings.needsInternet)).toHaveLength(1);
   });
 });
 
@@ -229,7 +231,7 @@ describe('settings: change a fee', () => {
     fillFee('Car', '60');
     server.state.offline = true;
     click(button(s.saveFee));
-    expect(await screen.findByText(en.admin.needsInternet)).toBeInTheDocument();
+    expect(await screen.findByText(en.settings.needsInternet)).toBeInTheDocument();
     expect(button(s.saveFee)).toBeDisabled();
     server.state.offline = false;
     click(button(en.admin.retry));

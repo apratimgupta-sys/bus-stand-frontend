@@ -68,6 +68,8 @@ describe('counter screens in Hindi', () => {
     click(save);
     const dialog = await screen.findByRole('dialog', { name: t('pass.relistTitle', { listed: 'टेम्पो' }) });
     expect(within(dialog).getByText(t('pass.relistBody', { reg: 'JH03TT3333', listed: 'टेम्पो', chosen: 'कार' }))).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: t('pass.relistKeepFee', { listed: 'टेम्पो', fee: formatRupeesShort(2000) }) })).toHaveTextContent('टेम्पो');
+    expect(within(dialog).getByRole('button', { name: t('pass.relistChangeFee', { chosen: 'कार', fee: formatRupeesShort(5000) }) })).toHaveTextContent('कार');
   });
 
   it('shows Hindi type names in the day list, the totals and the pass itself', async () => {
@@ -90,6 +92,9 @@ describe('counter screens in Hindi', () => {
     renderApp(`/pass/${pass.id}`, { db });
     await screen.findByTestId('pass-detail-type');
     expect(screen.getAllByText('टेम्पो')).toHaveLength(2);
+    click(screen.getByRole('button', { name: t('pass.void') }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(t('pass.voidBodyNoReg', { type: 'टेम्पो', fee: '₹ 20.00' }))).toBeInTheDocument();
   });
 });
 
