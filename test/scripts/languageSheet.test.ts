@@ -91,21 +91,55 @@ describe('export', () => {
     });
   });
 
-  it('names the screen of every group of en.json with a plain name', () => {
+  it('names where each text appears: top groups, admin sub-groups, and the general admin texts', () => {
     exportSheet({ file: sheet, enPath: en, hiPath: hi });
     const rows = parseCsv(readFileSync(sheet, 'utf8')).slice(1);
-    const byGroup = new Map<string, Set<string>>();
-    for (const row of rows) {
-      const group = row[0]!.split('.')[0]!;
-      byGroup.set(group, (byGroup.get(group) ?? new Set()).add(row[1]!));
-    }
-    expect([...byGroup.keys()].sort()).toEqual(Object.keys(readTree(en)).sort());
-    for (const [group, names] of byGroup) {
-      expect(names.size, group).toBe(1);
-      expect([...names][0], group).toMatch(/^[A-Za-z][A-Za-z ]*$/);
-    }
-    const rowOf = rows.find((r) => r[0] === 'login.signIn');
-    expect(rowOf?.[1]).toBe('Sign in');
+    const screen = (key: string) => rows.find((r) => r[0] === key)?.[1];
+    const EXPECTED: [string, string][] = [
+      ['login.signIn', 'Sign in'],
+      ['counter.today', 'Today'],
+      ['entry.save', 'Ticket entries'],
+      ['bus.add', 'Ticket entries'],
+      ['detail.void', 'Ticket entries and passes'],
+      ['pass.save', 'New pass'],
+      ['sync.allSynced', 'Upload status'],
+      ['types.car', 'Vehicle types'],
+      ['date.month1', 'Dates'],
+      ['install.action', 'Install and update'],
+      ['update.action', 'Install and update'],
+      ['language.label', 'Language switch'],
+      ['dialog.close', 'Pop-ups'],
+      ['chart.showTable', 'Admin: Dashboard charts'],
+      ['admin.label', 'Admin: General'],
+      ['admin.dashboard.title', 'Admin: Dashboard'],
+      ['admin.shift.title', 'Admin: Daily record'],
+      ['admin.table.total', 'Admin: Daily record'],
+      ['admin.pass.save', 'Admin: Correct pass'],
+      ['admin.entry.save', 'Admin: Ticket entries'],
+      ['admin.history.title', 'Admin: Change history'],
+      ['admin.manage.tabBuses', 'Admin: Manage'],
+      ['admin.rejected.empty', 'Admin: Rejected'],
+      ['admin.password.title', 'Admin: Password'],
+      ['admin.saved.bus', 'Admin: Saved messages'],
+    ];
+    for (const [key, name] of EXPECTED) expect(screen(key), key).toBe(name);
+    expect(rows.every((r) => (r[1] ?? '').trim() !== '')).toBe(true);
+  });
+
+  it('refuses an admin sub-group that has no screen name, naming it, and writes nothing', () => {
+    const tree = readTree(en);
+    tree.admin = { ...(tree.admin as Tree), newthing: { text: 'Something new' } };
+    writeFileSync(en, JSON.stringify(tree, null, 2) + '\n');
+    expect(() => exportSheet({ file: sheet, enPath: en, hiPath: hi })).toThrow(/admin\.newthing/);
+    expect(existsSync(sheet)).toBe(false);
+  });
+
+  it('refuses a group named like an object property, such as "constructor", instead of guessing a screen', () => {
+    const tree = readTree(en);
+    tree['constructor'] = { text: 'Some text' };
+    writeFileSync(en, JSON.stringify(tree, null, 2) + '\n');
+    expect(() => exportSheet({ file: sheet, enPath: en, hiPath: hi })).toThrow(/constructor/);
+    expect(existsSync(sheet)).toBe(false);
   });
 
   it('refuses a group that has no screen name, writing nothing', () => {

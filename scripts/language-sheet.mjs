@@ -20,21 +20,48 @@ export const SCREENS = {
   login: 'Sign in',
   duty: 'Duty',
   counter: 'Today',
-  entry: 'New entry',
-  detail: 'Entry details',
-  bus: 'Add bus',
+  entry: 'Ticket entries',
+  bus: 'Ticket entries',
+  detail: 'Ticket entries and passes',
   pass: 'New pass',
   settings: 'Settings',
-  admin: 'Dashboard',
-  chart: 'Dashboard',
-  language: 'Whole app',
-  install: 'Whole app',
-  update: 'Whole app',
-  sync: 'Whole app',
-  date: 'Whole app',
-  dialog: 'Whole app',
-  types: 'Whole app',
+  chart: 'Admin: Dashboard charts',
+  sync: 'Upload status',
+  types: 'Vehicle types',
+  date: 'Dates',
+  install: 'Install and update',
+  update: 'Install and update',
+  language: 'Language switch',
+  dialog: 'Pop-ups',
 };
+
+/** The screen of each admin sub-group ("admin.shift" is "shift"). Texts directly under admin are ADMIN_GENERAL. */
+export const ADMIN_SCREENS = {
+  dashboard: 'Admin: Dashboard',
+  shift: 'Admin: Daily record',
+  table: 'Admin: Daily record',
+  pass: 'Admin: Correct pass',
+  entry: 'Admin: Ticket entries',
+  history: 'Admin: Change history',
+  manage: 'Admin: Manage',
+  rejected: 'Admin: Rejected',
+  password: 'Admin: Password',
+  saved: 'Admin: Saved messages',
+};
+export const ADMIN_GENERAL = 'Admin: General';
+
+/** The screen name of one key. An unnamed top group or admin sub-group is an error, never a guess. */
+export function screenOf(key) {
+  const parts = key.split('.');
+  const [group, sub] = parts;
+  if (group === 'admin') {
+    if (parts.length === 2) return ADMIN_GENERAL;
+    if (Object.hasOwn(ADMIN_SCREENS, sub)) return ADMIN_SCREENS[sub];
+    throw new Error(`no screen name for the admin group "admin.${sub}" (add it to ADMIN_SCREENS)`);
+  }
+  if (Object.hasOwn(SCREENS, group)) return SCREENS[group];
+  throw new Error(`no screen name for the group "${group}" (add it to SCREENS)`);
+}
 
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
 
@@ -101,11 +128,7 @@ const toCsv = (rows) => rows.map((r) => r.map(csvField).join(',')).join('\r\n') 
 export function exportSheet({ file = DEFAULT_SHEET, enPath = DEFAULT_EN, hiPath = DEFAULT_HI } = {}) {
   const en = readJson(enPath);
   const hi = readJson(hiPath);
-  const rows = flatten(en).map(({ key, text }) => {
-    const group = key.split('.')[0];
-    if (!(group in SCREENS)) throw new Error(`no screen name for the group "${group}" (add it to SCREENS)`);
-    return [key, SCREENS[group], text, valueAt(hi, key) ?? '', ''];
-  });
+  const rows = flatten(en).map(({ key, text }) => [key, screenOf(key), text, valueAt(hi, key) ?? '', '']);
   writeFileSync(file, BOM + toCsv([HEADINGS, ...rows]), 'utf8');
   return { rows: rows.length, file };
 }
