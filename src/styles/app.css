@@ -480,7 +480,7 @@ body,
   display: flex;
   align-items: center;
   gap: var(--space-2-5);
-  padding: 0 var(--space-3-5);
+  padding: var(--space-2) var(--space-3-5);
   border: 1px solid var(--input-border);
   border-radius: var(--radius-lg);
   background: var(--surface);
@@ -488,7 +488,7 @@ body,
 }
 .app-radio--on {
   border: 2px solid var(--accent);
-  padding: 0 calc(var(--space-3-5) - 1px);
+  padding: calc(var(--space-2) - 1px) calc(var(--space-3-5) - 1px);
   background: var(--accent-soft);
 }
 .app-radio:has(input:focus-visible) {
@@ -496,6 +496,7 @@ body,
   outline-offset: 2px;
 }
 .app-radio input {
+  flex: none;
   width: 20px;
   height: 20px;
   margin: 0;
