@@ -66,3 +66,9 @@ SITE=https://<host> ./check.sh                # then from outside
 2. **Service worker scope:** DevTools → Application → Service workers shows the scope as `https://<host>/bus-mis/`.
 3. **Offline save:** turn the network off (DevTools, or airplane mode on a phone) and save a pass. Reload `/bus-mis/pass`: the app still opens and shows **1 waiting**.
 4. **Sync:** turn the network back on. It should reach **All synced**, and the pass shows in the admin's Daily record.
+
+## Language
+
+The RSCCL build starts in Hindi: `build-web.sh` sets `VITE_DEFAULT_LANGUAGE=hi`. To build one that starts in English, run `VITE_DEFAULT_LANGUAGE=en deploy/rsccl/build-web.sh`.
+
+This is only for a device that has not chosen. Each phone or computer remembers its own choice (the हिंदी | English switch on sign-in, "Who is on duty?" and Settings), and a new release does not change it. After an update, a device already in use that never chose shows the build's language.

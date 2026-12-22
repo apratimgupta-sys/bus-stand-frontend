@@ -39,6 +39,7 @@ describe('Hindi type rules', () => {
 
   it.each([
     ['.ds-overline', '13px', '20px'],
+    ['.overline', '13px', '20px'],
     ['.ds-stat__label', '13px', '20px'],
     ['.ds-table th', '13px', '20px'],
     ['.ds-row__meta', '13px', '20px'],

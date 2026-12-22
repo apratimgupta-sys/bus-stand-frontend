@@ -127,6 +127,21 @@ describe('switching in the running app', () => {
     expect(window.location.pathname + window.location.search).toBe('/admin/passes?date=2026-12-08');
   });
 
+  it('does not close or reopen the local database', async () => {
+    vi.spyOn(syncScheduler, 'start').mockImplementation(() => {});
+    await renderSignedIn('Officer', '/duty');
+    expect(await screen.findByRole('heading', { name: 'Who is on duty?' })).toBeInTheDocument();
+    const opened = vi.spyOn(indexedDB, 'open');
+    const closed = vi.spyOn(IDBDatabase.prototype, 'close');
+
+    await act(() => setLanguage('hi'));
+    await act(() => setLanguage('en'));
+
+    expect(await screen.findByRole('heading', { name: 'Who is on duty?' })).toBeInTheDocument();
+    expect(opened).not.toHaveBeenCalled();
+    expect(closed).not.toHaveBeenCalled();
+  });
+
   it('does not restart syncing', async () => {
     const start = vi.spyOn(syncScheduler, 'start').mockImplementation(() => {});
     const stop = vi.spyOn(syncScheduler, 'stop').mockImplementation(() => {});

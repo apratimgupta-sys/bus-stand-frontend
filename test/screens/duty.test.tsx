@@ -193,6 +193,34 @@ describe('officer on duty', () => {
   });
 });
 
+describe('language switch on the picker', () => {
+  it('is off while a name is being saved, so the remount cannot hide the result', async () => {
+    const db = openTestDb();
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    const officers = createOfficerRepo(db);
+    await officers.add('Rakesh Kumar');
+    const { services, router } = renderApp('/duty', { db });
+    const { duty } = services;
+    const set = duty.set.bind(duty);
+    vi.spyOn(duty, 'set').mockImplementation(async (id) => {
+      await held;
+      return set(id);
+    });
+    const group = await screen.findByRole('group', { name: en.language.label });
+    const choices = () => within(group).getAllByRole('button');
+    for (const b of choices()) expect(b).toBeEnabled();
+
+    fireEvent.change(screen.getByLabelText(en.duty.addLabel), { target: { value: 'Asha Devi' } });
+    fireEvent.click(screen.getByRole('button', { name: en.duty.addButton }));
+    await waitFor(() => expect(duty.set).toHaveBeenCalled());
+    for (const b of choices()) expect(b).toBeDisabled();
+
+    release();
+    await waitFor(() => expect(pathOf(router)).toBe('/'));
+  });
+});
+
 describe('sign out', () => {
   it('signs out straight away when nothing is waiting to upload', async () => {
     const auth = fakeAuth();
