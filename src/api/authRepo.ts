@@ -27,6 +27,14 @@ export interface AuthRepo {
 
 export function createAuthRepo(db: BusStandDb, clientOptions: ClientOptions = {}): AuthRepo {
   let accessToken: string | null = null; // memory only
+  /**
+   * Raised by every sign-out and sign-in. A refresh remembers it at its start; an answer that arrives after it has
+   * changed belongs to a session that is over, and must neither store tokens nor end the newer one. A counter, not the
+   * stored token: another tab rotating the shared token must not look like a sign-out.
+   */
+  let session = 0;
+  /** The session the latest refresh started in. The client runs one refresh at a time. */
+  let refreshSession = 0;
 
   const getRefresh = async () => (await db.kv.get(REFRESH_TOKEN_KEY))?.value ?? null;
 
@@ -35,26 +43,47 @@ export function createAuthRepo(db: BusStandDb, clientOptions: ClientOptions = {}
     await db.kv.bulkDelete([REFRESH_TOKEN_KEY, ROLE_KEY]);
   }
 
+  const rowsOf = (pair: TokenPair) => [
+    { key: REFRESH_TOKEN_KEY, value: pair.refreshToken },
+    { key: ROLE_KEY, value: pair.role },
+  ];
+
   async function saveTokens(pair: TokenPair): Promise<void> {
     accessToken = pair.accessToken;
-    await db.kv.bulkPut([
-      { key: REFRESH_TOKEN_KEY, value: pair.refreshToken },
-      { key: ROLE_KEY, value: pair.role },
-    ]);
+    await db.kv.bulkPut(rowsOf(pair));
+  }
+
+  /** Stores a refreshed pair, unless a sign-out or sign-in happened since the refresh started. */
+  async function saveRefreshed(pair: TokenPair): Promise<void> {
+    const started = refreshSession;
+    // Checked inside the transaction: anything that signs out or in from here on writes after it, and so wins.
+    const current = await runTx(db, [db.kv], async () => {
+      if (session !== started) return false;
+      await db.kv.bulkPut(rowsOf(pair));
+      return true;
+    });
+    if (current && session === started) accessToken = pair.accessToken;
+    else revokeInBackground(pair.refreshToken, pair.accessToken);
   }
 
   const api = createApiClient(
     {
       getAccessToken: async () => accessToken,
-      getRefreshToken: getRefresh,
-      onTokens: saveTokens,
+      getRefreshToken: () => {
+        refreshSession = session; // only a refresh asks
+        return getRefresh();
+      },
+      onTokens: saveRefreshed,
       onExpired: async () => {
+        // The refusal of a refresh from a session that is over says nothing about this one.
+        const started = refreshSession;
+        if (session !== started) return;
         // Signed out meanwhile (a sync in flight during logout): nothing to end, no expired notice.
         const s = useSessionStore.getState();
         if (s.ready && s.state === 'signedOut') return;
         // The tokens are dead, but local entries and the outbox stay untouched.
         await clearTokens();
-        setState('expired');
+        if (session === started) setState('expired');
       },
     },
     clientOptions,
@@ -108,12 +137,14 @@ export function createAuthRepo(db: BusStandDb, clientOptions: ClientOptions = {}
       const pair = checkTokenPair(
         await api.post<unknown>('/api/auth/login', { username, password, deviceId: await deviceId() }, { auth: false }),
       );
+      session++;
       await saveTokens(pair);
       setState(stateFor(pair.role));
       return pair.role;
     },
 
     async logout() {
+      session++; // first: a refresh still in flight must not store what it brings back
       const refreshToken = await getRefresh();
       const access = accessToken;
       await clearTokens();

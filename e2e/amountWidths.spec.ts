@@ -105,8 +105,6 @@ async function walk(paise: number, language: Language, page: Page, context: Brow
   for (const id of [...api.state.passes.keys()].slice(2)) api.state.passes.delete(id);
   api.state.deposits.push({ id: 'dep-1', date: DAY, shift: 'morning', amountPaise: paise, expectedAtRecordingPaise: paise, note: null, recordedAt: `${DAY}T04:00:00.000Z`, updatedAt: `${DAY}T04:00:00.000Z` });
   await page.goto('/pass');
-  // Sign out only once the page's first sync (and its token refresh) is over.
-  await expect(button('sync.allSynced')).toBeVisible({ timeout: 45_000 });
   await button('duty.signOut').click();
   if (await dialog.isVisible()) await dialog.getByRole('button', { name: t('duty.signOut'), exact: true }).click();
   await expect(button('login.signIn')).toBeVisible();

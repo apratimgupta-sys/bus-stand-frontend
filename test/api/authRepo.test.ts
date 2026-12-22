@@ -1,5 +1,6 @@
 // @vitest-environment node
 import 'fake-indexeddb/auto';
+import Dexie from 'dexie';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -444,5 +445,134 @@ describe('restore', () => {
     await db.kv.delete('busmis.refreshToken');
     await createAuthRepo(db).restore();
     expect(useSessionStore.getState()).toMatchObject({ state: 'signedOut', ready: true });
+  });
+});
+
+describe('a refresh that answers late', () => {
+  /** A promise and the function that settles it. */
+  const gate = () => {
+    let open!: () => void;
+    const wait = new Promise<void>((r) => {
+      open = r;
+    });
+    return { wait, open };
+  };
+
+  /**
+   * Signed in as pair 1 with two items waiting to upload. /api/data accepts only an access token issued after it, so
+   * the first call refreshes; that refresh is held until `refresh.open()` and then answers `answer`. A second sign-in
+   * gets pair 3. `revoked` collects the refresh tokens sent to sign-out.
+   */
+  async function setup(answer: () => Response = () => HttpResponse.json(pair(2))) {
+    let logins = 0;
+    server.use(http.post(`${BASE}/api/auth/login`, () => HttpResponse.json(pair(logins++ === 0 ? 1 : 3))));
+    const repo = createAuthRepo(db);
+    await repo.login('counter', 'right');
+    const rows = [outboxRow(1), outboxRow(2)];
+    await db.outbox.bulkAdd(rows);
+    const started = gate();
+    const refresh = gate();
+    const revoked: string[] = [];
+    const sent: (string | null)[] = [];
+    server.use(
+      http.post(`${BASE}/api/auth/refresh`, async () => {
+        started.open();
+        await refresh.wait;
+        return answer();
+      }),
+      http.post(`${BASE}/api/auth/logout`, async ({ request }) => {
+        revoked.push(((await request.json()) as { refreshToken: string }).refreshToken);
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.get(`${BASE}/api/data`, ({ request }) => {
+        const auth = request.headers.get('authorization');
+        sent.push(auth);
+        return auth && auth !== 'Bearer access-1' ? HttpResponse.json({ ok: true }) : HttpResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
+      }),
+    );
+    const outboxUntouched = async () => expect(await db.outbox.orderBy('seq').toArray()).toEqual(rows);
+    return { repo, started, refresh, revoked, sent, outboxUntouched };
+  }
+
+  it('after sign-out stores nothing, revokes the new pair, and the next start is signed out', async () => {
+    const { repo, started, refresh, revoked, sent, outboxUntouched } = await setup();
+    const call = repo.api.get('/api/data').catch((e: unknown) => e);
+    await started.wait;
+    await repo.logout();
+    refresh.open();
+
+    expect(await call).toMatchObject({ status: 401 });
+    expect(sent.at(-1)).toBeNull(); // nothing kept in memory either
+    expect(await kvKeys()).toEqual(['deviceId']);
+    await vi.waitFor(() => expect(revoked).toContain('refresh-2'));
+    await createAuthRepo(db).restore();
+    expect(useSessionStore.getState().state).toBe('signedOut');
+    await outboxUntouched();
+  });
+
+  it('after sign-out and a new sign-in leaves the new tokens alone', async () => {
+    const { repo, started, refresh, revoked, sent, outboxUntouched } = await setup();
+    const call = repo.api.get('/api/data').catch((e: unknown) => e);
+    await started.wait;
+    await repo.logout();
+    await repo.login('counter', 'right');
+    refresh.open();
+    await call;
+
+    expect((await kvDump())['busmis.refreshToken']).toBe('refresh-3');
+    sent.length = 0;
+    await repo.api.get('/api/data');
+    expect(sent).toEqual(['Bearer access-3']);
+    await vi.waitFor(() => expect(revoked).toContain('refresh-2'));
+    expect(revoked).not.toContain('refresh-3');
+    expect(useSessionStore.getState().state).toBe('officer');
+    await outboxUntouched();
+  });
+
+  it('with a refusal does not end a sign-in made since', async () => {
+    const { repo, started, refresh, outboxUntouched } = await setup(() => HttpResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 }));
+    const call = repo.api.get('/api/data').catch((e: unknown) => e);
+    await started.wait;
+    await repo.logout();
+    await repo.login('counter', 'right');
+    refresh.open();
+
+    expect(await call).toMatchObject({ status: 401 });
+    expect((await kvDump())['busmis.refreshToken']).toBe('refresh-3');
+    expect(useSessionStore.getState().state).toBe('officer');
+    await outboxUntouched();
+  });
+
+  it('when sign-out lands while the new pair is being written, leaves nothing stored', async () => {
+    const { repo, refresh, revoked, sent, outboxUntouched } = await setup();
+    const put = db.kv.bulkPut.bind(db.kv);
+    let out: Promise<unknown> | undefined;
+    vi.spyOn(db.kv, 'bulkPut').mockImplementation(((...args: Parameters<typeof put>) => {
+      out = Dexie.ignoreTransaction(() => repo.logout());
+      return put(...args);
+    }) as typeof put);
+    refresh.open();
+    await repo.api.get('/api/data').catch((e: unknown) => e);
+    expect(out).toBeDefined();
+    await out;
+
+    expect(await kvKeys()).toEqual(['deviceId']);
+    expect(sent).not.toContain('Bearer access-2');
+    await repo.api.get('/api/data').catch((e: unknown) => e); // a new refresh: there is no token to make it with
+    expect(sent.at(-1)).toBeNull(); // and nothing is left in memory
+    await vi.waitFor(() => expect(revoked).toContain('refresh-2'));
+    expect(useSessionStore.getState().state).toBe('signedOut');
+    await outboxUntouched();
+  });
+
+  it('with nothing in between stores the new pair as before', async () => {
+    const { repo, refresh, revoked, sent, outboxUntouched } = await setup();
+    refresh.open();
+
+    await expect(repo.api.get('/api/data')).resolves.toEqual({ ok: true });
+    expect(sent).toEqual(['Bearer access-1', 'Bearer access-2']);
+    expect((await kvDump())['busmis.refreshToken']).toBe('refresh-2');
+    expect(revoked).toEqual([]);
+    await outboxUntouched();
   });
 });
