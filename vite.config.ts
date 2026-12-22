@@ -66,6 +66,7 @@ export default defineConfig({
     exclude: ['e2e/**', 'node_modules/**'],
     css: false,
     // Ticket Entries on: the tests exercise their screens. Flag-off tests mock '@/config/features'.
-    env: { VITE_TICKET_ENTRIES: 'true' },
+    // Default language unset, whatever the shell or .env says: the tests run in English.
+    env: { VITE_TICKET_ENTRIES: 'true', VITE_DEFAULT_LANGUAGE: '' },
   },
 });
