@@ -73,7 +73,11 @@
 .ds-seg { display: flex; background: var(--track); border-radius: var(--radius-lg); padding: var(--space-1); }
 .ds-seg__item { flex: 1; height: 40px; border: 0; border-radius: 9px; background: transparent; display: flex; align-items: center; justify-content: center;
   font: 600 15px/22px var(--font-sans); color: var(--ink-2); text-decoration: none; cursor: pointer; }
-.ds-seg__item[aria-selected="true"], .ds-seg__item[aria-current="page"] { background: var(--surface); color: var(--ink); }
+.ds-seg__item[aria-selected="true"], .ds-seg__item[aria-current="page"], .ds-seg__item[aria-pressed="true"] { background: var(--surface); color: var(--ink); }
+.ds-seg__item[disabled] { opacity: .45; cursor: not-allowed; }
+
+/* Language switch: two buttons named in their own language, each wide enough for its word */
+.ds-seg--lang .ds-seg__item { min-width: 76px; padding: 0 var(--space-3); white-space: nowrap; }
 
 /* Module switch: full-width segmented control, 48px tall (4px track + 40px segments) */
 .ds-seg--module { width: 100%; }
@@ -133,6 +137,11 @@ a.ds-row:hover, button.ds-row:hover { background: var(--bg); }
 .ds-banner--neutral { background: var(--neutral-soft); color: var(--ink-2); }
 .ds-banner--link { align-items: center; min-height: var(--control-md); text-decoration: none; font-weight: 600; }
 .ds-banner > svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* Banner with buttons: beside the text from 480px; below that on their own row, under the text, never squeezed. */
+.ds-banner--actions { flex-wrap: wrap; }
+.ds-banner--actions > p { flex: 1 1 0; min-width: 0; margin: 0; }
+.ds-banner__actions { flex: none; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+@media (max-width: 479.98px) { .ds-banner__actions { flex-basis: 100%; padding-inline-start: calc(20px + var(--space-2-5)); } }
 
 /* Headers */
 .ds-header { background: var(--surface); border-bottom: 1px solid var(--border); padding: var(--space-5) var(--space-5) var(--space-3-5);

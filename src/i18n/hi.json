@@ -1,8 +1,19 @@
 {
+  "language": {
+    "label": "भाषा / Language",
+    "hindi": "हिंदी",
+    "english": "English"
+  },
+  "install": {
+    "text": "Bus Stand MIS को इस डिवाइस पर इंस्टॉल करें, ताकि जल्दी खुले और बिना इंटरनेट भी चले।",
+    "ios": "इंस्टॉल करने के लिए: Share दबाएं, फिर Add to Home Screen चुनें।",
+    "action": "ऐप इंस्टॉल करें",
+    "later": "अभी नहीं"
+  },
   "login": {
     "org": "रांची नगर निगम",
     "title": "Bus Stand MIS",
-    "subtitle": "दिन की बसें, टिकट और वसूली दर्ज करें।",
+    "subtitle": "दिन की गाड़ियां और वसूली दर्ज करें।",
     "username": "यूज़रनेम",
     "password": "पासवर्ड",
     "signIn": "साइन इन करें",

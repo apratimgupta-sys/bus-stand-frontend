@@ -9,6 +9,7 @@ import { LoadGate } from '@/components/admin/LoadGate';
 import { OfflineNotice } from '@/components/admin/OfflineNotice';
 import { useSave } from '@/components/admin/useSave';
 import { BackHeader } from '@/components/BackHeader';
+import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { COUNTER_HOME } from '@/config/features';
 import { AddTypeForm } from '@/components/settings/AddTypeForm';
 import { ChangeFeeForm } from '@/components/settings/ChangeFeeForm';
@@ -144,6 +145,14 @@ function Settings() {
 
   const content = (
     <div className="ds-stack">
+      {/* Outside the load gate: it works offline, and when the fee list cannot load. */}
+      <section className="ds-section" aria-label={t('language.label')}>
+        <div className="ds-section__head">
+          <h2 className="ds-section__title">{t('language.label')}</h2>
+        </div>
+        {/* A change remounts the screen: not while a save here has yet to show its result. */}
+        <LanguageSwitch disabled={toggle.busy} />
+      </section>
       {/* One notice: when the load itself failed offline, the gate below shows it (with Retry). */}
       {!online && !(state.status === 'failed' && state.failure === 'offline') && <OfflineNotice />}
       <LoadGate state={state} onRetry={reload}>

@@ -61,6 +61,11 @@ body,
   justify-content: space-between;
   gap: var(--space-3);
 }
+/* The language switch, top right above a counter header's own row */
+.app-header-lang {
+  display: flex;
+  justify-content: flex-end;
+}
 .app-footer {
   position: sticky;
   bottom: 0;
@@ -186,6 +191,13 @@ body,
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  gap: var(--space-4);
+}
+.app-brand__top {
+  align-self: stretch;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: var(--space-4);
 }
 .app-brand__tile {

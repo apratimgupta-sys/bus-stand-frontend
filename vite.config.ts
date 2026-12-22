@@ -27,7 +27,7 @@ export default defineConfig({
               id: base,
               name: 'Bus Stand MIS',
               short_name: 'Bus Stand',
-              description: 'Record buses, tickets and collection for the day.',
+              description: 'Record vehicles and collection for the day.',
               display: 'standalone',
               orientation: 'any',
               categories: ['business', 'productivity'],

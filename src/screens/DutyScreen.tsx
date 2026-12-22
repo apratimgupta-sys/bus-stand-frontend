@@ -3,6 +3,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useServices } from '@/app/services';
 import { Icon } from '@/components/Icon';
+import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { SignOutButton } from '@/components/SignOutButton';
 import { COUNTER_HOME } from '@/config/features';
 import { ValidationError } from '@/core/errors';
@@ -92,6 +93,9 @@ export default function DutyScreen() {
     <main className="ds-root app-screen">
       <header className="ds-header">
         <div className="app-column app-stack app-stack--tight">
+          <div className="app-header-lang">
+            <LanguageSwitch disabled={busy} />
+          </div>
           <div className="app-header-row">
             <p className="ds-overline">{t('duty.startLabel')}</p>
             <SignOutButton />
