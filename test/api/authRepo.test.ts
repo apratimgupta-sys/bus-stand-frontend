@@ -1,8 +1,9 @@
 // @vitest-environment node
 import 'fake-indexeddb/auto';
+import Dexie from 'dexie';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ApiError, NetworkError } from '@/api/apiClient';
 import { createAuthRepo } from '@/api/authRepo';
 import { useSessionStore } from '@/state/session';
@@ -36,6 +37,8 @@ const pair = (n: number, role: 'Officer' | 'Admin' = 'Officer') => ({
 
 const kvDump = async () => Object.fromEntries((await db.kv.toArray()).map((r) => [r.key, r.value]));
 const kvKeys = async () => (await db.kv.toArray()).map((r) => r.key).sort();
+/** What stays after a signed-in session ends: the install's id and the id of the session (no tokens). */
+const ENDED = ['busmis.sessionId', 'deviceId'];
 
 function loginHandler(role: 'Officer' | 'Admin' = 'Officer') {
   return http.post(`${BASE}/api/auth/login`, async ({ request }) => {
@@ -205,7 +208,7 @@ describe('apiClient', () => {
     await expect(repo.api.get('/api/data')).rejects.toMatchObject({ status: 401 });
     expect(refreshCalls).toBe(1);
     expect(useSessionStore.getState().state).toBe('expired');
-    expect(await kvKeys()).toEqual(['deviceId']);
+    expect(await kvKeys()).toEqual(ENDED);
   });
 
   it('concurrent 401s share a single refresh', async () => {
@@ -343,7 +346,7 @@ describe('logout', () => {
     await expect(repo.logout()).resolves.toEqual({ pending: 0 });
     await vi.waitFor(() => expect(revoked).toEqual([{ refreshToken: 'refresh-2' }]));
     expect(useSessionStore.getState().state).toBe('signedOut');
-    expect(await kvKeys()).toEqual(['deviceId']);
+    expect(await kvKeys()).toEqual(ENDED);
   });
 
   it('signing out does not wait on a slow revoke: tokens and duty officer are gone before it answers', async () => {
@@ -366,7 +369,7 @@ describe('logout', () => {
     await expect(repo.logout()).resolves.toEqual({ pending: 1 }); // returns while the revoke is still waiting
     expect(revoked).toBeUndefined();
     expect(useSessionStore.getState().state).toBe('signedOut');
-    expect(await kvKeys()).toEqual(['deviceId']);
+    expect(await kvKeys()).toEqual(ENDED);
     expect(await db.kv.get(DUTY_OFFICER_KEY)).toBeUndefined();
 
     release();
@@ -386,7 +389,7 @@ describe('logout', () => {
     server.use(http.post(`${BASE}/api/auth/logout`, () => HttpResponse.error()));
     await expect(repo.logout()).resolves.toEqual({ pending: 0 });
     expect(useSessionStore.getState().state).toBe('signedOut');
-    expect(await kvKeys()).toEqual(['deviceId']);
+    expect(await kvKeys()).toEqual(ENDED);
   });
 });
 
@@ -444,5 +447,345 @@ describe('restore', () => {
     await db.kv.delete('busmis.refreshToken');
     await createAuthRepo(db).restore();
     expect(useSessionStore.getState()).toMatchObject({ state: 'signedOut', ready: true });
+  });
+});
+
+describe('a refresh that answers late', () => {
+  /** A promise and the function that settles it. */
+  const gate = () => {
+    let open!: () => void;
+    const wait = new Promise<void>((r) => {
+      open = r;
+    });
+    return { wait, open };
+  };
+
+  /**
+   * Signed in as pair 1 with two items waiting to upload. /api/data accepts only an access token issued after it, so
+   * the first call refreshes; that refresh is held until `refresh.open()` and then answers `answer`. A second sign-in
+   * gets pair 3. `revoked` collects the refresh tokens sent to sign-out.
+   */
+  async function setup(answer: () => Response = () => HttpResponse.json(pair(2))) {
+    let logins = 0;
+    server.use(http.post(`${BASE}/api/auth/login`, () => HttpResponse.json(pair(logins++ === 0 ? 1 : 3))));
+    const repo = createAuthRepo(db);
+    await repo.login('counter', 'right');
+    const rows = [outboxRow(1), outboxRow(2)];
+    await db.outbox.bulkAdd(rows);
+    const started = gate();
+    const refresh = gate();
+    const revoked: string[] = [];
+    const sent: (string | null)[] = [];
+    server.use(
+      http.post(`${BASE}/api/auth/refresh`, async () => {
+        started.open();
+        await refresh.wait;
+        return answer();
+      }),
+      http.post(`${BASE}/api/auth/logout`, async ({ request }) => {
+        revoked.push(((await request.json()) as { refreshToken: string }).refreshToken);
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.get(`${BASE}/api/data`, ({ request }) => {
+        const auth = request.headers.get('authorization');
+        sent.push(auth);
+        return auth && auth !== 'Bearer access-1' ? HttpResponse.json({ ok: true }) : HttpResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
+      }),
+    );
+    const outboxUntouched = async () => expect(await db.outbox.orderBy('seq').toArray()).toEqual(rows);
+    return { repo, started, refresh, revoked, sent, outboxUntouched };
+  }
+
+  it('after sign-out stores nothing, revokes the new pair, and the next start is signed out', async () => {
+    const { repo, started, refresh, revoked, sent, outboxUntouched } = await setup();
+    const call = repo.api.get('/api/data').catch((e: unknown) => e);
+    await started.wait;
+    await repo.logout();
+    refresh.open();
+
+    expect(await call).toMatchObject({ status: 401 });
+    expect(sent.at(-1)).toBeNull(); // nothing kept in memory either
+    expect(await kvKeys()).toEqual(ENDED);
+    await vi.waitFor(() => expect(revoked).toContain('refresh-2'));
+    await createAuthRepo(db).restore();
+    expect(useSessionStore.getState().state).toBe('signedOut');
+    await outboxUntouched();
+  });
+
+  it('after sign-out and a new sign-in leaves the new tokens alone', async () => {
+    const { repo, started, refresh, revoked, sent, outboxUntouched } = await setup();
+    const call = repo.api.get('/api/data').catch((e: unknown) => e);
+    await started.wait;
+    await repo.logout();
+    await repo.login('counter', 'right');
+    refresh.open();
+    await call;
+
+    expect((await kvDump())['busmis.refreshToken']).toBe('refresh-3');
+    sent.length = 0;
+    await repo.api.get('/api/data');
+    expect(sent).toEqual(['Bearer access-3']);
+    await vi.waitFor(() => expect(revoked).toContain('refresh-2'));
+    expect(revoked).not.toContain('refresh-3');
+    expect(useSessionStore.getState().state).toBe('officer');
+    await outboxUntouched();
+  });
+
+  it('with a refusal does not end a sign-in made since', async () => {
+    const { repo, started, refresh, outboxUntouched } = await setup(() => HttpResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 }));
+    const call = repo.api.get('/api/data').catch((e: unknown) => e);
+    await started.wait;
+    await repo.logout();
+    await repo.login('counter', 'right');
+    refresh.open();
+
+    expect(await call).toMatchObject({ status: 401 });
+    expect((await kvDump())['busmis.refreshToken']).toBe('refresh-3');
+    expect(useSessionStore.getState().state).toBe('officer');
+    await outboxUntouched();
+  });
+
+  it('when sign-out lands while the new pair is being written, leaves nothing stored', async () => {
+    const { repo, refresh, revoked, sent, outboxUntouched } = await setup();
+    const put = db.kv.bulkPut.bind(db.kv);
+    let out: Promise<unknown> | undefined;
+    vi.spyOn(db.kv, 'bulkPut').mockImplementation(((...args: Parameters<typeof put>) => {
+      out = Dexie.ignoreTransaction(() => repo.logout());
+      return put(...args);
+    }) as typeof put);
+    refresh.open();
+    await repo.api.get('/api/data').catch((e: unknown) => e);
+    expect(out).toBeDefined();
+    await out;
+
+    expect(await kvKeys()).toEqual(ENDED);
+    expect(sent).not.toContain('Bearer access-2');
+    await repo.api.get('/api/data').catch((e: unknown) => e); // a new refresh: there is no token to make it with
+    expect(sent.at(-1)).toBeNull(); // and nothing is left in memory
+    await vi.waitFor(() => expect(revoked).toContain('refresh-2'));
+    expect(useSessionStore.getState().state).toBe('signedOut');
+    await outboxUntouched();
+  });
+
+  it('with nothing in between stores the new pair as before', async () => {
+    const { repo, refresh, revoked, sent, outboxUntouched } = await setup();
+    refresh.open();
+
+    await expect(repo.api.get('/api/data')).resolves.toEqual({ ok: true });
+    expect(sent).toEqual(['Bearer access-1', 'Bearer access-2']);
+    expect((await kvDump())['busmis.refreshToken']).toBe('refresh-2');
+    expect(revoked).toEqual([]);
+    await outboxUntouched();
+  });
+});
+
+describe('the page and the service worker (or a second tab) on one database', () => {
+  /**
+   * Two auth objects on two connections to one database. The first sign-in is pair 1 (with two items waiting), the next
+   * pair 3 as Admin. /api/data accepts access tokens 2, 3, 4 and 5. Each refresh waits to be released and then gets the
+   * next answer given; `refreshed` lists the refresh tokens sent.
+   */
+  async function setup() {
+    let logins = 0;
+    server.use(http.post(`${BASE}/api/auth/login`, () => HttpResponse.json(logins++ === 0 ? pair(1) : pair(3, 'Admin'))));
+    const page = createAuthRepo(db);
+    await page.login('counter', 'right');
+    const rows = [outboxRow(1), outboxRow(2)];
+    await db.outbox.bulkAdd(rows);
+
+    const workerDb = openDb(db.name);
+    onTestFinished(() => workerDb.close());
+    const worker = createAuthRepo(workerDb);
+
+    const refreshed: string[] = [];
+    const revoked: string[] = [];
+    const held: ((answer: Response) => void)[] = [];
+    server.use(
+      http.post(`${BASE}/api/auth/refresh`, async ({ request }) => {
+        refreshed.push(((await request.json()) as { refreshToken: string }).refreshToken);
+        return new Promise<Response>((r) => held.push(r));
+      }),
+      http.post(`${BASE}/api/auth/logout`, async ({ request }) => {
+        revoked.push(((await request.json()) as { refreshToken: string }).refreshToken);
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.get(`${BASE}/api/data`, ({ request }) =>
+        /^Bearer access-[2-5]$/.test(request.headers.get('authorization') ?? '')
+          ? HttpResponse.json({ ok: true })
+          : HttpResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 }),
+      ),
+    );
+    /** Answers the n-th refresh (from 0) once it has arrived. */
+    const answer = async (n: number, response: Response) => {
+      await vi.waitFor(() => expect(held.length).toBeGreaterThan(n));
+      held[n]!(response);
+    };
+    /** A call that has to refresh; settles to its result or its error. */
+    const call = (repo: typeof page) => repo.api.get('/api/data').catch((e: unknown) => e);
+    const outboxUntouched = async () => expect(await db.outbox.orderBy('seq').toArray()).toEqual(rows);
+    const token = async () => (await kvDump())['busmis.refreshToken'];
+    return { page, worker, refreshed, revoked, held, answer, call, outboxUntouched, token };
+  }
+
+  const ok = (n: number) => HttpResponse.json(pair(n));
+  const refused = () => HttpResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
+  const restart = async () => {
+    useSessionStore.setState({ state: 'signedOut', ready: false });
+    await createAuthRepo(db).restore();
+    return useSessionStore.getState().state;
+  };
+
+  it('sign-out on the page holds when the worker refresh answers afterwards', async () => {
+    const t = await setup();
+    const sync = t.call(t.worker);
+    await vi.waitFor(() => expect(t.held).toHaveLength(1));
+    await t.page.logout();
+    await t.answer(0, ok(2));
+    await sync;
+
+    expect(await kvKeys()).toEqual(ENDED);
+    await vi.waitFor(() => expect(t.revoked).toContain('refresh-2'));
+    expect(await restart()).toBe('signedOut');
+    await t.outboxUntouched();
+  });
+
+  it('a new sign-in on the page survives the worker refresh answering 200 afterwards', async () => {
+    const t = await setup();
+    const sync = t.call(t.worker);
+    await vi.waitFor(() => expect(t.held).toHaveLength(1));
+    await t.page.logout();
+    await t.page.login('admin', 'right');
+    await t.answer(0, ok(2));
+    await sync;
+
+    expect(await kvDump()).toMatchObject({ 'busmis.refreshToken': 'refresh-3', 'busmis.role': 'Admin' });
+    await vi.waitFor(() => expect(t.revoked).toContain('refresh-2'));
+    expect(t.revoked).not.toContain('refresh-3');
+    await t.outboxUntouched();
+  });
+
+  it('a new sign-in on the page survives the worker refresh being refused afterwards', async () => {
+    const t = await setup();
+    const sync = t.call(t.worker);
+    await vi.waitFor(() => expect(t.held).toHaveLength(1));
+    await t.page.logout();
+    await t.page.login('admin', 'right');
+    await t.answer(0, refused());
+    expect(await sync).toMatchObject({ status: 401 });
+
+    expect(await t.token()).toBe('refresh-3');
+    expect(useSessionStore.getState().state).toBe('admin');
+    await t.outboxUntouched();
+  });
+
+  it('a refusal of a token the page has since renewed keeps the good one, and asks once more with it', async () => {
+    const t = await setup();
+    const sync = t.call(t.worker);
+    await vi.waitFor(() => expect(t.held).toHaveLength(1));
+    const front = t.call(t.page);
+    await t.answer(1, ok(2));
+    expect(await front).toEqual({ ok: true });
+
+    await t.answer(0, refused());
+    await t.answer(2, ok(4));
+    expect(await sync).toEqual({ ok: true });
+    expect(t.refreshed).toEqual(['refresh-1', 'refresh-1', 'refresh-2']);
+    expect(await t.token()).toBe('refresh-4');
+    expect(useSessionStore.getState().state).toBe('officer');
+    expect(t.revoked).toEqual([]);
+    await t.outboxUntouched();
+  });
+
+  it('when both refresh the same session, both pairs are stored in turn and none is revoked', async () => {
+    const t = await setup();
+    const sync = t.call(t.worker);
+    await vi.waitFor(() => expect(t.held).toHaveLength(1));
+    const front = t.call(t.page);
+    await t.answer(1, ok(2));
+    expect(await front).toEqual({ ok: true });
+    await t.answer(0, ok(4));
+    expect(await sync).toEqual({ ok: true });
+
+    expect(await t.token()).toBe('refresh-4');
+    expect(t.revoked).toEqual([]);
+    expect(await restart()).toBe('officer');
+    await t.outboxUntouched();
+  });
+
+  it('when the worker has already ended a refused session, the page shows it as expired too', async () => {
+    const t = await setup();
+    const front = t.call(t.page);
+    await vi.waitFor(() => expect(t.held).toHaveLength(1));
+    const sync = t.call(t.worker);
+    await t.answer(1, refused());
+    await sync;
+    expect(await t.token()).toBeUndefined();
+    useSessionStore.setState({ state: 'officer', ready: true }); // the worker has a store of its own
+
+    await t.answer(0, refused());
+    expect(await front).toMatchObject({ status: 401 });
+    expect(useSessionStore.getState().state).toBe('expired');
+    await t.outboxUntouched();
+  });
+});
+
+describe('a refresh that starts while signing out', () => {
+  it('stores nothing: the next start is signed out', async () => {
+    server.use(loginHandler());
+    let release!: () => void;
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    const asked: string[] = [];
+    // Answers in microtasks, so the 401 and the refresh start between sign-out's read and its delete.
+    const answer = (status: number, body: unknown) => ({ status, statusText: '', text: async () => JSON.stringify(body) }) as Response;
+    const fakeFetch = (async (url: string, init: RequestInit) => {
+      const path = new URL(url).pathname;
+      if (path === '/api/auth/login') return answer(200, pair(1));
+      if (path === '/api/auth/refresh') {
+        asked.push(String(init.body));
+        await held;
+        return answer(200, pair(2));
+      }
+      return path === '/api/auth/logout' ? answer(204, null) : answer(401, { code: 'UNAUTHORIZED' });
+    }) as unknown as typeof fetch;
+    const repo = createAuthRepo(db, { fetch: fakeFetch });
+    await repo.login('counter', 'right');
+    await db.outbox.bulkAdd([outboxRow(1)]);
+
+    const out = repo.logout();
+    const call = repo.api.get('/api/data').catch((e: unknown) => e);
+    await out;
+    release();
+    await call;
+
+    expect(await kvKeys()).toEqual(ENDED);
+    expect(await db.outbox.count()).toBe(1);
+  });
+});
+
+describe('an install from before the session id', () => {
+  it('stays signed in through a refresh and a restart', async () => {
+    await db.kv.bulkPut([
+      { key: 'busmis.refreshToken', value: 'refresh-1' },
+      { key: 'busmis.role', value: 'Officer' },
+    ]);
+    await db.outbox.bulkAdd([outboxRow(1)]);
+    server.use(
+      http.post(`${BASE}/api/auth/refresh`, () => HttpResponse.json(pair(2))),
+      http.get(`${BASE}/api/data`, ({ request }) =>
+        request.headers.get('authorization') === 'Bearer access-2' ? HttpResponse.json({ ok: true }) : HttpResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 }),
+      ),
+    );
+    const repo = createAuthRepo(db);
+    await repo.restore();
+    await expect(repo.api.get('/api/data')).resolves.toEqual({ ok: true });
+    expect((await kvDump())['busmis.refreshToken']).toBe('refresh-2');
+    expect((await kvDump())['busmis.sessionId']).toBeUndefined();
+
+    useSessionStore.setState({ state: 'signedOut', ready: false });
+    await createAuthRepo(db).restore();
+    expect(useSessionStore.getState().state).toBe('officer');
+    expect(await db.outbox.count()).toBe(1);
   });
 });

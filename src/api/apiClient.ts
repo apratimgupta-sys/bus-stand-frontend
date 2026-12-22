@@ -45,8 +45,11 @@ export interface AuthHooks {
   getRefreshToken(): Promise<string | null>;
   /** A refresh succeeded: persist the rotated pair. */
   onTokens(pair: TokenPair): Promise<void>;
-  /** The refresh token was refused, or a freshly refreshed token was: the session is over. */
-  onExpired(): Promise<void> | void;
+  /**
+   * The refresh token was refused, or a freshly refreshed token was: the session is over. Answers true instead if the
+   * refused refresh token is no longer the stored one (renewed elsewhere), so that the newer one can be tried.
+   */
+  onExpired(): Promise<boolean | void> | boolean | void;
 }
 
 /** Makes a request body when it is sent: called again for the retry after a refresh. */
@@ -210,32 +213,36 @@ export function createApiClient(hooks: AuthHooks, options: ClientOptions = {}): 
   const timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
   let refreshing: Promise<void> | null = null;
 
+  /**
+   * Refreshes with the stored token. `again`: if the token is refused but the hook finds that it has meanwhile been
+   * renewed elsewhere, ask once more with the newer one.
+   */
+  async function renew(again: boolean): Promise<void> {
+    const refreshToken = await hooks.getRefreshToken();
+    if (!refreshToken) {
+      await hooks.onExpired();
+      throw new ApiError(401, 'UNAUTHORIZED', 'No refresh token');
+    }
+    // Contract section 1: a refresh whose answer never arrived may be sent again with the same token.
+    // One retry; a second network failure propagates and the session stays as it is.
+    const sendRefresh = () => send('POST', '/api/auth/refresh', { refreshToken }, null, timeoutMs, options);
+    const res = await sendRefresh().catch((e: unknown) => {
+      if (e instanceof NetworkError) return sendRefresh();
+      throw e;
+    });
+    if (res.status === 401) {
+      if ((await hooks.onExpired()) === true && again) return renew(false);
+      throw toApiError(res);
+    }
+    // network errors and other statuses propagate; the session stays as it is
+    await hooks.onTokens(checkTokenPair(parse<unknown>(res)));
+  }
+
   /** One refresh at a time; callers that arrive meanwhile wait for the same one. */
   function refresh(): Promise<void> {
-    refreshing ??= (async () => {
-      try {
-        const refreshToken = await hooks.getRefreshToken();
-        if (!refreshToken) {
-          await hooks.onExpired();
-          throw new ApiError(401, 'UNAUTHORIZED', 'No refresh token');
-        }
-        // Contract section 1: a refresh whose answer never arrived may be sent again with the same token.
-        // One retry; a second network failure propagates and the session stays as it is.
-        const sendRefresh = () => send('POST', '/api/auth/refresh', { refreshToken }, null, timeoutMs, options);
-        const res = await sendRefresh().catch((e: unknown) => {
-          if (e instanceof NetworkError) return sendRefresh();
-          throw e;
-        });
-        if (res.status === 401) {
-          await hooks.onExpired();
-          throw toApiError(res);
-        }
-        // network errors and other statuses propagate; the session stays as it is
-        await hooks.onTokens(checkTokenPair(parse<unknown>(res)));
-      } finally {
-        refreshing = null;
-      }
-    })();
+    refreshing ??= renew(true).finally(() => {
+      refreshing = null;
+    });
     return refreshing;
   }
 

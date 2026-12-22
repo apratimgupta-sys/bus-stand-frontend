@@ -235,3 +235,24 @@ describe('getFile body timeout', () => {
     expect(isServerStarting(err)).toBe(false);
   });
 });
+
+describe('a refused refresh', () => {
+  it('asks once more when the hook says the token was renewed elsewhere, and only once', async () => {
+    const sent: string[] = [];
+    let token = 'refresh-a';
+    server.use(
+      http.get(`${BASE}/api/data`, () => HttpResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 })),
+      http.post(`${BASE}/api/auth/refresh`, async ({ request }) => {
+        sent.push(((await request.json()) as { refreshToken: string }).refreshToken);
+        return HttpResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
+      }),
+    );
+    const onExpired = vi.fn(async () => {
+      token = 'refresh-b';
+      return true;
+    });
+    await expect(client({ ...hooks, getRefreshToken: async () => token, onExpired }).get('/api/data')).rejects.toMatchObject({ status: 401 });
+    expect(sent).toEqual(['refresh-a', 'refresh-b']);
+    expect(onExpired).toHaveBeenCalledTimes(2);
+  });
+});
