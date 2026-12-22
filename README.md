@@ -93,6 +93,17 @@ Shorter ranges are quicker: Today 17 ms, 7 days 21 ms, 30 days 64 ms, 182 days 2
 | `VITE_TICKET_ENTRIES` | Build (Vite) | `true` shows the Ticket Entries module (counter list and forms, Daily record module switch, Buses tab, tickets line in the shift summary). Unset or anything else: only Vehicle Pass is shown, and the counter starts on `/pass`. Ticket code, local data and sync are unchanged either way. Keep it equal to the backend's `Features__TicketEntries`, which decides whether tickets count in the expected cash. | unset (off) |
 | `VITE_DEFAULT_LANGUAGE` | Build (Vite) | Language of a device that has not chosen one: `hi` or `en`. A choice made on a device is kept in its `localStorage` (`busstand.language`) and wins over this. Unset or any other value: `en`. | unset (`en`) |
 
+## Hindi word check
+
+A Hindi speaker checks the Hindi text from a sheet with each English text beside its Hindi:
+
+```sh
+npm run language:export                      # writes ./language-sheet.csv (UTF-8 with BOM, Excel-ready)
+npm run language:import -- language-sheet.csv  # reads the Correction column back into src/i18n/hi.json
+```
+
+Fill only the Correction column. The import is all or nothing: a bad row (an unknown key, a key twice with different corrections, placeholders that differ from English, `<` or `>`, a missing heading, or a Hindi that no longer matches `hi.json`) refuses the whole sheet and lists every problem; nothing changes. Add `--force` only to apply corrections from a sheet whose Hindi column is out of date. An import with no corrections changes nothing. The sheet file is git-ignored.
+
 ## Design system
 
 The styles come from the "Bus Stand MIS Design System":

@@ -11,6 +11,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "tokens": "node scripts/tokens-to-css.mjs",
+    "language:export": "node scripts/language-sheet.mjs export",
+    "language:import": "node scripts/language-sheet.mjs import",
     "lint": "eslint .",
     "icons": "pwa-assets-generator --config pwa-assets.config.ts && node scripts/move-icons.mjs"
   },
