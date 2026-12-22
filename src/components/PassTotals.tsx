@@ -1,6 +1,7 @@
 import { t } from 'i18next';
 import { formatCount } from '@/core/display';
 import { formatPaise } from '@/core/money';
+import { vehicleTypeLabel } from '@/i18n/vehicleType';
 import type { PassTotals as Totals } from '@/repos/passRepo';
 import { ShiftTotals } from './ShiftTotals';
 
@@ -28,7 +29,7 @@ export function PassTotals({ totals }: { totals: Totals }) {
             {totals.byType.map((r) => (
               <div key={r.vehicleTypeId} className="ds-row" data-testid={`pass-type-${r.vehicleTypeId}`}>
                 <span className="ds-row__main">
-                  <span className="ds-row__title">{r.vehicleTypeName}</span>
+                  <span className="ds-row__title">{vehicleTypeLabel(r.vehicleTypeName)}</span>
                   <span className="ds-row__meta">{t('pass.passCount', { count: r.count })}</span>
                 </span>
                 <span className="ds-row__figure">{formatPaise(r.feePaise)}</span>

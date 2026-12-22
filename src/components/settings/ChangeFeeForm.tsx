@@ -9,6 +9,7 @@ import { TypeRadios } from '@/components/TypeRadios';
 import { amountError } from '@/core/entryInput';
 import { MAX_REASON } from '@/core/limits';
 import { formatPaise } from '@/core/money';
+import { vehicleTypeLabel } from '@/i18n/vehicleType';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -68,7 +69,7 @@ export function ChangeFeeForm({
           submit();
         }}
       >
-        <TypeRadios legend={t('settings.typeLabel')} options={types.map((ty) => ({ id: ty.id, name: ty.name }))} value={typeId} onChange={setTypeId} />
+        <TypeRadios legend={t('settings.typeLabel')} options={types.map((ty) => ({ id: ty.id, name: vehicleTypeLabel(ty.name) }))} value={typeId} onChange={setTypeId} />
         <div className="ds-fields-2">
           <div className="ds-field">
             <label htmlFor={ids.fee} className="ds-label">

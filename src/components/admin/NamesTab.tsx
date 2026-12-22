@@ -134,7 +134,7 @@ export function NamesTab() {
                         type="button"
                         className="ds-btn ds-btn--secondary ds-btn--sm"
                         aria-haspopup="dialog"
-                        aria-label={`${t('admin.manage.rename')} ${o.name}`}
+                        aria-label={t('admin.manage.renameLabel', { name: o.name })}
                         onClick={() => {
                           setError(null);
                           setRenaming({ id: o.id, text: o.name });
@@ -145,7 +145,7 @@ export function NamesTab() {
                       <button
                         type="button"
                         className="ds-btn ds-btn--secondary ds-btn--sm"
-                        aria-label={`${t(o.isActive ? 'admin.manage.deactivate' : 'admin.manage.restore')} ${o.name}`}
+                        aria-label={t(o.isActive ? 'admin.manage.deactivateLabel' : 'admin.manage.restoreLabel', { name: o.name })}
                         disabled={gate.blocked}
                         onClick={() => void change(officers, o, { isActive: !o.isActive })}
                       >

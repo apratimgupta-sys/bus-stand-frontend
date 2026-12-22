@@ -71,5 +71,31 @@
     "dow4": "गुरु",
     "dow5": "शुक्र",
     "dow6": "शनि"
+  },
+  "types": {
+    "busIntrastate": "बस (झारखंड के अंदर)",
+    "busInterstate": "बस (दूसरे राज्य)",
+    "car": "कार",
+    "goodsVehicle": "माल वाहन",
+    "tempo": "टेम्पो",
+    "bike": "बाइक"
+  },
+  "admin": {
+    "table": {
+      "correctLabel": "{{reg}} ठीक करें"
+    },
+    "pass": {
+      "correctLabel": "{{reg}} ठीक करें"
+    },
+    "manage": {
+      "editLabel": "{{reg}} ठीक करें",
+      "renameLabel": "{{name}} का नाम बदलें",
+      "deactivateLabel": "{{name}} को बंद करें",
+      "restoreLabel": "{{name}} को फिर चालू करें"
+    }
+  },
+  "settings": {
+    "deactivateLabel": "{{name}} को बंद करें",
+    "restoreLabel": "{{name}} को फिर चालू करें"
   }
 }

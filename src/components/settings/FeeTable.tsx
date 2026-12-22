@@ -3,6 +3,7 @@ import { feeFor } from '@/core/fees';
 import { dayMonth, dayMonthTime, dayMonthYear } from '@/core/display';
 import { formatPaise, formatRupeesShort } from '@/core/money';
 import type { FeeHistoryRow, FeeList, FeeType } from '@/api/feesApi';
+import { vehicleTypeLabel } from '@/i18n/vehicleType';
 
 /** "15 Dec" within the current year, "1 Jan 2000" otherwise. */
 export const feeDate = (date: string, today: string): string => (date.slice(0, 4) === today.slice(0, 4) ? dayMonth(date) : dayMonthYear(date));
@@ -37,7 +38,7 @@ export function FeeTable({
   blocked: boolean;
   onToggleActive: (type: FeeType) => void;
 }) {
-  const typeName = new Map(list.types.map((ty) => [ty.id, ty.name]));
+  const typeName = new Map(list.types.map((ty) => [ty.id, vehicleTypeLabel(ty.name)]));
   // The seeded starting fees are not changes anyone made; they stay out of the history.
   const changes = list.history.filter((r) => r.changedByRole !== 'System');
   return (
@@ -49,7 +50,7 @@ export function FeeTable({
             <div key={ty.id} className={ty.isActive ? 'ds-fees__item' : 'ds-fees__item ds-fees__item--off'} data-testid={`fee-type-${ty.id}`}>
               <span className="ds-fees__main">
                 <span className="ds-fees__name">
-                  <span className="ds-fees__type">{ty.name}</span>
+                  <span className="ds-fees__type">{vehicleTypeLabel(ty.name)}</span>
                   {!ty.isActive && <span className="ds-flag ds-flag--neutral">{t('settings.deactivated')}</span>}
                 </span>
                 {upcomingDates(list.history, ty.id, today).map((d) => (
@@ -64,7 +65,7 @@ export function FeeTable({
                   type="button"
                   className="ds-btn ds-btn--secondary ds-btn--sm"
                   disabled={blocked}
-                  aria-label={`${t(ty.isActive ? 'settings.deactivate' : 'settings.restore')} ${ty.name}`}
+                  aria-label={t(ty.isActive ? 'settings.deactivateLabel' : 'settings.restoreLabel', { name: vehicleTypeLabel(ty.name) })}
                   onClick={() => onToggleActive(ty)}
                 >
                   {t(ty.isActive ? 'settings.deactivate' : 'settings.restore')}

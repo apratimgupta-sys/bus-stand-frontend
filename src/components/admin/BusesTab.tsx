@@ -140,7 +140,7 @@ export function BusesTab() {
                       type="button"
                       className="ds-btn ds-btn--secondary ds-btn--sm"
                       aria-haspopup="dialog"
-                      aria-label={`${t('admin.manage.edit')} ${b.regNo}`}
+                      aria-label={t('admin.manage.editLabel', { reg: b.regNo })}
                       onClick={() => setEditing(b.id)}
                     >
                       {t('admin.manage.edit')}

@@ -5,6 +5,7 @@ import type { DashboardResponse } from '@/admin/dashboard/dashboardApi';
 import { rupeesFull } from '@/components/charts/format';
 import { dayMonth } from '@/core/display';
 import { passHref } from '@/components/admin/PassList';
+import { vehicleTypeLabel } from '@/i18n/vehicleType';
 import { TableCard } from './TableCard';
 
 /** Issues: the counts of voided passes and fee differences, and the latest rows; a row opens that pass's correction. */
@@ -34,8 +35,8 @@ export function IssuesList({ issues, voids, feeDiffers, dim }: { issues: Dashboa
                     <Link to={passHref(i.passId, i.date)} className="ds-link">
                       <strong>{regLabel(i.regNo)}</strong>
                     </Link>
-                    <div className="ds-row__meta ds-truncate" title={i.type}>
-                      {i.type}
+                    <div className="ds-row__meta ds-truncate" title={vehicleTypeLabel(i.type)}>
+                      {vehicleTypeLabel(i.type)}
                     </div>
                     <div className="ds-row__meta ds-truncate" title={i.officer}>
                       {i.officer}

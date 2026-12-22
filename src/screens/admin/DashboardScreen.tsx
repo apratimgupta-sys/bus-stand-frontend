@@ -24,6 +24,7 @@ import { SmallMultiples, SmallMultiplesTable } from '@/components/charts/TimeCha
 import { SignOutButton } from '@/components/SignOutButton';
 import { TICKET_ENTRIES_ENABLED } from '@/config/features';
 import { formatCount } from '@/core/display';
+import { vehicleTypeLabel } from '@/i18n/vehicleType';
 import { useAdminLoad, useAdminRepo } from '@/state/useAdmin';
 import { useOnline } from '@/state/useOnline';
 
@@ -64,7 +65,7 @@ function Cards({ data, dim, typeOrder, depositsIgnore, onBucket }: { data: Dashb
     const i = known.indexOf(id);
     return i >= 0 && i < 6 ? ((i + 1) as ChartCat) : 'other';
   };
-  const types = data.byType.map((x) => ({ label: x.name, value: x.collectionPaise, sub: passesText(x.passes), cat: cat(x.vehicleTypeId) }));
+  const types = data.byType.map((x) => ({ label: vehicleTypeLabel(x.name), value: x.collectionPaise, sub: passesText(x.passes), cat: cat(x.vehicleTypeId) }));
   const hours = data.byHour.map((h) => ({ hour: h.hour, value: h.passes }));
   const frame = (wide: boolean, node: React.ReactNode) => <div className={wide ? 'ds-chartgrid__wide' : undefined}>{node}</div>;
   const card = (title: string, table: React.ReactNode, chart: React.ReactNode, empty: boolean) => (
@@ -115,7 +116,7 @@ function Dashboard() {
   }, [online]);
 
   const types = useMemo<FilterOption[] | null>(
-    () => (typeList.state.status === 'ready' ? [...typeList.state.data.types].sort((a, b) => a.sortOrder - b.sortOrder).map((x) => ({ id: x.id, name: x.name })) : null),
+    () => (typeList.state.status === 'ready' ? [...typeList.state.data.types].sort((a, b) => a.sortOrder - b.sortOrder).map((x) => ({ id: x.id, name: vehicleTypeLabel(x.name) })) : null),
     [typeList.state],
   );
   const officers = useMemo<FilterOption[] | null>(

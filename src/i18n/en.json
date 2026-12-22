@@ -216,7 +216,11 @@
       "vehicleSearch": "Search registration",
       "editBusTitle": "Edit bus · {{reg}}",
       "editVehicleTitle": "Edit vehicle · {{reg}}",
-      "renameTitle": "Rename · {{name}}"
+      "renameTitle": "Rename · {{name}}",
+      "editLabel": "Edit {{reg}}",
+      "renameLabel": "Rename {{name}}",
+      "deactivateLabel": "Deactivate {{name}}",
+      "restoreLabel": "Restore {{name}}"
     },
     "signOut": "Sign out",
     "back": "Back",
@@ -324,7 +328,8 @@
       "flags": "Flags",
       "action": "Action",
       "correct": "Correct",
-      "total": "Day total (voided entries left out)"
+      "total": "Day total (voided entries left out)",
+      "correctLabel": "Correct {{reg}}"
     },
     "dateGroup": "Day",
     "settingsLink": "Settings",
@@ -393,7 +398,8 @@
       "correct": "Correct",
       "chipVoided": "VOIDED",
       "dialogTitle": "Correct pass · {{reg}}",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "correctLabel": "Correct {{reg}}"
     },
     "saved": {
       "pass": "Pass corrected.",
@@ -604,7 +610,9 @@
       "counter": "Counter",
       "system": "System"
     },
-    "changeBy": "Saved as {{name}}, on duty."
+    "changeBy": "Saved as {{name}}, on duty.",
+    "deactivateLabel": "Deactivate {{name}}",
+    "restoreLabel": "Restore {{name}}"
   },
   "chart": {
     "showTable": "Show as table",
@@ -622,5 +630,13 @@
   },
   "dialog": {
     "close": "Close"
+  },
+  "types": {
+    "busIntrastate": "Bus (intrastate)",
+    "busInterstate": "Bus (interstate)",
+    "car": "Car",
+    "goodsVehicle": "Goods vehicle",
+    "tempo": "Tempo",
+    "bike": "Bike"
   }
 }
