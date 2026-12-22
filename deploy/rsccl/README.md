@@ -62,10 +62,12 @@ SITE=https://<host> ./check.sh                # then from outside
 
 ## In a browser, after the first publish
 
+The app starts in Hindi (see Language below), so the labels here are the Hindi ones, with the English in brackets.
+
 1. **Sign in:** open `https://<host>/bus-mis`. It should land on `/bus-mis/`. Sign in as the officer login and pick an officer.
 2. **Service worker scope:** DevTools → Application → Service workers shows the scope as `https://<host>/bus-mis/`.
-3. **Offline save:** turn the network off (DevTools, or airplane mode on a phone) and save a pass. Reload `/bus-mis/pass`: the app still opens and shows **1 waiting**.
-4. **Sync:** turn the network back on. It should reach **All synced**, and the pass shows in the admin's Daily record.
+3. **Offline save:** turn the network off (DevTools, or airplane mode on a phone) and save a pass. Reload `/bus-mis/pass`: the app still opens and shows **इंटरनेट नहीं · 1 बाकी** (Offline · 1 waiting).
+4. **Sync:** turn the network back on. It should reach **सब भेज दिया** (All synced), and the pass shows in the admin's **रोज़ का रिकॉर्ड** (Daily record).
 
 ## Language
 

@@ -61,7 +61,6 @@ for (const width of [360, 390]) {
 
 const hi = translator('hi');
 const en = translator('en');
-const DEVANAGARI = /[\u0900-\u097F]/;
 
 /** The switch is on sign-in, "Who is on duty?" and Settings; its two labels never change. */
 const choose = async (page: Page, label: 'हिंदी' | 'English') => {
@@ -104,7 +103,7 @@ test('Hindi chosen on sign-in stays after the app is closed and after sign-out',
   await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
 });
 
-test('switching with two passes waiting and while they upload sends each once, with English type names', async ({ page, context }) => {
+test('switching with two passes waiting and while they upload sends each once; they are stored with English type names', async ({ page, context }) => {
   const api = createMockApi();
   await api.install(context);
   // While `holding`, the server's answer to an upload is kept back, so the upload stays in progress.
@@ -135,6 +134,24 @@ test('switching with two passes waiting and while they upload sends each once, w
   }
   await expect(page.getByLabel(hi('counter.statusPending'))).toHaveCount(2);
 
+  // What the device stored is in English. Read while still offline: after a sync the pull has replaced each local pass
+  // with the server's copy. (An upload carries no type name, only its id.)
+  const stored = await page.evaluate(
+    () =>
+      new Promise<string[]>((done, fail) => {
+        const open = indexedDB.open('busstand');
+        open.onerror = () => fail(open.error);
+        open.onsuccess = () => {
+          const all = open.result.transaction('passes').objectStore('passes').getAll();
+          all.onsuccess = () => {
+            open.result.close();
+            done((all.result as { vehicleTypeNameSnapshot: string }[]).map((p) => p.vehicleTypeNameSnapshot).sort());
+          };
+        };
+      }),
+  );
+  expect(stored).toEqual(['Goods vehicle', 'Tempo']);
+
   await page.getByRole('link', { name: hi('settings.link') }).click();
   await choose(page, 'English');
   await choose(page, 'हिंदी');
@@ -158,25 +175,6 @@ test('switching with two passes waiting and while they upload sends each once, w
   const ids = api.pushedPassCreateIds();
   expect(ids).toHaveLength(2);
   expect(new Set(ids).size).toBe(2);
-  expect([...api.state.passes.values()].map((p) => p.vehicleTypeNameSnapshot).sort()).toEqual(['Goods vehicle', 'Tempo']);
-  expect(JSON.stringify(api.state.pushes.map((p) => [p.vehicles, p.passes]))).not.toMatch(DEVANAGARI);
-
-  // What the device itself stored is in English too.
-  const stored = await page.evaluate(
-    () =>
-      new Promise<string[]>((done, fail) => {
-        const open = indexedDB.open('busstand');
-        open.onerror = () => fail(open.error);
-        open.onsuccess = () => {
-          const all = open.result.transaction('passes').objectStore('passes').getAll();
-          all.onsuccess = () => {
-            open.result.close();
-            done((all.result as { vehicleTypeNameSnapshot: string }[]).map((p) => p.vehicleTypeNameSnapshot).sort());
-          };
-        };
-      }),
-  );
-  expect(stored).toEqual(['Goods vehicle', 'Tempo']);
 });
 
 test('a fresh start offline shows Hindi in the Hindi font', async ({ page, context }) => {

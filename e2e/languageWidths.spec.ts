@@ -20,13 +20,43 @@ const faults = (page: Page) =>
     const root = document.documentElement;
     if (root.scrollWidth > root.clientWidth) out.push(`page scrolls sideways: ${root.scrollWidth} > ${root.clientWidth}`);
     const controls = 'button, [role=tab], [role=button], a.ds-btn, .ds-chip, .app-voidchip, .ds-flag, .ds-badge, .ds-range__chip, [role=dialog]';
-    const scrolls = (el: Element | null): boolean => !!el && el !== document.body && (/auto|scroll/.test(getComputedStyle(el).overflowX) || scrolls(el.parentElement));
+    // The only places meant to scroll sideways. (A dialog body computes to overflow-x: auto too, and is not one.)
+    const scrolls = (el: Element | null) => !!el?.closest('.ds-range__chips, .ds-table-wrap');
+    const nameOf = (el: Element) => `${el.tagName.toLowerCase()}.${el.getAttribute('class') ?? ''} "${(el.textContent ?? '').trim().slice(0, 40)}"`;
     for (const el of document.querySelectorAll<HTMLElement>(controls)) {
       if (!el.checkVisibility() || el.clientWidth <= 1) continue;
-      const name = `${el.tagName.toLowerCase()}.${el.className} "${(el.textContent ?? '').trim().slice(0, 40)}"`;
+      const name = nameOf(el);
       if (el.scrollWidth > el.clientWidth) out.push(`cut: ${name} ${el.scrollWidth} > ${el.clientWidth}`);
       const box = el.getBoundingClientRect();
       if ((box.right > root.clientWidth + 0.5 || box.left < -0.5) && !scrolls(el.parentElement)) out.push(`outside the screen: ${name} ${box.left}..${box.right}`);
+    }
+    // Dialog bodies and cards that would have to scroll sideways, or that hide what sticks out.
+    const boxes = '.ds-dialog, .ds-dialog__body, .ds-card, .ds-list, .ds-fees, .ds-banner, .ds-shifts__item';
+    for (const el of document.querySelectorAll<HTMLElement>(boxes)) {
+      if (el.checkVisibility() && el.scrollWidth > el.clientWidth) out.push(`overflows sideways: ${nameOf(el)} ${el.scrollWidth} > ${el.clientWidth}`);
+    }
+    // Words and chips that leave the card, row list or dialog they are in.
+    const leaves = (el: Element, rects: Iterable<DOMRect>, what: string) => {
+      const card = el.parentElement?.closest(boxes);
+      if (!card || scrolls(el)) return;
+      const box = card.getBoundingClientRect();
+      for (const r of rects) {
+        if (r.width > 0 && (r.right > box.right + 0.5 || r.left < box.left - 0.5)) {
+          out.push(`leaves its card: ${what} ${Math.round(r.left)}..${Math.round(r.right)} in ${Math.round(box.left)}..${Math.round(box.right)}`);
+          return;
+        }
+      }
+    };
+    for (const el of document.querySelectorAll('.ds-chip, .app-voidchip, .ds-flag, .ds-badge')) {
+      if (el.checkVisibility()) leaves(el, el.getClientRects(), nameOf(el));
+    }
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement!;
+      if (!node.textContent!.trim() || !parent.checkVisibility({ visibilityProperty: true }) || parent.closest('.app-sr-only, svg, option')) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      leaves(parent, range.getClientRects(), nameOf(parent));
     }
     return out;
   });
@@ -244,6 +274,8 @@ async function walk(language: Language, page: Page, context: import('@playwright
   }
   await see('admin-dashboard-filtered');
   await button('admin.dashboard.range.custom').click();
+  await expect(page.getByLabel(t('admin.dashboard.range.from'), { exact: true })).toBeVisible();
+  await expect(page.getByLabel(t('admin.dashboard.range.to'), { exact: true })).toBeVisible();
   await see('admin-custom-dates');
 
   await page.goto('/admin/passes');
@@ -273,6 +305,7 @@ async function walk(language: Language, page: Page, context: import('@playwright
   await expect(edit).toBeVisible();
   await see('admin-manage-vehicles');
   await edit.click();
+  await expect(page.getByRole('dialog', { name: t('admin.manage.editVehicleTitle', { reg: listed.regNo }) })).toBeVisible();
   await see('admin-edit-vehicle');
   await page.keyboard.press('Escape');
   const tab = (key: string) => page.locator('.ds-seg').getByText(t(key), { exact: true });
@@ -280,6 +313,7 @@ async function walk(language: Language, page: Page, context: import('@playwright
   await expect(page.getByText('Meena Devi')).toBeVisible();
   await see('admin-manage-names');
   await page.getByRole('button', { name: t('admin.manage.renameLabel', { name: 'Meena Devi' }) }).click();
+  await expect(page.getByRole('dialog', { name: t('admin.manage.renameTitle', { name: 'Meena Devi' }) })).toBeVisible();
   await see('admin-rename');
   await page.goto('/admin/manage/rejected');
   await expect(page.getByTestId('rejected-1')).toBeVisible();
