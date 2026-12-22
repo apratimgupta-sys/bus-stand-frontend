@@ -17,7 +17,7 @@ const NEEDED = ['Key', 'English', 'Hindi', 'Correction'];
 const DELIMITERS = [',', ';', '\t'];
 const DEVANAGARI = /\p{Script=Devanagari}/u;
 const PLACEHOLDER = /\{\{[^{}]*\}\}/g;
-const SPREADSHEET_ERROR = /^#(NAME\?|ERROR!|VALUE!|REF!|DIV\/0!|N\/A|NUM!|NULL!)$/;
+const SPREADSHEET_ERROR = /^(#(NAME\?|ERROR!|VALUE!|REF!|DIV\/0!|N\/A|NUM!|NULL!|SPILL!|CALC!)|Err:\d{3})$/;
 
 /** The screen each top group of en.json appears on, as the counter officer and admin know it. */
 export const SCREENS = {
@@ -102,8 +102,7 @@ export function parseCsv(text, delimiter = ',') {
       i += 1;
       continue;
     }
-    if (c === '"') {
-      if (field !== '') throw new Error(`line ${rows.length + 1}: a quote opens in the middle of a cell`);
+    if (c === '"' && field === '') {
       quoted = true;
       i += 1;
       continue;
@@ -206,7 +205,8 @@ export function exportSheet({ file = DEFAULT_SHEET, enPath = DEFAULT_EN, hiPath 
  * Any problem refuses the whole sheet: nothing is written. Damage to the text is refused even with force.
  */
 export function importSheet({ file, enPath = DEFAULT_EN, hiPath = DEFAULT_HI, force = false }) {
-  const refuse = (problems) => ({ problems, changes: [], written: false });
+  const warnings = [];
+  const refuse = (problems) => ({ problems, changes: [], written: false, warnings });
   let sheet;
   try {
     sheet = readSheet(readSheetText(file));
@@ -219,6 +219,8 @@ export function importSheet({ file, enPath = DEFAULT_EN, hiPath = DEFAULT_HI, fo
   }
   const headings = rows[0].map((h) => h.trim().toLowerCase());
   const col = Object.fromEntries(NEEDED.map((h) => [h, headings.indexOf(h.toLowerCase())]));
+  const known = new Set([...NEEDED.map((h) => col[h]), headings.indexOf('screen')]);
+  const ignoredRows = [];
 
   const en = new Map(flatten(readJson(enPath)).map(({ key, text }) => [key, text]));
   const hiTree = readJson(hiPath);
@@ -230,6 +232,7 @@ export function importSheet({ file, enPath = DEFAULT_EN, hiPath = DEFAULT_HI, fo
     const n = index + 2;
     const cell = (h) => cells[col[h]] ?? '';
     if (cells.every((c) => c.trim() === '')) return;
+    if (cells.some((c, column) => !known.has(column) && c.trim() !== '')) ignoredRows.push(n);
     const key = cell('Key').trim();
     if (!en.has(key)) {
       problems.push(`row ${n}: unknown key "${key}"`);
@@ -243,7 +246,7 @@ export function importSheet({ file, enPath = DEFAULT_EN, hiPath = DEFAULT_HI, fo
     const sheetHindi = cleanText(cell('Hindi'));
     const hiHindi = cleanText(hi.get(key));
     if (/\uFFFD|\?\?/.test(sheetHindi) || (DEVANAGARI.test(hiHindi) && sheetHindi !== '' && !DEVANAGARI.test(sheetHindi))) {
-      problems.push(`row ${n}: the Hindi of "${key}" in the sheet is damaged (question marks or lost letters); save the sheet as "CSV UTF-8" and export it again`);
+      problems.push(`row ${n}: the Hindi of "${key}" in the sheet is damaged (question marks or lost letters); save the sheet as "CSV UTF-8", export it again, and type changes only in the Correction column`);
     } else if (sheetHindi !== hiHindi && !force) {
       problems.push(`row ${n}: the Hindi for "${key}" differs from hi.json, so the sheet is out of date (export again, or use --force; only the Correction column is read)`);
     }
@@ -287,12 +290,13 @@ export function importSheet({ file, enPath = DEFAULT_EN, hiPath = DEFAULT_HI, fo
     if (seen === undefined) corrections.set(key, { value: correction, row: n });
     else if (seen.value !== correction) problems.push(`"${key}" appears twice with different corrections (rows ${seen.row} and ${n})`);
   });
+  if (ignoredRows.length > 0) warnings.push(`text outside the Correction column was ignored in rows ${ignoredRows.join(', ')}`);
   if (problems.length > 0) return refuse(problems);
 
   const changes = [...corrections]
     .map(([key, { value }]) => ({ key, old: hi.get(key), new: value }))
     .filter((c) => c.old.normalize('NFC') !== c.new);
-  if (changes.length === 0) return { problems: [], changes, written: false };
+  if (changes.length === 0) return { problems: [], changes, written: false, warnings };
 
   for (const { key, new: value } of changes) {
     const parts = key.split('.');
@@ -303,7 +307,7 @@ export function importSheet({ file, enPath = DEFAULT_EN, hiPath = DEFAULT_HI, fo
   const tmp = `${hiPath}.tmp`;
   writeFileSync(tmp, JSON.stringify(hiTree, null, 2) + '\n', 'utf8');
   renameSync(tmp, hiPath);
-  return { problems: [], changes, written: true };
+  return { problems: [], changes, written: true, warnings };
 }
 
 /** Takes `--en <file>` and `--hi <file>` out of the arguments; the defaults are the app's two language files. */
@@ -329,6 +333,7 @@ function main(argv) {
     }
     if (command === 'import' && args.length === 1) {
       const result = importSheet({ file: resolve(args[0]), enPath, hiPath, force });
+      for (const warning of result.warnings) console.error(`warning: ${warning}`);
       if (result.problems.length > 0) {
         for (const problem of result.problems) console.error(`- ${problem}`);
         console.error(`Refused: ${result.problems.length} problem(s). No file was changed.`);

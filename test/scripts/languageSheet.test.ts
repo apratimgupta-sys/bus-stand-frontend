@@ -401,12 +401,49 @@ describe('import: refusals', () => {
     expect(result.problems.join('\n')).toMatch(/login\.signingIn/);
   });
 
-  it('refuses a quote that opens in the middle of a cell', () => {
-    const lines = ['Key,Screen,English,Hindi,Correction', 'login.signIn,Whole app,Sign "in",x,'];
-    writeFileSync(sheet, lines.join('\r\n') + '\r\n');
-    const result = importSheet({ file: sheet, enPath: en, hiPath: hi });
-    expect(result.problems.join('\n')).toMatch(/quote/);
-    expect(result.written).toBe(false);
+  it('reads a quote in the middle of an unquoted cell as text, in a tab-separated sheet too', () => {
+    expect(parseCsv('login.signIn\tSign "in"\tx', '\t')).toEqual([['login.signIn', 'Sign "in"', 'x']]);
+    expect(parseCsv('login.signIn,Sign "in",x')).toEqual([['login.signIn', 'Sign "in"', 'x']]);
+    const result = run(
+      { 'login.signIn': 'परीक्षण पाठ' },
+      {
+        delimiter: '\t',
+        transform: (lines) => lines.map((l) => (l.startsWith('"login.signIn"') ? ['login.signIn', 'Sign "in"', 'Sign in', hiValue('login.signIn'), 'परीक्षण पाठ'].join('\t') : l)),
+      },
+    );
+    expect(result.problems).toEqual([]);
+    expect(hiValue('login.signIn')).toBe('परीक्षण पाठ');
+  });
+
+  it('refuses a quoted cell with text after its closing quote', () => {
+    expect(() => parseCsv('"ab"cd,x')).toThrow(/closes/);
+  });
+});
+
+describe('text outside the Correction column', () => {
+  it('imports the rest and warns with the row numbers of text in a column with no known heading', () => {
+    const rowsSeen: number[] = [];
+    const result = run(
+      { 'login.signIn': 'परीक्षण पाठ', 'counter.today': 'आज की तारीख' },
+      {
+        transform: (lines) => {
+          rowsSeen.push(lines.findIndex((l) => l.startsWith('"login.signIn",')) + 1);
+          rowsSeen.push(lines.findIndex((l) => l.startsWith('"counter.today",')) + 1);
+          return lines.map((l, i) => (i === 0 ? `${l},"Notes"` : l.startsWith('"login.signIn",') ? `${l},"check this"` : `${l},`));
+        },
+      },
+    );
+    expect(result.problems).toEqual([]);
+    expect(hiValue('login.signIn')).toBe('परीक्षण पाठ');
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0]).toBe(`text outside the Correction column was ignored in rows ${rowsSeen[0]}`);
+  });
+
+  it('gives no warning when the extra column is empty in every row', () => {
+    const result = run({ 'login.signIn': 'परीक्षण पाठ' }, { transform: (lines) => lines.map((l, i) => (i === 0 ? `${l},"Notes"` : `${l},`)) });
+    expect(result.problems).toEqual([]);
+    expect(result.warnings).toEqual([]);
+    expect(hiValue('login.signIn')).toBe('परीक्षण पाठ');
   });
 });
 
@@ -431,6 +468,7 @@ describe('damaged sheets', () => {
     const before = hiBytes();
     const result = run({}, { hindi: { 'login.signIn': '???????' } }, force);
     expect(result.problems.join('\n')).toMatch(/login\.signIn.*CSV UTF-8|CSV UTF-8.*login\.signIn/);
+    expect(result.problems.join('\n')).toMatch(/changes only in the Correction column/);
     expect(result.written).toBe(false);
     expect(hiBytes()).toBe(before);
   });
@@ -476,7 +514,7 @@ describe('blank rows', () => {
 });
 
 describe('spreadsheet damage in corrections', () => {
-  it.each(['#NAME?', '#VALUE!', '#REF!', '#N/A', '#DIV/0!', '#NULL!', '#NUM!', '#ERROR!'])('refuses the spreadsheet error %s', (text) => {
+  it.each(['#NAME?', '#VALUE!', '#REF!', '#N/A', '#DIV/0!', '#NULL!', '#NUM!', '#ERROR!', '#SPILL!', '#CALC!', 'Err:509', 'Err:502', 'Err:504'])('refuses the spreadsheet error %s', (text) => {
     const result = run({ 'login.signIn': text });
     expect(result.problems.join('\n')).toMatch(/login\.signIn/);
     expect(result.written).toBe(false);
