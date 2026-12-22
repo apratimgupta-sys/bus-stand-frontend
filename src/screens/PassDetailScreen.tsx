@@ -34,7 +34,7 @@ function PassCard({ pass }: { pass: Pass }) {
             {pass.isVoided && <span className="ds-flag ds-flag--neutral">{t('pass.voidedChip')}</span>}
           </span>
         </div>
-        <div className="ds-fields-2">
+        <div className="ds-fields-2 ds-fields-2--stack">
           <div className="ds-stat" data-testid="pass-detail-type">
             <span className="ds-stat__label">{t('pass.typeLabel')}</span>
             <span className={struck ? `ds-stat__value ${struck}` : 'ds-stat__value'}>{vehicleTypeLabel(pass.vehicleTypeNameSnapshot)}</span>

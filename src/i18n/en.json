@@ -304,7 +304,7 @@
       "noDetail": "No details",
       "deviceLine": "{{when}} · device …{{device}}",
       "code": {
-        "VALIDATION": "Wrong details",
+        "VALIDATION": "Could not be saved",
         "NOT_FOUND": "Not on server",
         "DAY_LOCKED": "Day is over"
       },

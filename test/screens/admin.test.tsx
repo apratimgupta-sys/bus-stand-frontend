@@ -623,7 +623,7 @@ describe('admin manage', () => {
     const bus = within(await screen.findByTestId('rejected-1'));
     expect(bus.getByText(a.rejected.titleBusCreate)).toBeInTheDocument();
     expect(bus.getByText('JH 99 BAD')).toBeInTheDocument();
-    expect(bus.getByText('Wrong details')).toHaveClass('ds-flag');
+    expect(bus.getByText('Could not be saved')).toHaveClass('ds-flag');
     // The server's code stays, small, on the detail line for support.
     expect(bus.getByText('VALIDATION')).toHaveClass('ds-field__hint');
     expect(bus.getByText('3 Dec, 14:00 · device …a1b2')).toBeInTheDocument();
@@ -664,12 +664,12 @@ describe('admin manage', () => {
     const english = renderAdmin('/admin/manage/rejected');
     await screen.findByTestId('rejected-1');
     const words = () => codes.map((_, i) => screen.getByTestId(`rejected-${i + 1}`).querySelector('.ds-flag')!.textContent);
-    expect(words()).toEqual(['Wrong details', 'Not on server', 'Day is over', 'Not accepted']);
+    expect(words()).toEqual(['Could not be saved', 'Not on server', 'Day is over', 'Not accepted']);
     english.unmount();
     await setLanguage('hi');
     renderAdmin('/admin/manage/rejected');
     await screen.findByTestId('rejected-1');
-    expect(words()).toEqual(['जानकारी सही नहीं', 'सर्वर पर नहीं मिला', 'दिन निकल चुका', 'स्वीकार नहीं हुआ']);
+    expect(words()).toEqual(['सेव नहीं हो सका', 'सर्वर पर नहीं मिला', 'दिन बीत चुका', 'स्वीकार नहीं हुआ']);
     expect(screen.getByText('SOMETHING_NEW')).toBeInTheDocument();
   });
 

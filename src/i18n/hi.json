@@ -304,9 +304,9 @@
       "noDetail": "कोई जानकारी नहीं",
       "deviceLine": "{{when}} · डिवाइस …{{device}}",
       "code": {
-        "VALIDATION": "जानकारी सही नहीं",
+        "VALIDATION": "सेव नहीं हो सका",
         "NOT_FOUND": "सर्वर पर नहीं मिला",
-        "DAY_LOCKED": "दिन निकल चुका"
+        "DAY_LOCKED": "दिन बीत चुका"
       },
       "codeOther": "स्वीकार नहीं हुआ"
     },

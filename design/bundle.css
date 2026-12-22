@@ -250,15 +250,16 @@ a.ds-row:hover, button.ds-row:hover { background: var(--bg); }
 /* Fee table: current fee per vehicle type, upcoming change, history */
 .ds-fees { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl); overflow: hidden; font-variant-numeric: tabular-nums; }
 .ds-fees__item { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--control-md);
-  padding: var(--space-2) var(--space-3-5); border-bottom: 1px solid var(--divider); font: 400 15px/22px var(--font-sans); }
+  flex-wrap: wrap; padding: var(--space-2) var(--space-3-5); border-bottom: 1px solid var(--divider); font: 400 15px/22px var(--font-sans); }
 .ds-fees__item:last-child { border-bottom: 0; }
 .ds-fees__name { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1-5) var(--space-2); }
 .ds-fees__type { font-weight: 600; }
 .ds-fees__item--off .ds-fees__type, .ds-fees__item--off .ds-fees__fee { color: var(--muted); }
 .ds-fees__fee { font: 700 15px/22px var(--font-sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ds-fees__main { min-width: 0; }
+/* The name block keeps its longest word (an upcoming fee is one); a large fee and its button then go to the next line. */
+.ds-fees__main { flex: 1 1 0; min-width: min-content; }
 /* Fee and row action at the right; the buttons share one width so fees and buttons line up row to row. */
-.ds-fees__end { flex: none; display: flex; align-items: center; gap: var(--space-3); }
+.ds-fees__end { flex: none; margin-left: auto; display: flex; align-items: center; gap: var(--space-3); }
 .ds-fees__end > .ds-btn { min-width: calc(var(--target-min) * 2.5); }
 .ds-fees__upcoming { display: block; margin-top: 2px; font: 400 13px/18px var(--font-sans); color: var(--warn-ink); }
 .ds-fees__history { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }

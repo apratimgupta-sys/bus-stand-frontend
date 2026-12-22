@@ -140,10 +140,19 @@ body,
 .app-totals--two {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+/* Three figures, money last: its column is as wide as the amount, the two counts share the rest. */
+.app-totals--money {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+}
+/* Side by side while both amounts fit; else one under the other. */
 .app-summaries {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2-5);
+}
+.app-summaries > .ds-stat {
+  flex: 1 1 0;
+  min-width: min-content;
 }
 .app-empty {
   padding: var(--space-8) var(--space-4);
@@ -174,6 +183,18 @@ body,
 .app-num {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+/* On a phone the amount has its own line under the two counts: a large one does not fit a fourth column. */
+@media (max-width: 479.98px) {
+  .app-bybus {
+    grid-template-columns: minmax(0, 1fr) 56px 64px;
+  }
+  .app-bybus > :first-child {
+    grid-row: span 2;
+  }
+  .app-bybus > .app-num--amount {
+    grid-column: 2 / -1;
+  }
 }
 
 /* Sign in */

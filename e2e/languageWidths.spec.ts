@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { amountFaults } from './amounts';
 import { translator, type Language } from './i18n';
 import { API, TYPE_IDS, createMockApi, istDate, waitForServiceWorkerControl } from './mockApi';
 
@@ -44,7 +45,7 @@ async function walk(language: Language, page: Page, context: import('@playwright
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 780 });
       await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
-      found.push(...(await faults(page)).map((f) => `${width} ${screen}: ${f}`));
+      found.push(...[...(await faults(page)), ...(await amountFaults(page))].map((f) => `${width} ${screen}: ${f}`));
       if (SHOTS && width === 360) await page.screenshot({ path: `${SHOTS}/${language}-${screen}.png`, fullPage: !screen.startsWith('banner-'), animations: 'disabled' });
     }
   };
@@ -307,6 +308,16 @@ async function walk(language: Language, page: Page, context: import('@playwright
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update());
     await expect(button('update.action')).toBeVisible({ timeout: 30_000 });
     await see('banner-update');
+    // The words and the button share a centre line.
+    const middle = async (selector: string) => {
+      const box = (await page.locator(selector).boundingBox())!;
+      return box.y + box.height / 2;
+    };
+    const banner = '.ds-banner:has-text("' + t('update.ready') + '")';
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 780 });
+      expect(Math.abs((await middle(`${banner} > span`)) - (await middle(`${banner} > button`)))).toBeLessThanOrEqual(1);
+    }
   } finally {
     writeFileSync(swFile, original);
   }
