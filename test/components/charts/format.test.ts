@@ -96,6 +96,24 @@ describe.each(['Intl.Segmenter', 'no Intl.Segmenter'])('truncate, with %s', (sup
   });
 });
 
+describe('joined consonants', () => {
+  const real = Intl.Segmenter;
+  afterEach(() => {
+    (Intl as { Segmenter?: unknown }).Segmenter = real;
+  });
+
+  it('are never split, even where Intl.Segmenter splits them (browsers from before Unicode 15.1)', () => {
+    // Such a browser ends a letter after every virama: ट् | रै.
+    (Intl as { Segmenter?: unknown }).Segmenter = class {
+      segment = (text: string) => (text.match(/\P{M}\p{M}*/gu) ?? []).map((segment) => ({ segment }));
+    };
+    expect(letters('ट्रैक्टर')).toEqual(['ट्रै', 'क्ट', 'र']);
+    for (const label of ['ट्रैक्टर', 'अक्टूबर', 'टेम्पो', 'ऑटो रिक्शा', 'शिफ्ट']) {
+      for (let max = 2; max < 8; max++) expect(truncate(label, max)).not.toMatch(/\u094d…/u);
+    }
+  });
+});
+
 describe('label width', () => {
   it('a Latin label is its characters times the average', () => {
     expect(labelWidth('10 Dec', 6.5)).toBe(39);

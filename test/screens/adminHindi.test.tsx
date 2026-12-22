@@ -83,9 +83,9 @@ describe('dashboard in Hindi', () => {
     renderAdmin('/admin/dashboard');
     await screen.findByText('₹1,850', { selector: '.ds-stat__value' });
     expect(tile('वसूली').getByText('₹1,850')).toBeInTheDocument();
-    expect(tile('वसूली').getByText('तुलना: 26 नवंबर – 29 नवंबर')).toBeInTheDocument();
-    expect(tile('कम / ज़्यादा').getByText('कम ₹1,500')).toBeInTheDocument();
-    expect(tile('कम / ज़्यादा').getByText('पिछली बार: ज़्यादा ₹200')).toBeInTheDocument();
+    expect(tile('वसूली').getByText('26 नवंबर – 29 नवंबर से तुलना')).toBeInTheDocument();
+    expect(tile('जमा कम / ज़्यादा').getByText('कम ₹1,500')).toBeInTheDocument();
+    expect(tile('जमा कम / ज़्यादा').getByText('पिछली बार: ज़्यादा ₹200')).toBeInTheDocument();
   });
 
   it('each shift says कम, ज़्यादा, बराबर or जमा नहीं हुई, under a Hindi date', async () => {

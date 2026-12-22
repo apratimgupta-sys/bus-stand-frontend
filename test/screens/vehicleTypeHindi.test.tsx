@@ -145,8 +145,8 @@ describe('admin screens in Hindi', () => {
     expect(await screen.findByRole('button', { name: 'JH01AB1234 ठीक करें' })).toBeInTheDocument();
     await router.navigate('/admin/manage/officers');
     expect(await screen.findByRole('button', { name: 'Rakesh Kumar का नाम बदलें' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Rakesh Kumar को बंद करें' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sunita Devi को फिर चालू करें' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Rakesh Kumar का नाम बंद करें' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sunita Devi का नाम फिर चालू करें' })).toBeInTheDocument();
   });
 
   it('has a full-sentence label in the daily record table', async () => {

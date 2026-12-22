@@ -32,8 +32,8 @@ describe('labels that name one record', () => {
     ['admin.pass.correctLabel', { reg: 'JH01' }, 'Correct JH01', 'JH01 ठीक करें'],
     ['admin.manage.editLabel', { reg: 'JH01' }, 'Edit JH01', 'JH01 ठीक करें'],
     ['admin.manage.renameLabel', { name: 'Asha' }, 'Rename Asha', 'Asha का नाम बदलें'],
-    ['admin.manage.deactivateLabel', { name: 'Asha' }, 'Deactivate Asha', 'Asha को बंद करें'],
-    ['admin.manage.restoreLabel', { name: 'Asha' }, 'Restore Asha', 'Asha को फिर चालू करें'],
+    ['admin.manage.deactivateLabel', { name: 'Asha' }, 'Deactivate Asha', 'Asha का नाम बंद करें'],
+    ['admin.manage.restoreLabel', { name: 'Asha' }, 'Restore Asha', 'Asha का नाम फिर चालू करें'],
     ['settings.deactivateLabel', { name: 'कार' }, 'Deactivate कार', 'कार को बंद करें'],
     ['settings.restoreLabel', { name: 'कार' }, 'Restore कार', 'कार को फिर चालू करें'],
   ] as const;
