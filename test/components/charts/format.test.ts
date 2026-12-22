@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { countFull, countShort, pct, rupeesFull, rupeesShort, truncate } from '@/components/charts/format';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { countFull, countShort, fitChars, labelWidth, letters, pct, rupeesFull, rupeesShort, truncate } from '@/components/charts/format';
 
 describe('rupeesShort (axes): compact Indian units from paise', () => {
   it('hundreds in full', () => {
@@ -61,9 +61,48 @@ describe('pct', () => {
   });
 });
 
-describe('truncate', () => {
+describe.each(['Intl.Segmenter', 'no Intl.Segmenter'])('truncate, with %s', (support) => {
+  const real = Intl.Segmenter;
+  beforeEach(() => {
+    if (support !== 'Intl.Segmenter') (Intl as { Segmenter?: unknown }).Segmenter = undefined;
+  });
+  afterEach(() => {
+    (Intl as { Segmenter?: unknown }).Segmenter = real;
+  });
+
   it('leaves short labels alone and cuts long ones with an ellipsis', () => {
     expect(truncate('Car', 10)).toBe('Car');
     expect(truncate('Goods vehicle (heavy)', 10)).toBe('Goods veh…');
+  });
+
+  it('counts a Hindi letter with its vowel sign as one, so a label that fits is not cut', () => {
+    expect(letters('गाड़ी')).toEqual(['गा', 'ड़ी']);
+    expect(truncate('टेम्पो', 4)).toBe('टेम्पो');
+    expect(truncate('दिसंबर', 4)).toBe('दिसंबर');
+  });
+
+  it('cuts Hindi between letters, never between a letter and its sign', () => {
+    expect(truncate('माल वाहन', 4)).toBe('माल …');
+    expect(truncate('दूसरे राज्य', 4)).toBe('दूसरे…');
+    expect(truncate('गाड़ियां', 3)).toBe('गाड़ियां');
+    expect(truncate('गाड़ियां', 2)).toBe('गा…');
+    for (let max = 2; max < 12; max++) {
+      const label = 'बस (झारखंड के अंदर)';
+      const kept = truncate(label, max).replace('…', '');
+      // The next character of the label starts a letter: it is not a sign of the last one kept.
+      expect(label.slice(kept.length)).not.toMatch(/^\p{M}/u);
+      expect(label.startsWith(kept)).toBe(true);
+    }
+  });
+});
+
+describe('label width', () => {
+  it('a Latin label is its characters times the average', () => {
+    expect(labelWidth('10 Dec', 6.5)).toBe(39);
+    expect(fitChars('10 Dec', 39, 6.5)).toBe(6);
+  });
+  it('Hindi letters are wider, so a Hindi label asks for more room and fewer of its letters fit', () => {
+    expect(labelWidth('10 दिसंबर', 6.5)).toBeGreaterThan(7 * 6.5);
+    expect(fitChars('10 दिसंबर', 39, 6.5)).toBeLessThan(6);
   });
 });

@@ -2,7 +2,7 @@ import { t } from 'i18next';
 import { ChartEmpty } from './ChartEmpty';
 import { ChartTable } from './ChartTable';
 import { ChartTooltip } from './ChartTooltip';
-import { full, truncate, type ValueFormat } from './format';
+import { fitChars, full, truncate, type ValueFormat } from './format';
 import { linear } from './scale';
 import { FALLBACK_WIDTH, useSize } from './useSize';
 import { useMarks } from './useMarks';
@@ -65,7 +65,7 @@ export function HBarChart({ data, valueLabel, format = 'rupees', onSelect, ariaL
   const valueW = showValues ? 88 : 8;
   const max = Math.max(0, ...data.map((d) => d.value));
   const xs = linear([0, max || 1], [x0, W - valueW]);
-  const maxChars = Math.max(3, Math.floor((narrow ? W - valueW : labelW - 12) / LABEL_CHAR));
+  const labelPx = narrow ? W - valueW : labelW - 12;
   const H = data.length * rowH;
 
   const rows = data.map((d, i) => {
@@ -86,7 +86,7 @@ export function HBarChart({ data, valueLabel, format = 'rupees', onSelect, ariaL
         <g aria-hidden="true">
           <line className="ds-chart__axis" x1={x0} x2={x0} y1={0} y2={H} />
           {rows.map(({ d, labelY, barY, end }, i) => {
-            const shown = truncate(d.label, maxChars);
+            const shown = truncate(d.label, Math.max(3, fitChars(d.label, labelPx, LABEL_CHAR)));
             return (
               <g key={i}>
                 <text className="ds-chart__label" x={0} y={r1(labelY)}>

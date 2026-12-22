@@ -11,6 +11,9 @@ function difference(paise: number): string {
   return t('admin.dashboard.tables.settled');
 }
 
+/** A date that stays on one line in a narrow tile (no-break spaces). */
+const whole = (date: string): string => date.replaceAll(' ', '\u00a0');
+
 const GLYPH: Record<Direction, string> = { up: '▲', down: '▼', flat: '' };
 
 /** The change against the previous period: a glyph and a number, never colour alone ("—" when there is nothing to compare). */
@@ -69,7 +72,7 @@ export function StatTiles({ data, dim, depositsIgnoreFilters, tickets }: { data:
   }
   const { kpis: k, previousKpis: p, previous } = data;
   const prev = (v: number): number | null => (previous ? v : null);
-  const vs = previous ? t('admin.dashboard.tiles.vs', { from: dayMonth(previous.from), to: dayMonth(previous.to) }) : null;
+  const vs = previous ? t('admin.dashboard.tiles.vs', { from: whole(dayMonth(previous.from)), to: whole(dayMonth(previous.to)) }) : null;
   const showTickets = tickets && data.ticketsIncluded;
   const depositNote = depositsIgnoreFilters ? [d('depositsIgnore')] : [];
   return (

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import en from '@/i18n/en.json';
 import hi from '@/i18n/hi.json';
 
-/** The groups whose Hindi is finished. To cover the whole app, use Object.keys(en). */
-const GROUPS = ['language', 'install', 'update', 'login', 'duty', 'counter', 'sync', 'entry', 'detail', 'bus', 'date', 'pass', 'settings', 'dialog', 'types'];
+/** Every group of the app: a text that exists in English only fails here. */
+const GROUPS = Object.keys(en);
 
 /** Texts that are the same in both languages on purpose. Texts of only placeholders and punctuation need no entry. */
 const SAME_IN_BOTH = ['language.label', 'language.hindi', 'language.english', 'login.title', 'login.version'];
@@ -20,6 +20,9 @@ function texts(file: Tree, group: string): Map<string, string> {
   walk(file[group], group);
   return out;
 }
+
+/** Words that stay in Latin letters inside Hindi texts: the app's name and version, the language names, a file type, and an iPhone's own buttons. */
+const LATIN = ['Bus Stand MIS', 'v1.0', 'English', 'Language', 'CSV', 'Add to Home Screen', 'Share'];
 
 const placeholders = (text: string) => (text.match(/\{\{.*?\}\}/g) ?? []).sort();
 const hasWords = (text: string) => /\p{L}/u.test(text.replace(/\{\{.*?\}\}/g, ''));
@@ -51,7 +54,12 @@ describe.each(GROUPS)('Hindi texts of "%s"', (group) => {
     expect(breaking((text, key) => text === english.get(key) && hasWords(text) && !SAME_IN_BOTH.includes(key))).toEqual([]);
   });
 
+  it('has Latin letters only in the allowed words', () => {
+    const rest = (text: string) => LATIN.reduce((left, word) => left.replaceAll(word, ''), text.replace(/\{\{.*?\}\}/g, ''));
+    expect(breaking((text) => /\p{Script=Latin}/u.test(rest(text)))).toEqual([]);
+  });
+
   it('puts no danda straight after a value, where it reads as the digit 1', () => {
-    expect(breaking((text) => /(\}\}|\d)।/.test(text))).toEqual([]);
+    expect(breaking((text) => /(\}\}|\d)\s*।/.test(text))).toEqual([]);
   });
 });

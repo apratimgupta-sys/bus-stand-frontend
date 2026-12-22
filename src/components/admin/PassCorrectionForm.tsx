@@ -79,7 +79,7 @@ export function PassCorrectionForm({ pass, types, actions }: { pass: AdminPass; 
     if (canSave) save(() => actions.save(changes, trimmed, pass.updatedAt), () => actions.onDone('saved'), words);
   };
   const voidIt = () => {
-    if (canVoid) save(() => actions.voidIt(trimmed, pass.updatedAt), () => actions.onDone('voided'), words);
+    if (canVoid) save(() => actions.voidIt(trimmed, pass.updatedAt), () => actions.onDone('voided'), { ...words, other: t('admin.voidFailed') });
   };
 
   return (

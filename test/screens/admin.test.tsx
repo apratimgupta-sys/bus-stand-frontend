@@ -396,7 +396,7 @@ describe('admin correct entry', () => {
     expect(await screen.findByText(a.entry.notFound)).toBeInTheDocument();
     server.state.failNext.set(`POST /api/admin/entries/${IDS.e1}/void`, { status: 500, code: 'X' });
     click(button(a.entry.voidEntry));
-    expect(await screen.findByText(a.saveFailed)).toBeInTheDocument();
+    expect(await screen.findByText(a.voidFailed)).toBeInTheDocument();
   });
 
   it('history renders old to new values, newest first, with who and when', async () => {

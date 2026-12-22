@@ -44,6 +44,7 @@ describe('Hindi type rules', () => {
     ['.ds-row__meta', '13px', '20px'],
     ['.ds-flag', '13px', '20px'],
     ['.ds-chart__tooltip-title', '13px', '20px'],
+    ['.ds-chart__panel-title', '13px', '20px'],
     ['.app-legend', '13px', '20px'],
     ['.app-radio__sub', '13px', '20px'],
     ['.ds-chip', '12px', '18px'],

@@ -241,6 +241,7 @@
     "loading": "Loading…",
     "loadFailed": "Could not load. Try again.",
     "saveFailed": "Could not save. Try again.",
+    "voidFailed": "Could not void. Try again.",
     "entry": {
       "title": "Correct entry",
       "subLine": "{{when}} · {{officer}}",
