@@ -181,6 +181,8 @@ describe('dashboard: figures', () => {
     const card = within(screen.getByRole('region', { name: d.charts.byType }));
     click(card.getByRole('button', { name: en.chart.showTable }));
     expect(card.getByRole('row', { name: /Car/ })).toHaveTextContent('₹24,250');
+    // Under the "Passes" heading the number stands alone.
+    expect(within(card.getByRole('row', { name: /Car/ })).getByRole('cell', { name: '290' })).toBeInTheDocument();
     expect(card.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Category', d.charts.collection, d.charts.passes]);
   });
 

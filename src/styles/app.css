@@ -379,6 +379,10 @@ body,
   margin-top: calc(var(--space-2) * -1);
   font-variant-numeric: tabular-nums;
 }
+/* Inside a field the field's own gap spaces it; pulled up, it would sit on the input. */
+.ds-field > .app-preview {
+  margin-top: 0;
+}
 .app-saved {
   display: flex;
   align-items: center;

@@ -65,7 +65,7 @@ function Cards({ data, dim, typeOrder, depositsIgnore, onBucket }: { data: Dashb
     const i = known.indexOf(id);
     return i >= 0 && i < 6 ? ((i + 1) as ChartCat) : 'other';
   };
-  const types = data.byType.map((x) => ({ label: vehicleTypeLabel(x.name), value: x.collectionPaise, sub: passesText(x.passes), cat: cat(x.vehicleTypeId) }));
+  const types = data.byType.map((x) => ({ label: vehicleTypeLabel(x.name), value: x.collectionPaise, sub: passesText(x.passes), subValue: formatCount(x.passes), cat: cat(x.vehicleTypeId) }));
   const hours = data.byHour.map((h) => ({ hour: h.hour, value: h.passes }));
   const frame = (wide: boolean, node: React.ReactNode) => <div className={wide ? 'ds-chartgrid__wide' : undefined}>{node}</div>;
   const card = (title: string, table: React.ReactNode, chart: React.ReactNode, empty: boolean) => (

@@ -100,6 +100,10 @@ async function walk(paise: number, language: Language, page: Page, context: Brow
   const dateBox = (await dialog.getByLabel(t('settings.fromLabel')).boundingBox())!;
   expect(dateBox.width).toBe(feeBox.width);
   expect(dateBox.y).toBeGreaterThan(feeBox.y + feeBox.height);
+  // What will be saved is read under the fee, not under the date.
+  const preview = (await dialog.getByTestId('fee-preview').boundingBox())!;
+  expect(preview.y).toBeGreaterThanOrEqual(feeBox.y + feeBox.height);
+  expect(preview.y).toBeLessThan(dateBox.y);
 
   // The admin's figures are those of the seeded records, with a deposit that leaves the shift short.
   for (const id of [...api.state.passes.keys()].slice(2)) api.state.passes.delete(id);

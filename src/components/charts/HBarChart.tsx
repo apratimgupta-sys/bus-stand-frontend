@@ -15,6 +15,8 @@ export interface HBarDatum {
   value: number;
   /** A second line for the tooltip and table, e.g. "1,224 passes". */
   sub?: string;
+  /** What the table shows for `sub` when its column heading already names it, e.g. "1,224". */
+  subValue?: string;
   /** The entity's categorical colour; 'other' (a seventh or later, folded) is muted. Default: accent. */
   cat?: ChartCat;
 }
@@ -128,7 +130,7 @@ export function HBarChart({ data, valueLabel, format = 'rupees', onSelect, ariaL
   );
 }
 
-/** The table view of HBarChart: name, figure in full, and the sub line when there is one. */
+/** The table view of HBarChart: name, figure in full, and the sub line (or its `subValue`) when there is one. */
 export function HBarTable({
   data,
   valueLabel,
@@ -146,7 +148,7 @@ export function HBarTable({
   return (
     <ChartTable
       columns={[{ header: categoryLabel ?? t('chart.category') }, { header: valueLabel, numeric: true }, ...(hasSub ? [{ header: subLabel ?? '', numeric: true }] : [])]}
-      rows={data.map((d) => [d.label, full(format, d.value), ...(hasSub ? [d.sub ?? ''] : [])])}
+      rows={data.map((d) => [d.label, full(format, d.value), ...(hasSub ? [d.subValue ?? d.sub ?? ''] : [])])}
     />
   );
 }

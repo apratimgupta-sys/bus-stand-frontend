@@ -629,7 +629,7 @@ describe('admin manage', () => {
     expect(bus.getByText('3 Dec, 14:00 · device …a1b2')).toBeInTheDocument();
     const entry = within(screen.getByTestId('rejected-2'));
     expect(entry.getByText(a.rejected.titleEntryUpdate)).toBeInTheDocument();
-    expect(entry.getByText('Day is over')).toHaveClass('ds-flag');
+    expect(entry.getByText('Day closed')).toHaveClass('ds-flag');
     expect(entry.getByText('DAY_LOCKED')).toHaveClass('ds-field__hint');
     expect(entry.getByText('40 tickets · ₹ 12,000.00')).toBeInTheDocument();
     expect(calls('GET', '/api/admin/rejected-items')[0]?.query.toString()).toBe(''); // everything the server keeps
@@ -664,7 +664,7 @@ describe('admin manage', () => {
     const english = renderAdmin('/admin/manage/rejected');
     await screen.findByTestId('rejected-1');
     const words = () => codes.map((_, i) => screen.getByTestId(`rejected-${i + 1}`).querySelector('.ds-flag')!.textContent);
-    expect(words()).toEqual(['Could not be saved', 'Not on server', 'Day is over', 'Not accepted']);
+    expect(words()).toEqual(['Could not be saved', 'Not on server', 'Day closed', 'Not accepted']);
     english.unmount();
     await setLanguage('hi');
     renderAdmin('/admin/manage/rejected');

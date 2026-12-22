@@ -137,7 +137,7 @@
     "void": "Void entry",
     "closed": "This day is closed. Only an admin can change it.",
     "needsAdmin": "The server did not accept this entry as saved. The admin will check it.",
-    "actionFailed": "Could not save. Try again.",
+    "actionFailed": "Could not void. Try again.",
     "needsAdminTitle": "Your change was not accepted",
     "voidTitle": "Void this entry?",
     "voidBody": "{{reg}}, {{tickets}}, {{amount}}. The entry stays in the list, struck through, and is left out of the totals.",
@@ -306,7 +306,7 @@
       "code": {
         "VALIDATION": "Could not be saved",
         "NOT_FOUND": "Not on server",
-        "DAY_LOCKED": "Day is over"
+        "DAY_LOCKED": "Day closed"
       },
       "codeOther": "Not accepted"
     },

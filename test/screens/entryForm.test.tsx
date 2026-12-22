@@ -211,7 +211,7 @@ describe('New entry', () => {
     await open();
     type(busField(), 'jh 01 ab');
     expect(await screen.findByRole('button', { name: /JH01AB1234/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /JH05C7781/ })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('button', { name: /JH05C7781/ })).toBeNull());
   });
 
   it('marks the chosen bus (check mark and aria-pressed) and lets the officer change it', async () => {
