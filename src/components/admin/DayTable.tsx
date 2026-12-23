@@ -59,7 +59,7 @@ export function DayTable({ day, selectedId }: { day: DayRecord; selectedId?: str
                   <EntryFlags entry={e} />
                 </td>
                 <td className="ds-action-col">
-                  <Link to={entryHref(e.id, day.date)} className="ds-btn ds-btn--secondary ds-btn--sm" aria-label={`${t('admin.table.correct')} ${e.regNoSnapshot}`}>
+                  <Link to={entryHref(e.id, day.date)} className="ds-btn ds-btn--secondary ds-btn--sm" aria-label={t('admin.table.correctLabel', { reg: e.regNoSnapshot })}>
                     {t('admin.table.correct')}
                   </Link>
                 </td>

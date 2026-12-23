@@ -1,4 +1,9 @@
 {
+  "language": {
+    "label": "भाषा / Language",
+    "hindi": "हिंदी",
+    "english": "English"
+  },
   "install": {
     "text": "Install Bus Stand MIS on this device for quick access and offline use.",
     "ios": "To install: tap Share, then Add to Home Screen.",
@@ -12,7 +17,7 @@
   "login": {
     "org": "Ranchi Municipal Corporation",
     "title": "Bus Stand MIS",
-    "subtitle": "Record buses, tickets and collection for the day.",
+    "subtitle": "Record vehicles and collection for the day.",
     "username": "Username",
     "password": "Password",
     "signIn": "Sign in",
@@ -48,7 +53,8 @@
     "signOutTitle": "Sign out?",
     "signOutConfirm_one": "{{count}} entry is not uploaded yet. It stays on this device and uploads after the next counter sign-in.",
     "signOutConfirm_other": "{{count}} entries are not uploaded yet. They stay on this device and upload after the next counter sign-in.",
-    "onDutyLabel": "On duty:"
+    "onDutyLabel": "On duty:",
+    "signOutFailed": "Could not sign out. Try again."
   },
   "counter": {
     "today": "Today",
@@ -79,8 +85,7 @@
     "colTickets": "Tickets",
     "colAmount": "Amount",
     "noBusesYet": "No buses yet today",
-    "phoneDateWrong": "Device date or time looks wrong — check the date and time settings.",
-    "signOut": "Sign out"
+    "phoneDateWrong": "Device date or time looks wrong — check the date and time settings."
   },
   "sync": {
     "allSynced": "All synced",
@@ -131,7 +136,7 @@
     "void": "Void entry",
     "closed": "This day is closed. Only an admin can change it.",
     "needsAdmin": "The server did not accept this entry as saved. The admin will check it.",
-    "actionFailed": "Could not save. Try again.",
+    "actionFailed": "Could not void. Try again.",
     "needsAdminTitle": "Your change was not accepted",
     "voidTitle": "Void this entry?",
     "voidBody": "{{reg}}, {{tickets}}, {{amount}}. The entry stays in the list, struck through, and is left out of the totals.",
@@ -195,6 +200,7 @@
       "cancel": "Cancel",
       "saveChanges": "Save",
       "regLabel": "Registration",
+      "busRegLabel": "Registration",
       "typeLabel": "Route type",
       "nameLabel": "Name",
       "activeLabel": "Active",
@@ -211,9 +217,12 @@
       "vehicleSearch": "Search registration",
       "editBusTitle": "Edit bus · {{reg}}",
       "editVehicleTitle": "Edit vehicle · {{reg}}",
-      "renameTitle": "Rename · {{name}}"
+      "renameTitle": "Rename · {{name}}",
+      "editLabel": "Edit {{reg}}",
+      "renameLabel": "Rename {{name}}",
+      "deactivateLabel": "Deactivate {{name}}",
+      "restoreLabel": "Restore {{name}}"
     },
-    "signOut": "Sign out",
     "back": "Back",
     "prevDay": "Previous day",
     "nextDay": "Next day",
@@ -232,6 +241,7 @@
     "loading": "Loading…",
     "loadFailed": "Could not load. Try again.",
     "saveFailed": "Could not save. Try again.",
+    "voidFailed": "Could not void. Try again.",
     "entry": {
       "title": "Correct entry",
       "subLine": "{{when}} · {{officer}}",
@@ -291,7 +301,13 @@
       "passNotCounted": "This pass is not in the day's passes or expected cash, but its fee was collected.",
       "voidDetail": "Void reason: {{reason}}",
       "noDetail": "No details",
-      "deviceLine": "{{when}} · device …{{device}}"
+      "deviceLine": "{{when}} · device …{{device}}",
+      "code": {
+        "VALIDATION": "Could not be saved",
+        "NOT_FOUND": "Not on server",
+        "DAY_LOCKED": "Day closed"
+      },
+      "codeOther": "Not accepted"
     },
     "password": {
       "title": "Counter login password",
@@ -319,11 +335,11 @@
       "flags": "Flags",
       "action": "Action",
       "correct": "Correct",
-      "total": "Day total (voided entries left out)"
+      "total": "Day total (voided entries left out)",
+      "correctLabel": "Correct {{reg}}"
     },
     "dateGroup": "Day",
     "settingsLink": "Settings",
-    "passesTab": "Vehicle Pass",
     "shift": {
       "title": "Shift summary",
       "expected": "Expected",
@@ -344,7 +360,6 @@
       "noteLabel": "Note (optional)",
       "reasonLabel": "Reason",
       "reasonHelper": "Required. Kept in the deposit history.",
-      "errAmount": "Enter the amount deposited in rupees.",
       "exists": "A deposit was already recorded for this shift. It is shown now.",
       "rejected": "The server did not accept that deposit. Check the amount and the reason.",
       "notFound": "That deposit was not found. Reload and try again.",
@@ -388,7 +403,8 @@
       "correct": "Correct",
       "chipVoided": "VOIDED",
       "dialogTitle": "Correct pass · {{reg}}",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "correctLabel": "Correct {{reg}}"
     },
     "saved": {
       "pass": "Pass corrected.",
@@ -447,7 +463,6 @@
         "loadingOptions": "Loading the list",
         "noOptions": "Nothing to pick yet",
         "download": "Download CSV",
-        "downloading": "Preparing the file",
         "downloaded": "Saved {{name}}.",
         "downloadFailed": "The file could not be downloaded. Try again."
       },
@@ -476,8 +491,7 @@
         "passes": "Passes",
         "date": "Date",
         "week": "Week starting",
-        "month": "Month",
-        "weekOf": "{{date}}"
+        "month": "Month"
       },
       "tables": {
         "deposits": "Cash vs deposits",
@@ -501,9 +515,7 @@
         "issuesSummary": "{{voids}} voided, {{diffs}} fee differs",
         "issueTime": "Date and time",
         "issueReg": "Registration",
-        "issueType": "Type",
         "issueKind": "Issue and fee",
-        "issueFee": "Fee",
         "issueOfficer": "Officer",
         "void": "Voided",
         "feeDiffers": "Fee differs",
@@ -565,7 +577,6 @@
   "settings": {
     "title": "Settings",
     "link": "Settings",
-    "back": "Back",
     "feesTitle": "Fees",
     "historyTitle": "Fee history",
     "historyEmpty": "No fee changes yet",
@@ -599,7 +610,9 @@
       "counter": "Counter",
       "system": "System"
     },
-    "changeBy": "Saved as {{name}}, on duty."
+    "deactivateLabel": "Deactivate {{name}}",
+    "restoreLabel": "Restore {{name}}",
+    "needsInternet": "Settings need internet."
   },
   "chart": {
     "showTable": "Show as table",
@@ -607,6 +620,9 @@
     "empty": "No passes in this range",
     "category": "Category",
     "period": "Period",
+    "thousand": "{{n}}K",
+    "lakh": "{{n}}L",
+    "crore": "{{n}}Cr",
     "hour": "Hour",
     "hourRange": "{{from}} to {{to}}",
     "mark": "{{label}}: {{values}}",
@@ -617,5 +633,13 @@
   },
   "dialog": {
     "close": "Close"
+  },
+  "types": {
+    "busIntrastate": "Bus (intrastate)",
+    "busInterstate": "Bus (interstate)",
+    "car": "Car",
+    "goodsVehicle": "Goods vehicle",
+    "tempo": "Tempo",
+    "bike": "Bike"
   }
 }

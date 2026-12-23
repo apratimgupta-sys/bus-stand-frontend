@@ -26,7 +26,7 @@ export function DetailCard({ entry }: { entry: Entry }) {
             {entry.isVoided && <span className="ds-chip ds-chip--intra">{t('detail.voidedChip')}</span>}
           </span>
         </div>
-        <div className="ds-fields-2">
+        <div className="ds-fields-2 ds-fields-2--stack">
           <div className="ds-stat" data-testid="detail-tickets">
             <span className="ds-stat__label">{t('detail.ticketsLabel')}</span>
             <span className={struck ? `ds-stat__value ds-stat__value--xl ${struck}` : 'ds-stat__value ds-stat__value--xl'}>{entry.tickets}</span>

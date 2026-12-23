@@ -2,7 +2,7 @@ import { t } from 'i18next';
 import { ChartEmpty } from './ChartEmpty';
 import { ChartTable } from './ChartTable';
 import { ChartTooltip } from './ChartTooltip';
-import { full, truncate, type ValueFormat } from './format';
+import { fitChars, full, truncate, type ValueFormat } from './format';
 import { linear } from './scale';
 import { FALLBACK_WIDTH, useSize } from './useSize';
 import { useMarks } from './useMarks';
@@ -15,6 +15,8 @@ export interface HBarDatum {
   value: number;
   /** A second line for the tooltip and table, e.g. "1,224 passes". */
   sub?: string;
+  /** What the table shows for `sub` when its column heading already names it, e.g. "1,224". */
+  subValue?: string;
   /** The entity's categorical colour; 'other' (a seventh or later, folded) is muted. Default: accent. */
   cat?: ChartCat;
 }
@@ -38,6 +40,8 @@ const swatchClass = (cat?: ChartCat) =>
 const NARROW = 480;
 const LABEL_CHAR = 7; // average px per character of a 13px label
 const BAR = 20;
+/** Names above the bars start this far right of the axis line, so it never crosses their first letter. */
+const NAME_INSET = 8;
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 /** Bar path: square on the baseline (left), 4px rounded at the data end (right). */
@@ -65,7 +69,8 @@ export function HBarChart({ data, valueLabel, format = 'rupees', onSelect, ariaL
   const valueW = showValues ? 88 : 8;
   const max = Math.max(0, ...data.map((d) => d.value));
   const xs = linear([0, max || 1], [x0, W - valueW]);
-  const maxChars = Math.max(3, Math.floor((narrow ? W - valueW : labelW - 12) / LABEL_CHAR));
+  const labelX = narrow ? NAME_INSET : 0;
+  const labelPx = narrow ? W - valueW - NAME_INSET : labelW - 12;
   const H = data.length * rowH;
 
   const rows = data.map((d, i) => {
@@ -86,10 +91,10 @@ export function HBarChart({ data, valueLabel, format = 'rupees', onSelect, ariaL
         <g aria-hidden="true">
           <line className="ds-chart__axis" x1={x0} x2={x0} y1={0} y2={H} />
           {rows.map(({ d, labelY, barY, end }, i) => {
-            const shown = truncate(d.label, maxChars);
+            const shown = truncate(d.label, Math.max(3, fitChars(d.label, labelPx, LABEL_CHAR)));
             return (
               <g key={i}>
-                <text className="ds-chart__label" x={0} y={r1(labelY)}>
+                <text className="ds-chart__label" x={labelX} y={r1(labelY)}>
                   {shown}
                   {shown !== d.label && <title>{d.label}</title>}
                 </text>
@@ -125,7 +130,7 @@ export function HBarChart({ data, valueLabel, format = 'rupees', onSelect, ariaL
   );
 }
 
-/** The table view of HBarChart: name, figure in full, and the sub line when there is one. */
+/** The table view of HBarChart: name, figure in full, and the sub line (or its `subValue`) when there is one. */
 export function HBarTable({
   data,
   valueLabel,
@@ -143,7 +148,7 @@ export function HBarTable({
   return (
     <ChartTable
       columns={[{ header: categoryLabel ?? t('chart.category') }, { header: valueLabel, numeric: true }, ...(hasSub ? [{ header: subLabel ?? '', numeric: true }] : [])]}
-      rows={data.map((d) => [d.label, full(format, d.value), ...(hasSub ? [d.sub ?? ''] : [])])}
+      rows={data.map((d) => [d.label, full(format, d.value), ...(hasSub ? [d.subValue ?? d.sub ?? ''] : [])])}
     />
   );
 }

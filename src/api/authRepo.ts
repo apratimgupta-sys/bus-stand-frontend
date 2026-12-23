@@ -1,4 +1,5 @@
 import { checkTokenPair, createApiClient, type ApiClient, type ClientOptions, type Role, type TokenPair } from '@/api/apiClient';
+import { withRefreshLock } from '@/api/refreshLock';
 import { newId } from '@/core/ids';
 import type { BusStandDb } from '@/db/client';
 import { DUTY_OFFICER_KEY } from '@/db/kvKeys';
@@ -27,7 +28,13 @@ export interface AuthRepo {
   deviceId(): Promise<string>;
 }
 
-export function createAuthRepo(db: BusStandDb, clientOptions: ClientOptions = {}): AuthRepo {
+export interface AuthOptions extends ClientOptions {
+  /** Longest wait for another tab's refresh; default REFRESH_LOCK_WAIT_MS. */
+  lockWaitMs?: number;
+}
+
+export function createAuthRepo(db: BusStandDb, options: AuthOptions = {}): AuthRepo {
+  const { lockWaitMs, ...clientOptions } = options;
   let accessToken: string | null = null; // memory only
   /** Raised by every sign-in and sign-out through this object: guards `accessToken`. The session id guards the rows. */
   let session = 0;
@@ -94,6 +101,9 @@ export function createAuthRepo(db: BusStandDb, clientOptions: ClientOptions = {}
       getRefreshToken: startRefresh,
       onTokens: saveRefreshed,
       onExpired: expire,
+      // One refresh at a time across tabs and the service worker. The refresh reads the stored tokens once it has the
+      // lock, so one that had to wait sends the renewed token.
+      guardRefresh: (refresh) => withRefreshLock(refresh, lockWaitMs),
     },
     clientOptions,
   );

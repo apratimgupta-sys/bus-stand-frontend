@@ -402,3 +402,41 @@ export function setNavigatorLocks(locks: unknown): () => void {
     else delete (navigator as unknown as { locks?: unknown }).locks;
   };
 }
+
+/** A Web Locks manager that queues: one holder per name, the next when it is done; a waiting request can be aborted. */
+export function queueLockManager() {
+  const queues = new Map<string, (() => void)[]>();
+  const requested: string[] = [];
+  const next = (name: string) => {
+    const queue = queues.get(name)!;
+    const start = queue.shift();
+    if (start) start();
+    else queues.delete(name);
+  };
+  return {
+    /** Every name asked for, in order. */
+    requested,
+    isHeld: (name: string) => queues.has(name),
+    async request<T>(name: string, options: { signal?: AbortSignal }, callback: (lock: { name: string }) => Promise<T> | T): Promise<T> {
+      requested.push(name);
+      const queue = queues.get(name);
+      if (!queue) queues.set(name, []);
+      else {
+        await new Promise<void>((resolve, reject) => {
+          queue.push(resolve);
+          options.signal?.addEventListener('abort', () => {
+            const at = queue.indexOf(resolve);
+            if (at < 0) return; // granted already: an abort changes nothing
+            queue.splice(at, 1);
+            reject(new DOMException('aborted', 'AbortError'));
+          });
+        });
+      }
+      try {
+        return await callback({ name });
+      } finally {
+        next(name);
+      }
+    },
+  };
+}

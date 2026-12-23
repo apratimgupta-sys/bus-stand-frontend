@@ -1,4 +1,6 @@
 const RUPEE = '₹';
+/** No-break space: ₹ never ends a line with its figure on the next. */
+const NBSP = '\u00a0';
 
 /** Groups digits the Indian way: last three, then pairs (3,85,200). */
 export function groupIndian(digits: string): string {
@@ -13,7 +15,7 @@ export function formatPaise(paise: number): string {
   const abs = Math.abs(paise);
   const rupees = Math.floor(abs / 100);
   const rest = String(abs % 100).padStart(2, '0');
-  return `${sign}${RUPEE} ${groupIndian(String(rupees))}.${rest}`;
+  return `${sign}${RUPEE}${NBSP}${groupIndian(String(rupees))}.${rest}`;
 }
 
 /** Rupees with no commas, or with commas only where Indian grouping puts them (12,600 or 1,26,000). */

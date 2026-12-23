@@ -28,6 +28,7 @@ export default function ManageScreen() {
       <div className="ds-stack">
         <SegmentedControl<Tab>
           label={t('admin.tabs')}
+          className={TICKET_ENTRIES_ENABLED ? 'app-seg--five' : undefined}
           segments={[
             ...(TICKET_ENTRIES_ENABLED ? [{ key: 'buses' as const, label: t('admin.manage.tabBuses') }] : []),
             { key: 'vehicles', label: t('admin.manage.tabVehicles') },

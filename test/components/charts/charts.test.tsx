@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChartCard } from '@/components/charts/ChartCard';
 import { HBarChart, HBarTable } from '@/components/charts/HBarChart';
 import { HourChart, HourTable } from '@/components/charts/HourChart';
+import { setLanguage } from '@/i18n/language';
 import { SmallMultiples, SmallMultiplesTable, TimeChart, TimeTable } from '@/components/charts/TimeChart';
 
 // jsdom has no layout or ResizeObserver: the tests set the measured width.
@@ -68,6 +69,21 @@ describe('TimeChart', () => {
     const ticks = [...container.querySelectorAll('.ds-chart__tick')].map((t) => t.textContent);
     expect(ticks).toContain('0');
     expect(ticks).toContain('₹20K');
+  });
+
+  it('the plot starts at 48px in English and further right for the longer Hindi amounts', async () => {
+    size.width = 328;
+    const left = () => {
+      const { container, unmount } = render(<TimeChart data={WEEK.map((d) => ({ ...d, value: d.value * 0.8 }))} valueLabel="Collection" format="rupees" variant="bars" />);
+      const x = Number(container.querySelector('.ds-chart__axis')!.getAttribute('x1'));
+      const ticks = [...container.querySelectorAll('.ds-chart__tick')].map((t) => t.textContent);
+      unmount();
+      return { x, ticks };
+    };
+    expect(left().x).toBe(48);
+    await setLanguage('hi');
+    expect(left().ticks).toContain('₹20\u00a0हज़ार');
+    expect(left().x).toBeGreaterThan(60);
   });
 
   it('shows the tooltip on hover and hides it on leave', () => {
@@ -242,6 +258,14 @@ describe('HBarChart', () => {
     expect([...container.querySelectorAll('.ds-chart__value')].map((v) => v.textContent)).toEqual(['₹1,24,500', '₹82,500', '₹61,200']);
   });
 
+  it('keeps the names clear of the axis line when they sit above the bars (phones)', () => {
+    size.width = 328;
+    const { container } = render(<HBarChart data={TYPES} valueLabel="Collection" />);
+    const axis = Number(container.querySelector('.ds-chart__axis')!.getAttribute('x1'));
+    const names = [...container.querySelectorAll('.ds-chart__label')].map((n) => Number(n.getAttribute('x')));
+    expect(names.every((x) => x - axis >= 8)).toBe(true);
+  });
+
   it('a tiny non-zero value draws a bar at least 2px wide; 0 draws none', () => {
     const { container } = render(
       <HBarChart
@@ -301,7 +325,7 @@ describe('HBarChart', () => {
     const narrow = render(<HBarChart data={TYPES} valueLabel="Collection" />);
     const nl = narrow.container.querySelector('.ds-chart__label')!;
     const nb = narrow.container.querySelector('.ds-chart__bar')!;
-    expect(Number(nb.getAttribute('data-x'))).toBe(Number(nl.getAttribute('x')));
+    expect(Number(nl.getAttribute('x'))).toBe(Number(nb.getAttribute('data-x')) + 8);
     expect(Number(nl.getAttribute('y'))).toBeLessThan(Number(nb.getAttribute('data-y')));
   });
 

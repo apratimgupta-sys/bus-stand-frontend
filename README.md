@@ -47,6 +47,12 @@ The Blueprint also sets the Content-Security-Policy and cache headers, and rewri
 
 **Keep two values equal.** The `connect-src` in the Content-Security-Policy header of `render.yaml` must match `VITE_API_BASE_URL`. They are two copies of the same address, and both change together: if only the variable changes, the browser blocks every API request.
 
+## Hindi and English
+
+The whole app switches between Hindi and English with the हिंदी | English switch on the sign-in page, the "Who is on duty?" page and Settings. It works offline, and each phone or computer remembers its own choice, also after sign-out. `VITE_DEFAULT_LANGUAGE` (below) only sets what a device shows before anyone chooses; the RSCCL build (`deploy/rsccl/build-web.sh`) sets `hi`.
+
+The end-to-end walk through every screen (`e2e/languageWidths.spec.ts`) also saves screenshots when `HINDI_SHOTS` names a folder.
+
 ## Vehicle Pass
 
 The app has two modules, switched at the top of the home screen: **Ticket Entries** (bus, tickets, amount) and **Vehicle Pass** (a fee for every vehicle that passes). The vehicle list is separate from the bus list.
@@ -91,6 +97,25 @@ Shorter ranges are quicker: Today 17 ms, 7 days 21 ms, 30 days 64 ms, 182 days 2
 | `VITE_API_BASE_URL` | Build (Vite) | Base URL of the backend API. Baked into the bundle at build time. The client appends `/api/...`, so a same-site path works too. | `http://localhost:8080` in dev, `https://bus-stand-backend.onrender.com` on Render, `/bus-mis` on RSCCL |
 | `VITE_BASE_PATH` | Build (Vite) | Where the app is served. Sets the asset URLs, the router's base, the service worker's fallback page, scope and API exclusion, and the manifest's `id`, `start_url` and `scope`. A build is only correct at its own path. | unset (`/`) on Render, `/bus-mis/` on RSCCL |
 | `VITE_TICKET_ENTRIES` | Build (Vite) | `true` shows the Ticket Entries module (counter list and forms, Daily record module switch, Buses tab, tickets line in the shift summary). Unset or anything else: only Vehicle Pass is shown, and the counter starts on `/pass`. Ticket code, local data and sync are unchanged either way. Keep it equal to the backend's `Features__TicketEntries`, which decides whether tickets count in the expected cash. | unset (off) |
+| `VITE_DEFAULT_LANGUAGE` | Build (Vite) | Language of a device that has not chosen one: `hi` or `en`. A choice made on a device is kept in its `localStorage` (`busstand.language`) and wins over this. Unset or any other value: `en`. `deploy/rsccl/build-web.sh` sets `hi` unless the environment says otherwise. | unset (`en`) on Render, `hi` on RSCCL |
+
+## Hindi word check
+
+A Hindi speaker checks the Hindi text from a sheet with each English text beside its Hindi:
+
+```sh
+npm run language:export                        # writes ./language-sheet.csv
+npm run language:import -- language-sheet.csv  # reads the Correction column back into src/i18n/hi.json
+```
+
+- **Save the sheet as "CSV UTF-8"** (Excel: Save As, then "CSV UTF-8 (Comma delimited)"). Plain "CSV" saves Hindi as question marks, and the import refuses that. Semicolon- or tab-separated files are read too.
+- Fill only the Correction column. Rows can be removed or reordered: only the rows present are read. Blank rows are skipped.
+- To check a text that starts with `=`, `+`, `-` or `@`, type an apostrophe first, or format the column as Text. A spreadsheet error such as `#NAME?` is refused.
+- The export refuses to overwrite a sheet that has a correction in it. Export to another file name, or add `--force` to overwrite it.
+- The import is all or nothing. It refuses the whole sheet, and lists every problem, when a key is unknown, a key appears twice with different corrections, the placeholders differ from English, a correction has `<` or `>`, a line break, a tab, `$t(` or unbalanced braces, or a heading is missing. A damaged sheet (not UTF-8, or Hindi turned into question marks) is refused even with `--force`. A Hindi cell that no longer matches `hi.json` is refused unless you add `--force`.
+- An import with no corrections changes nothing. Corrections are cleaned on import: text is set to NFC, no-break spaces become normal spaces, and zero-width spaces and byte order marks are removed (zero-width joiners and non-joiners stay).
+
+The sheet file is git-ignored.
 
 ## Design system
 

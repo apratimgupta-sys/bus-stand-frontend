@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '@/i18n/en.json';
+import { setLanguage } from '@/i18n/language';
 import { pathOf } from '../helpers/counterEnv';
 import { doubleClick } from '../helpers/doubleClick';
 import { IDS, newAdminServer, renderAdmin, setOnline, setViewport, TODAY, useAdminClock } from '../helpers/adminEnv';
@@ -214,7 +215,7 @@ describe('admin daily record', () => {
   it('signs out through the auth repo and goes to sign-in', async () => {
     const { router, auth } = renderAdmin(`/admin?date=${TODAY}`);
     await dayLoaded();
-    click(button(a.signOut));
+    click(button(en.duty.signOut));
     await waitFor(() => expect(pathOf(router)).toBe('/login'));
     expect(auth.logout).toHaveBeenCalledTimes(1);
   });
@@ -223,7 +224,7 @@ describe('admin daily record', () => {
     const { db, auth } = renderAdmin(`/admin?date=${TODAY}`);
     await dayLoaded();
     await db.outbox.add({ id: 'op-1', kind: 'entryCreate', payloadJson: '{}', createdAt: NOW_ISO, attempts: 0, lastError: null, seq: 1 });
-    click(button(a.signOut));
+    click(button(en.duty.signOut));
     const dialog = await screen.findByRole('dialog');
     expect(auth.logout).not.toHaveBeenCalled();
     click(within(dialog).getByRole('button', { name: en.duty.signOut }));
@@ -396,7 +397,7 @@ describe('admin correct entry', () => {
     expect(await screen.findByText(a.entry.notFound)).toBeInTheDocument();
     server.state.failNext.set(`POST /api/admin/entries/${IDS.e1}/void`, { status: 500, code: 'X' });
     click(button(a.entry.voidEntry));
-    expect(await screen.findByText(a.saveFailed)).toBeInTheDocument();
+    expect(await screen.findByText(a.voidFailed)).toBeInTheDocument();
   });
 
   it('history renders old to new values, newest first, with who and when', async () => {
@@ -622,11 +623,14 @@ describe('admin manage', () => {
     const bus = within(await screen.findByTestId('rejected-1'));
     expect(bus.getByText(a.rejected.titleBusCreate)).toBeInTheDocument();
     expect(bus.getByText('JH 99 BAD')).toBeInTheDocument();
-    expect(bus.getByText('VALIDATION')).toBeInTheDocument();
+    expect(bus.getByText('Could not be saved')).toHaveClass('ds-flag');
+    // The server's code stays, small, on the detail line for support.
+    expect(bus.getByText('VALIDATION')).toHaveClass('ds-field__hint');
     expect(bus.getByText('3 Dec, 14:00 · device …a1b2')).toBeInTheDocument();
     const entry = within(screen.getByTestId('rejected-2'));
     expect(entry.getByText(a.rejected.titleEntryUpdate)).toBeInTheDocument();
-    expect(entry.getByText('DAY_LOCKED')).toBeInTheDocument();
+    expect(entry.getByText('Day closed')).toHaveClass('ds-flag');
+    expect(entry.getByText('DAY_LOCKED')).toHaveClass('ds-field__hint');
     expect(entry.getByText('40 tickets · ₹ 12,000.00')).toBeInTheDocument();
     expect(calls('GET', '/api/admin/rejected-items')[0]?.query.toString()).toBe(''); // everything the server keeps
   });
@@ -652,6 +656,23 @@ describe('admin manage', () => {
     expect(voided.queryByText(a.rejected.passNotCounted)).toBeNull();
   });
 
+  it('Rejected tab words every code the server can send, in both languages, and any other as not accepted', async () => {
+    const codes = ['VALIDATION', 'NOT_FOUND', 'DAY_LOCKED', 'SOMETHING_NEW'];
+    server.state.rejected.push(
+      ...codes.map((code, i) => ({ id: i + 1, itemId: `p${i}`, kind: 'pass', op: 'void', code, deviceId: 'dev-a1b2', payload: {}, at: '2026-12-03T08:30:00Z' })),
+    );
+    const english = renderAdmin('/admin/manage/rejected');
+    await screen.findByTestId('rejected-1');
+    const words = () => codes.map((_, i) => screen.getByTestId(`rejected-${i + 1}`).querySelector('.ds-flag')!.textContent);
+    expect(words()).toEqual(['Could not be saved', 'Not on server', 'Day closed', 'Not accepted']);
+    english.unmount();
+    await setLanguage('hi');
+    renderAdmin('/admin/manage/rejected');
+    await screen.findByTestId('rejected-1');
+    expect(words()).toEqual(['सेव नहीं हो सका', 'सर्वर पर नहीं मिला', 'दिन बीत चुका', 'स्वीकार नहीं हुआ']);
+    expect(screen.getByText('SOMETHING_NEW')).toBeInTheDocument();
+  });
+
   it('Rejected tab says so when there are none', async () => {
     renderAdmin('/admin/manage/rejected');
     expect(await screen.findByText(a.rejected.empty)).toBeInTheDocument();
@@ -663,7 +684,7 @@ describe('admin manage', () => {
     expect(screen.getByText('Interstate · Active')).toBeInTheDocument();
     expect(screen.getByText('Intrastate · Deactivated')).toBeInTheDocument();
     click(screen.getByLabelText(`${a.manage.edit} JH01AB1234`));
-    type(screen.getByLabelText(a.manage.regLabel), 'JH01AB9999');
+    type(screen.getByLabelText(a.manage.busRegLabel), 'JH01AB9999');
     click(button(a.manage.saveChanges));
     await waitFor(() => expect(screen.getByText('JH01AB9999')).toBeInTheDocument());
     const puts = calls('PUT', `/api/admin/buses/${IDS.busInter}`);
@@ -681,7 +702,7 @@ describe('admin manage', () => {
     const dialog = await screen.findByRole('dialog', { name: `Edit bus · JH01AB1234` });
     expect(dialog).toHaveClass('ds-dialog--form', 'ds-sheet');
     expect(dialog).not.toHaveClass('ds-dialog--wide');
-    expect(document.activeElement).toBe(within(dialog).getByLabelText(a.manage.regLabel));
+    expect(document.activeElement).toBe(within(dialog).getByLabelText(a.manage.busRegLabel));
     expect(screen.getByText('JH05C7781')).toBeInTheDocument(); // the list is still there, in full
     expect(within(dialog).getByRole('button', { name: en.dialog.close })).toHaveClass('ds-iconbtn');
     expect(within(dialog.querySelector('.ds-dialog__actions') as HTMLElement).getAllByRole('button').map((b) => b.textContent)).toEqual([a.manage.cancel, a.manage.saveChanges]);
@@ -711,10 +732,10 @@ describe('admin manage', () => {
     server.state.failNext.set(`PUT /api/admin/buses/${IDS.busInter}`, { status: 409, code: 'CONFLICT' });
     renderAdmin('/admin/manage/buses');
     click(await screen.findByLabelText(`${a.manage.edit} JH01AB1234`));
-    type(screen.getByLabelText(a.manage.regLabel), 'JH05C7781');
+    type(screen.getByLabelText(a.manage.busRegLabel), 'JH05C7781');
     click(button(a.manage.saveChanges));
     expect(await screen.findByText('That registration is already used by another bus.')).toBeInTheDocument();
-    expect(screen.getByLabelText(a.manage.regLabel)).toBeInTheDocument(); // editor stays open
+    expect(screen.getByLabelText(a.manage.busRegLabel)).toBeInTheDocument(); // editor stays open
   });
 
   it('Names tab renames, deactivates and restores', async () => {
@@ -790,7 +811,7 @@ describe('admin manage', () => {
   it('Buses, Names and Password forms show the offline notice and Retry repeats the change', async () => {
     const { router } = renderAdmin('/admin/manage/buses');
     click(await screen.findByLabelText(`${a.manage.edit} JH01AB1234`));
-    type(screen.getByLabelText(a.manage.regLabel), 'JH01AB7777');
+    type(screen.getByLabelText(a.manage.busRegLabel), 'JH01AB7777');
     server.state.offline = true;
     click(button(a.manage.saveChanges));
     await screen.findByText(a.needsInternet);
@@ -827,7 +848,7 @@ describe('admin manage', () => {
   it('every save is disabled while the browser is offline', async () => {
     renderAdmin('/admin/manage/buses');
     click(await screen.findByLabelText(`${a.manage.edit} JH01AB1234`));
-    type(screen.getByLabelText(a.manage.regLabel), 'JH01AB7777');
+    type(screen.getByLabelText(a.manage.busRegLabel), 'JH01AB7777');
     act(() => setOnline(false));
     expect(screen.getByText(a.needsInternet)).toBeInTheDocument();
     expect(button(a.manage.saveChanges)).toBeDisabled();

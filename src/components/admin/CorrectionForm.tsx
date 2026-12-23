@@ -32,7 +32,7 @@ export function CorrectionForm({ entry, actions }: { entry: AdminEntry; actions:
   const [amount, setAmount] = useState(paiseToInput(entry.amountPaise));
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<AdminFailure | null>(null);
+  const [failure, setFailure] = useState<{ kind: 'save' | 'void'; why: AdminFailure } | null>(null);
   const gate = useWriteGate();
   const inFlight = useRef(false); // set synchronously: a second click before re-render must not send twice
   const alive = useRef(true);
@@ -89,7 +89,7 @@ export function CorrectionForm({ entry, actions }: { entry: AdminEntry; actions:
       } else if (result.failure === 'starting') {
         gate.setStarting(true);
       } else {
-        setFailure(result.failure);
+        setFailure({ kind, why: result.failure });
         if (result.failure === 'conflict') actions.onConflict?.();
       }
     } finally {
@@ -99,14 +99,14 @@ export function CorrectionForm({ entry, actions }: { entry: AdminEntry; actions:
   }
 
   const message =
-    failure === 'notFound'
+    failure?.why === 'notFound'
       ? t('admin.entry.notFound')
-      : failure === 'conflict'
+      : failure?.why === 'conflict'
         ? t('admin.entry.conflict')
-        : failure === 'validation'
+        : failure?.why === 'validation'
           ? t('admin.entry.rejected')
-          : failure === 'other'
-            ? t('admin.saveFailed')
+          : failure?.why === 'other'
+            ? t(failure.kind === 'void' ? 'admin.voidFailed' : 'admin.saveFailed')
             : null;
 
   return (

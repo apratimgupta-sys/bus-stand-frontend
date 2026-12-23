@@ -37,9 +37,11 @@ function Card({ item }: { item: RejectedItem }) {
     <li className="ds-card ds-card--pad ds-stack ds-stack--sm" data-testid={`rejected-${item.id}`}>
       <div className="ds-section__head">
         <span className="ds-section__title">{t(`admin.rejected.title${cap(item.kind)}${cap(item.op)}`, { defaultValue: t('admin.rejected.titleOther') })}</span>
-        <span className="ds-flag ds-flag--danger">{item.code}</span>
+        <span className="ds-flag ds-flag--danger">{t(`admin.rejected.code.${item.code}`, { defaultValue: t('admin.rejected.codeOther') })}</span>
       </div>
-      <span>{detailLine(item)}</span>
+      <span>
+        <span>{detailLine(item)}</span> <span className="ds-field__hint">{item.code}</span>
+      </span>
       {item.kind === 'pass' && item.op === 'create' && <span className="ds-field__hint">{t('admin.rejected.passNotCounted')}</span>}
       <span className="ds-field__hint">{t('admin.rejected.deviceLine', { when: dayMonthTime(new Date(item.at)), device: item.deviceId.slice(-4) })}</span>
     </li>

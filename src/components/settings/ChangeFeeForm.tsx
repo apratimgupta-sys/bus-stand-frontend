@@ -9,6 +9,7 @@ import { TypeRadios } from '@/components/TypeRadios';
 import { amountError } from '@/core/entryInput';
 import { MAX_REASON } from '@/core/limits';
 import { formatPaise } from '@/core/money';
+import { vehicleTypeLabel } from '@/i18n/vehicleType';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -68,8 +69,8 @@ export function ChangeFeeForm({
           submit();
         }}
       >
-        <TypeRadios legend={t('settings.typeLabel')} options={types.map((ty) => ({ id: ty.id, name: ty.name }))} value={typeId} onChange={setTypeId} />
-        <div className="ds-fields-2">
+        <TypeRadios legend={t('settings.typeLabel')} options={types.map((ty) => ({ id: ty.id, name: vehicleTypeLabel(ty.name) }))} value={typeId} onChange={setTypeId} />
+        <div className="ds-fields-2 ds-fields-2--stack">
           <div className="ds-field">
             <label htmlFor={ids.fee} className="ds-label">
               {t('settings.feeLabel')}
@@ -85,6 +86,16 @@ export function ChangeFeeForm({
               aria-invalid={feeProblem ? true : undefined}
               aria-describedby={feeProblem ? ids.feeErr : feePaise !== null ? ids.preview : undefined}
             />
+            {feePaise !== null && !feeProblem && (
+              <p id={ids.preview} className="ds-field__hint app-preview" data-testid="fee-preview">
+                {t('entry.amountPreview', { amount: formatPaise(feePaise) })}
+              </p>
+            )}
+            {feeProblem && (
+              <p id={ids.feeErr} className="ds-field__error" role="alert">
+                {feeProblem}
+              </p>
+            )}
           </div>
           <div className="ds-field">
             <label htmlFor={ids.from} className="ds-label">
@@ -100,23 +111,13 @@ export function ChangeFeeForm({
               aria-invalid={dateProblem ? true : undefined}
               aria-describedby={dateProblem ? ids.fromErr : undefined}
             />
+            {dateProblem && (
+              <p id={ids.fromErr} className="ds-field__error" role="alert">
+                {dateProblem}
+              </p>
+            )}
           </div>
         </div>
-        {feePaise !== null && !feeProblem && (
-          <p id={ids.preview} className="ds-field__hint app-preview" data-testid="fee-preview">
-            {t('entry.amountPreview', { amount: formatPaise(feePaise) })}
-          </p>
-        )}
-        {feeProblem && (
-          <p id={ids.feeErr} className="ds-field__error" role="alert">
-            {feeProblem}
-          </p>
-        )}
-        {dateProblem && (
-          <p id={ids.fromErr} className="ds-field__error" role="alert">
-            {dateProblem}
-          </p>
-        )}
         <div className="ds-field">
           <label htmlFor={ids.reason} className="ds-label">
             {t('settings.reasonLabel')}

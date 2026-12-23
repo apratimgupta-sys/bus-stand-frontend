@@ -62,7 +62,7 @@ function BusEditor({ bus, onSaved, onCancel }: { bus: AdminBus; onSaved: (b: Adm
       >
         <div className="ds-field">
           <label htmlFor={id} className="ds-label">
-            {t('admin.manage.regLabel')}
+            {t('admin.manage.busRegLabel')}
           </label>
           <input
             id={id}
@@ -140,7 +140,7 @@ export function BusesTab() {
                       type="button"
                       className="ds-btn ds-btn--secondary ds-btn--sm"
                       aria-haspopup="dialog"
-                      aria-label={`${t('admin.manage.edit')} ${b.regNo}`}
+                      aria-label={t('admin.manage.editLabel', { reg: b.regNo })}
                       onClick={() => setEditing(b.id)}
                     >
                       {t('admin.manage.edit')}

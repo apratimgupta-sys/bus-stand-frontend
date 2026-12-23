@@ -2,6 +2,7 @@ import { t } from 'i18next';
 import { useCallback } from 'react';
 import { dayMonthTime } from '@/core/display';
 import { formatPaise } from '@/core/money';
+import { vehicleTypeLabel } from '@/i18n/vehicleType';
 import type { AuditRow } from '@/repos/adminRepo';
 import { useAdminLoad, useAdminRepo } from '@/state/useAdmin';
 import { LoadGate } from './LoadGate';
@@ -23,7 +24,8 @@ const FIELDS = {
 const MONEY = new Set(['amountPaise', 'feePaise']);
 
 function show(field: string, v: unknown): string {
-  return MONEY.has(field) && typeof v === 'number' ? formatPaise(v) : String(v);
+  if (MONEY.has(field) && typeof v === 'number') return formatPaise(v);
+  return field === 'vehicleTypeNameSnapshot' ? vehicleTypeLabel(String(v)) : String(v);
 }
 
 /** "Tickets: 45 → 40", or "Tickets: 42" when there was no earlier value (a creation). */

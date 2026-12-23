@@ -5,11 +5,13 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ApiError, NetworkError } from '@/api/apiClient';
-import { createAuthRepo } from '@/api/authRepo';
+import { createAuthRepo, type AuthOptions } from '@/api/authRepo';
+import { REFRESH_LOCK_NAME } from '@/api/refreshLock';
 import { useSessionStore } from '@/state/session';
 import { openDb } from '@/db/client';
 import { DUTY_OFFICER_KEY } from '@/db/kvKeys';
 import { newId } from '@/core/ids';
+import { queueLockManager, setNavigatorLocks } from '../helpers/fakeSyncServer';
 import { openTestDb } from '../helpers/testDb';
 
 const BASE = 'http://api.test';
@@ -585,17 +587,17 @@ describe('the page and the service worker (or a second tab) on one database', ()
    * pair 3 as Admin. /api/data accepts access tokens 2, 3, 4 and 5. Each refresh waits to be released and then gets the
    * next answer given; `refreshed` lists the refresh tokens sent.
    */
-  async function setup() {
+  async function setup(options: AuthOptions = {}) {
     let logins = 0;
     server.use(http.post(`${BASE}/api/auth/login`, () => HttpResponse.json(logins++ === 0 ? pair(1) : pair(3, 'Admin'))));
-    const page = createAuthRepo(db);
+    const page = createAuthRepo(db, options);
     await page.login('counter', 'right');
     const rows = [outboxRow(1), outboxRow(2)];
     await db.outbox.bulkAdd(rows);
 
     const workerDb = openDb(db.name);
     onTestFinished(() => workerDb.close());
-    const worker = createAuthRepo(workerDb);
+    const worker = createAuthRepo(workerDb, options);
 
     const refreshed: string[] = [];
     const revoked: string[] = [];
@@ -726,6 +728,135 @@ describe('the page and the service worker (or a second tab) on one database', ()
     expect(await front).toMatchObject({ status: 401 });
     expect(useSessionStore.getState().state).toBe('expired');
     await t.outboxUntouched();
+  });
+
+  describe('with Web Locks', () => {
+    /** Both ask at once; resolves when the first refresh has been sent and the other waits for the lock. */
+    async function both(options: AuthOptions = {}) {
+      const locks = queueLockManager();
+      onTestFinished(setNavigatorLocks(locks));
+      const t = await setup(options);
+      const front = t.call(t.page);
+      await vi.waitFor(() => expect(t.held).toHaveLength(1));
+      const sync = t.call(t.worker);
+      await vi.waitFor(() => expect(locks.requested).toEqual([REFRESH_LOCK_NAME, REFRESH_LOCK_NAME]));
+      return { ...t, locks, front, sync };
+    }
+
+    it('two refreshes at once go one after the other, the second with the renewed token, and both sides stay signed in', async () => {
+      const t = await both();
+      expect(t.refreshed).toEqual(['refresh-1']); // the second has sent nothing yet
+      await t.answer(0, ok(2));
+      expect(await t.front).toEqual({ ok: true });
+      await t.answer(1, ok(4));
+      expect(await t.sync).toEqual({ ok: true });
+
+      expect(t.refreshed).toEqual(['refresh-1', 'refresh-2']);
+      expect(await t.token()).toBe('refresh-4');
+      expect(JSON.stringify(await kvDump())).not.toContain('access-');
+      expect(t.revoked).toEqual([]);
+      expect(useSessionStore.getState().state).toBe('officer');
+      expect(await restart()).toBe('officer');
+      expect(t.locks.isHeld(REFRESH_LOCK_NAME)).toBe(false);
+      await t.outboxUntouched();
+    });
+
+    it('another tab signing out while this one waits for the lock leaves this one without an access token', async () => {
+      const t = await both();
+      const sent: (string | null)[] = [];
+      server.use(
+        http.get(`${BASE}/api/data`, ({ request }) => {
+          sent.push(request.headers.get('authorization'));
+          return HttpResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
+        }),
+      );
+      await createAuthRepo(db).logout(); // a third tab
+      await t.answer(0, ok(2));
+      expect(await t.sync).toMatchObject({ status: 401 });
+      await t.front;
+
+      expect(t.refreshed).toEqual(['refresh-1']); // the waiting one found no token to send
+      await t.call(t.worker);
+      expect(sent.at(-1)).toBeNull();
+      expect(sent).not.toContain('Bearer access-2');
+      expect(await kvKeys()).toEqual(ENDED);
+      await vi.waitFor(() => expect(t.revoked).toContain('refresh-2'));
+      expect(await restart()).toBe('signedOut');
+      await t.outboxUntouched();
+    });
+
+    it('the lock is released when a refresh fails, and the next one asks for itself', async () => {
+      const t = await both();
+      await t.answer(0, HttpResponse.json({ code: 'INTERNAL' }, { status: 500 }));
+      expect(await t.front).toMatchObject({ status: 500 });
+      await t.answer(1, ok(2));
+      expect(await t.sync).toEqual({ ok: true });
+      expect(t.refreshed).toEqual(['refresh-1', 'refresh-1']);
+      expect(useSessionStore.getState().state).toBe('officer');
+    });
+
+    it('a holder that never answers holds the other up only for the longest wait', async () => {
+      const t = await both({ lockWaitMs: 60 });
+      expect(t.refreshed).toHaveLength(1); // still waiting
+      await t.answer(1, ok(2));
+      expect(await t.sync).toEqual({ ok: true });
+      expect(await t.token()).toBe('refresh-2');
+      expect(t.locks.isHeld(REFRESH_LOCK_NAME)).toBe(true); // the first still hangs
+      await t.outboxUntouched();
+
+      await t.answer(0, refused()); // and a refusal at last does not end the renewed session
+      await t.answer(2, ok(4));
+      expect(await t.front).toEqual({ ok: true });
+      expect(useSessionStore.getState().state).toBe('officer');
+    });
+
+    it('a refresh whose request hangs times out and lets go of the lock', async () => {
+      const t = await both({ timeoutMs: 80 });
+      expect(await t.front).toBeInstanceOf(NetworkError);
+      await vi.waitFor(() => expect(t.refreshed).toHaveLength(3)); // two tries, then the other side's
+      await t.answer(2, ok(2));
+      expect(await t.sync).toEqual({ ok: true });
+      expect(useSessionStore.getState().state).toBe('officer');
+    });
+
+    it('sign-out does not wait for the lock, and holds when both refreshes go on afterwards', async () => {
+      const t = await both();
+      await expect(t.page.logout()).resolves.toEqual({ pending: 2 });
+      expect(t.locks.isHeld(REFRESH_LOCK_NAME)).toBe(true); // it did not need the lock
+      expect(await kvKeys()).toEqual(ENDED);
+
+      await t.answer(0, ok(2));
+      expect(await t.front).toMatchObject({ status: 401 });
+      expect(await t.sync).toMatchObject({ status: 401 });
+      expect(await kvKeys()).toEqual(ENDED);
+      expect(t.refreshed).toEqual(['refresh-1']);
+      await vi.waitFor(() => expect(t.revoked).toContain('refresh-2'));
+      expect(useSessionStore.getState().state).toBe('signedOut');
+      expect(await restart()).toBe('signedOut');
+      await t.outboxUntouched();
+    });
+
+    it('a lock manager that refuses is as good as none', async () => {
+      onTestFinished(setNavigatorLocks({ request: () => Promise.reject(new DOMException('no', 'SecurityError')) }));
+      const t = await setup();
+      const front = t.call(t.page);
+      await t.answer(0, ok(2));
+      expect(await front).toEqual({ ok: true });
+      expect(t.refreshed).toEqual(['refresh-1']);
+    });
+  });
+
+  it('without Web Locks both refresh at once, as before', async () => {
+    onTestFinished(setNavigatorLocks(undefined));
+    const t = await setup();
+    const front = t.call(t.page);
+    const sync = t.call(t.worker);
+    await vi.waitFor(() => expect(t.refreshed).toEqual(['refresh-1', 'refresh-1']));
+    await t.answer(0, ok(2));
+    await t.answer(1, ok(4));
+    expect(await front).toEqual({ ok: true });
+    expect(await sync).toEqual({ ok: true });
+    expect(useSessionStore.getState().state).toBe('officer');
   });
 });
 

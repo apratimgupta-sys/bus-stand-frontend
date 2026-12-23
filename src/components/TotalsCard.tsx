@@ -11,7 +11,7 @@ export function TotalsCard({ view }: { view: Pick<DayView, 'entryCount' | 'ticke
     { id: 'collected', label: t('counter.collectedLabel'), value: formatPaise(view.amountPaise), money: true },
   ];
   return (
-    <div className="ds-card ds-card--pad ds-stats app-totals">
+    <div className="ds-card ds-card--pad ds-stats app-totals app-totals--money">
       {stats.map((s) => (
         <div key={s.id} className="ds-stat" data-testid={`total-${s.id}`}>
           <span className="ds-stat__label">{s.label}</span>

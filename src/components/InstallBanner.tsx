@@ -39,17 +39,19 @@ export function InstallBanner() {
   };
 
   return (
-    <div className="ds-banner ds-banner--info" role="status">
+    <div className="ds-banner ds-banner--info ds-banner--actions" role="status">
       <Icon name="bus" />
       <p className="app-banner-text">{platform === 'ios' ? t('install.ios') : t('install.text')}</p>
-      {platform === 'chromium' && (
-        <button type="button" className="ds-btn ds-btn--primary ds-btn--sm" onClick={() => void promptInstall()}>
-          {t('install.action')}
+      <div className="ds-banner__actions">
+        {platform === 'chromium' && (
+          <button type="button" className="ds-btn ds-btn--primary ds-btn--sm" onClick={() => void promptInstall()}>
+            {t('install.action')}
+          </button>
+        )}
+        <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={notNow}>
+          {t('install.later')}
         </button>
-      )}
-      <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={notNow}>
-        {t('install.later')}
-      </button>
+      </div>
     </div>
   );
 }
