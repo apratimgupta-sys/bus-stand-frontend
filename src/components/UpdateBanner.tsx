@@ -21,8 +21,8 @@ export function UpdateBanner({ pathname = '' }: { pathname?: string }) {
   const updateSW = useUpdateStore((s) => s.updateSW);
   if (!needRefresh || isFormRoute(pathname)) return null;
   return (
-    <div className="ds-banner ds-banner--info" role="status">
-      <span>{t('update.ready')}</span>
+    <div className="ds-banner ds-banner--info app-notice" role="status">
+      <span className="app-grow">{t('update.ready')}</span>
       <button type="button" className="ds-btn ds-btn--primary ds-btn--sm" onClick={() => void updateSW?.()}>
         {t('update.action')}
       </button>

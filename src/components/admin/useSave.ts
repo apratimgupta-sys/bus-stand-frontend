@@ -7,6 +7,8 @@ export interface FailureWords {
   conflict?: string;
   validation?: string;
   notFound?: string;
+  /** Any other failure (default: "Could not save"). A void says that the void failed. */
+  other?: string;
   /** Called for a failure that is not offline or a sleeping server (after the message is set). */
   onFailure?: (failure: AdminFailure) => void;
 }
@@ -46,7 +48,7 @@ export function useSave() {
         if (r.failure === 'offline') return gate.setNetFail(true);
         if (r.failure === 'starting') return gate.setStarting(true);
         const text =
-          r.failure === 'conflict' ? words.conflict : r.failure === 'validation' ? words.validation : r.failure === 'notFound' ? words.notFound : undefined;
+          r.failure === 'conflict' ? words.conflict : r.failure === 'validation' ? words.validation : r.failure === 'notFound' ? words.notFound : words.other;
         setError(text ?? t('admin.saveFailed'));
         words.onFailure?.(r.failure);
       })

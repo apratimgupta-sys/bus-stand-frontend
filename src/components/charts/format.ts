@@ -70,9 +70,37 @@ export function pct(curr: number, prev: number): { text: string; dir: Direction 
   return change > 0 ? { text: `+${rounded}%`, dir: 'up' } : { text: `${MINUS}${rounded}%`, dir: 'down' };
 }
 
-/** Cuts a label to at most `max` characters, ending in an ellipsis when it was cut. */
+/** A letter with its signs; joined consonants stay whole (क्टू, म्पो). */
+const LETTER = /(?:\P{M}\p{M}*?\u094d\u200d?)*\P{M}\p{M}*|\p{M}+/gu;
+
+export const isDevanagari = (text: string): boolean => /\p{Script=Devanagari}/u.test(text);
+
+/**
+ * A text as whole letters: in Devanagari a vowel sign belongs to its consonant. Devanagari never goes to
+ * Intl.Segmenter, which splits joined consonants (ट् | रै) in browsers from before Unicode 15.1.
+ */
+export function letters(text: string): string[] {
+  // Missing in older browsers, whatever the TypeScript library says.
+  const Segmenter = (Intl as { Segmenter?: typeof Intl.Segmenter }).Segmenter;
+  return Segmenter && !isDevanagari(text) ? Array.from(new Segmenter().segment(text), (s) => s.segment) : (text.match(LETTER) ?? []);
+}
+
+/** A Devanagari letter with its signs is about this much wider than an average Latin character. */
+const DEVANAGARI_WIDTH = 1.5;
+
+/** The estimated width of a label in px; `latinChar` is the average px per Latin character at its size. */
+export function labelWidth(label: string, latinChar: number): number {
+  return letters(label).reduce((px, l) => px + (isDevanagari(l) ? latinChar * DEVANAGARI_WIDTH : latinChar), 0);
+}
+
+/** How many of a label's letters fit in `px`, by its own average letter. */
+export function fitChars(label: string, px: number, latinChar: number): number {
+  return Math.floor((px * letters(label).length) / Math.max(1, labelWidth(label, latinChar)));
+}
+
+/** Cuts a label to at most `max` letters, ending in an ellipsis when it was cut. */
 export function truncate(label: string, max: number): string {
-  const chars = [...label];
-  if (chars.length <= max) return label;
-  return `${chars.slice(0, Math.max(1, max - 1)).join('')}…`;
+  const all = letters(label);
+  if (all.length <= max) return label;
+  return `${all.slice(0, Math.max(1, max - 1)).join('')}…`;
 }

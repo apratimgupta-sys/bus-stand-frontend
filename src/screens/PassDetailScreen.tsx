@@ -9,6 +9,7 @@ import { dayMonthYear, istTime } from '@/core/display';
 import { DayLockedError } from '@/core/errors';
 import { formatPaise } from '@/core/money';
 import type { Pass, SyncState } from '@/db/schema';
+import { vehicleTypeLabel } from '@/i18n/vehicleType';
 import { createPassRepo } from '@/repos/passRepo';
 import { useDutyOfficer } from '@/state/useDutyOfficer';
 import { usePassRecord } from '@/state/usePassRecord';
@@ -27,16 +28,16 @@ function PassCard({ pass }: { pass: Pass }) {
     <>
       <div className="ds-card ds-card--detail">
         <div className="app-header-row">
-          <span className={struck ? `app-reg ${struck}` : 'app-reg'}>{pass.regNoSnapshot ?? pass.vehicleTypeNameSnapshot}</span>
+          <span className={struck ? `app-reg ${struck}` : 'app-reg'}>{pass.regNoSnapshot ?? vehicleTypeLabel(pass.vehicleTypeNameSnapshot)}</span>
           <span className="app-chips">
             {pass.feeDiffers && <span className="ds-flag ds-flag--warn">{t('pass.feeDiffers')}</span>}
             {pass.isVoided && <span className="ds-flag ds-flag--neutral">{t('pass.voidedChip')}</span>}
           </span>
         </div>
-        <div className="ds-fields-2">
+        <div className="ds-fields-2 ds-fields-2--stack">
           <div className="ds-stat" data-testid="pass-detail-type">
             <span className="ds-stat__label">{t('pass.typeLabel')}</span>
-            <span className={struck ? `ds-stat__value ${struck}` : 'ds-stat__value'}>{pass.vehicleTypeNameSnapshot}</span>
+            <span className={struck ? `ds-stat__value ${struck}` : 'ds-stat__value'}>{vehicleTypeLabel(pass.vehicleTypeNameSnapshot)}</span>
           </div>
           <div className="ds-stat" data-testid="pass-detail-fee">
             <span className="ds-stat__label">{t('pass.feeLabel')}</span>
@@ -155,8 +156,8 @@ export default function PassDetailScreen() {
           title={t('pass.voidTitle')}
           body={
             pass.regNoSnapshot === null
-              ? t('pass.voidBodyNoReg', { type: pass.vehicleTypeNameSnapshot, fee: formatPaise(pass.feePaise) })
-              : t('pass.voidBody', { reg: pass.regNoSnapshot, type: pass.vehicleTypeNameSnapshot, fee: formatPaise(pass.feePaise) })
+              ? t('pass.voidBodyNoReg', { type: vehicleTypeLabel(pass.vehicleTypeNameSnapshot), fee: formatPaise(pass.feePaise) })
+              : t('pass.voidBody', { reg: pass.regNoSnapshot, type: vehicleTypeLabel(pass.vehicleTypeNameSnapshot), fee: formatPaise(pass.feePaise) })
           }
           confirmLabel={t('pass.void')}
           failed={failed}

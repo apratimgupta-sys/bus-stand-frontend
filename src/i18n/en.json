@@ -1,4 +1,9 @@
 {
+  "language": {
+    "label": "भाषा / Language",
+    "hindi": "हिंदी",
+    "english": "English"
+  },
   "install": {
     "text": "Install Bus Stand MIS on this device for quick access and offline use.",
     "ios": "To install: tap Share, then Add to Home Screen.",
@@ -12,7 +17,7 @@
   "login": {
     "org": "Ranchi Municipal Corporation",
     "title": "Bus Stand MIS",
-    "subtitle": "Record buses, tickets and collection for the day.",
+    "subtitle": "Record vehicles and collection for the day.",
     "username": "Username",
     "password": "Password",
     "signIn": "Sign in",
@@ -48,7 +53,8 @@
     "signOutTitle": "Sign out?",
     "signOutConfirm_one": "{{count}} entry is not uploaded yet. It stays on this device and uploads after the next counter sign-in.",
     "signOutConfirm_other": "{{count}} entries are not uploaded yet. They stay on this device and upload after the next counter sign-in.",
-    "onDutyLabel": "On duty:"
+    "onDutyLabel": "On duty:",
+    "signOutFailed": "Could not sign out. Try again."
   },
   "counter": {
     "today": "Today",
@@ -131,7 +137,7 @@
     "void": "Void entry",
     "closed": "This day is closed. Only an admin can change it.",
     "needsAdmin": "The server did not accept this entry as saved. The admin will check it.",
-    "actionFailed": "Could not save. Try again.",
+    "actionFailed": "Could not void. Try again.",
     "needsAdminTitle": "Your change was not accepted",
     "voidTitle": "Void this entry?",
     "voidBody": "{{reg}}, {{tickets}}, {{amount}}. The entry stays in the list, struck through, and is left out of the totals.",
@@ -211,7 +217,11 @@
       "vehicleSearch": "Search registration",
       "editBusTitle": "Edit bus · {{reg}}",
       "editVehicleTitle": "Edit vehicle · {{reg}}",
-      "renameTitle": "Rename · {{name}}"
+      "renameTitle": "Rename · {{name}}",
+      "editLabel": "Edit {{reg}}",
+      "renameLabel": "Rename {{name}}",
+      "deactivateLabel": "Deactivate {{name}}",
+      "restoreLabel": "Restore {{name}}"
     },
     "signOut": "Sign out",
     "back": "Back",
@@ -232,6 +242,7 @@
     "loading": "Loading…",
     "loadFailed": "Could not load. Try again.",
     "saveFailed": "Could not save. Try again.",
+    "voidFailed": "Could not void. Try again.",
     "entry": {
       "title": "Correct entry",
       "subLine": "{{when}} · {{officer}}",
@@ -291,7 +302,13 @@
       "passNotCounted": "This pass is not in the day's passes or expected cash, but its fee was collected.",
       "voidDetail": "Void reason: {{reason}}",
       "noDetail": "No details",
-      "deviceLine": "{{when}} · device …{{device}}"
+      "deviceLine": "{{when}} · device …{{device}}",
+      "code": {
+        "VALIDATION": "Could not be saved",
+        "NOT_FOUND": "Not on server",
+        "DAY_LOCKED": "Day closed"
+      },
+      "codeOther": "Not accepted"
     },
     "password": {
       "title": "Counter login password",
@@ -319,7 +336,8 @@
       "flags": "Flags",
       "action": "Action",
       "correct": "Correct",
-      "total": "Day total (voided entries left out)"
+      "total": "Day total (voided entries left out)",
+      "correctLabel": "Correct {{reg}}"
     },
     "dateGroup": "Day",
     "settingsLink": "Settings",
@@ -388,7 +406,8 @@
       "correct": "Correct",
       "chipVoided": "VOIDED",
       "dialogTitle": "Correct pass · {{reg}}",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "correctLabel": "Correct {{reg}}"
     },
     "saved": {
       "pass": "Pass corrected.",
@@ -599,7 +618,10 @@
       "counter": "Counter",
       "system": "System"
     },
-    "changeBy": "Saved as {{name}}, on duty."
+    "changeBy": "Saved as {{name}}, on duty.",
+    "deactivateLabel": "Deactivate {{name}}",
+    "restoreLabel": "Restore {{name}}",
+    "needsInternet": "Settings need internet."
   },
   "chart": {
     "showTable": "Show as table",
@@ -617,5 +639,13 @@
   },
   "dialog": {
     "close": "Close"
+  },
+  "types": {
+    "busIntrastate": "Bus (intrastate)",
+    "busInterstate": "Bus (interstate)",
+    "car": "Car",
+    "goodsVehicle": "Goods vehicle",
+    "tempo": "Tempo",
+    "bike": "Bike"
   }
 }

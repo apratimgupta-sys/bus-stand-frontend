@@ -5,6 +5,7 @@ import { useServices } from '@/app/services';
 import { Dialog, DialogActions, useDialogBusy } from '@/components/Dialog';
 import { TypeRadios } from '@/components/TypeRadios';
 import { MAX_REG_NO } from '@/core/limits';
+import { vehicleTypeLabel } from '@/i18n/vehicleType';
 import type { AdminVehicle } from '@/repos/adminRepo';
 import { useAdminLoad, useAdminRepo } from '@/state/useAdmin';
 import { useRegFormat } from './useRegCheck';
@@ -68,7 +69,7 @@ function VehicleEditor({ vehicle, types, onSaved, onCancel }: { vehicle: AdminVe
           />
           {fmt.warning}
         </div>
-        <TypeRadios legend={t('admin.pass.typeLabel')} options={types.map((ty) => ({ id: ty.id, name: ty.name }))} value={typeId} onChange={setTypeId} />
+        <TypeRadios legend={t('admin.pass.typeLabel')} options={types.map((ty) => ({ id: ty.id, name: vehicleTypeLabel(ty.name) }))} value={typeId} onChange={setTypeId} />
         {gate.netFail && <OfflineNotice onRetry={retry} />}
         {gate.starting && <StartingNotice saving onRetry={retry} />}
         {(error || invalid) && (
@@ -142,7 +143,7 @@ export function VehiclesTab() {
                           <span className="ds-row__title">{v.regNo}</span>
                           <span className="ds-row__meta">
                             {t('admin.manage.busLine', {
-                              type: fees.types.find((ty) => ty.id === v.vehicleTypeId)?.name ?? '',
+                              type: vehicleTypeLabel(fees.types.find((ty) => ty.id === v.vehicleTypeId)?.name ?? ''),
                               status: t(v.isActive ? 'admin.manage.active' : 'admin.manage.deactivated'),
                             })}
                           </span>
@@ -152,7 +153,7 @@ export function VehiclesTab() {
                             type="button"
                             className="ds-btn ds-btn--secondary ds-btn--sm"
                             aria-haspopup="dialog"
-                            aria-label={`${t('admin.manage.edit')} ${v.regNo}`}
+                            aria-label={t('admin.manage.editLabel', { reg: v.regNo })}
                             onClick={() => setEditing(v.id)}
                           >
                             {t('admin.manage.edit')}

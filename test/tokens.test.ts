@@ -12,7 +12,7 @@ describe('tokensToCss', () => {
     expect(css).toContain('--accent: #0b5cad;');
     expect(css).toContain('--space-3-5: 14px;');
     expect(css).toContain('--radius-pill: 999px;');
-    expect(css).toContain('--font-sans: "Inter Variable", Inter, system-ui');
+    expect(css).toContain('--font-sans: "Inter Variable", Inter, "Noto Sans Devanagari Variable", system-ui');
   });
 
   it('turns colour aliases into var() references', () => {

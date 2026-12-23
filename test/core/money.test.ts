@@ -1,15 +1,22 @@
 import { describe, expect, test } from 'vitest';
 import { formatPaise, parseRupeesToPaise } from '../../src/core/money';
 
+describe('rupee figures', () => {
+  test('keeps ₹ on the same line as its figure', () => {
+    expect(formatPaise(5000)).toBe('₹\u00a050.00');
+    expect(formatPaise(-5000)).toBe('-₹\u00a050.00');
+  });
+});
+
 describe('formatPaise', () => {
   test('Indian grouping', () => {
-    expect(formatPaise(38520000)).toBe('₹ 3,85,200.00');
-    expect(formatPaise(0)).toBe('₹ 0.00');
-    expect(formatPaise(5)).toBe('₹ 0.05');
-    expect(formatPaise(99900)).toBe('₹ 999.00');
-    expect(formatPaise(100000)).toBe('₹ 1,000.00');
-    expect(formatPaise(1260000)).toBe('₹ 12,600.00');
-    expect(formatPaise(1000000000)).toBe('₹ 1,00,00,000.00');
+    expect(formatPaise(38520000)).toBe('₹\u00a03,85,200.00');
+    expect(formatPaise(0)).toBe('₹\u00a00.00');
+    expect(formatPaise(5)).toBe('₹\u00a00.05');
+    expect(formatPaise(99900)).toBe('₹\u00a0999.00');
+    expect(formatPaise(100000)).toBe('₹\u00a01,000.00');
+    expect(formatPaise(1260000)).toBe('₹\u00a012,600.00');
+    expect(formatPaise(1000000000)).toBe('₹\u00a01,00,00,000.00');
   });
 });
 

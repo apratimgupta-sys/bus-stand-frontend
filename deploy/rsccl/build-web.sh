@@ -13,6 +13,10 @@ if [[ -n "$(git status --porcelain -- . 2>/dev/null)" ]]; then
   exit 1
 fi
 commit="$(git rev-parse --short HEAD)"
+# Language of a device that has not chosen one: hi or en. To override: VITE_DEFAULT_LANGUAGE=en deploy/rsccl/build-web.sh
+export VITE_DEFAULT_LANGUAGE="${VITE_DEFAULT_LANGUAGE:-hi}"
+[[ "$VITE_DEFAULT_LANGUAGE" == hi || "$VITE_DEFAULT_LANGUAGE" == en ]] \
+  || { echo "VITE_DEFAULT_LANGUAGE must be hi or en, not '$VITE_DEFAULT_LANGUAGE'." >&2; exit 1; }
 dist="$(mktemp -d)"
 trap 'rm -rf "$dist"' EXIT
 

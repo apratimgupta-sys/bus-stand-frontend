@@ -2,6 +2,17 @@
 @import './tokens.css';
 @import '../../design/bundle.css';
 
+/* Hindi. Only the Devanagari subset: the package's own stylesheet would add its Latin files too, and Latin
+   letters and digits stay in Inter. */
+@font-face {
+  font-family: 'Noto Sans Devanagari Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0900-097F, U+1CD0-1CF4, U+1CF7-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B0A;
+}
+
 html,
 body,
 #root {
@@ -49,6 +60,11 @@ body,
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+}
+/* The language switch, top right above a counter header's own row */
+.app-header-lang {
+  display: flex;
+  justify-content: flex-end;
 }
 .app-footer {
   position: sticky;
@@ -124,10 +140,19 @@ body,
 .app-totals--two {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+/* Three figures, money last: its column is as wide as the amount, the two counts share the rest. */
+.app-totals--money {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+}
+/* Side by side while both amounts fit; else one under the other. */
 .app-summaries {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2-5);
+}
+.app-summaries > .ds-stat {
+  flex: 1 1 0;
+  min-width: min-content;
 }
 .app-empty {
   padding: var(--space-8) var(--space-4);
@@ -159,6 +184,18 @@ body,
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+/* On a phone the amount has its own line under the two counts: a large one does not fit a fourth column. */
+@media (max-width: 479.98px) {
+  .app-bybus {
+    grid-template-columns: minmax(0, 1fr) 56px 64px;
+  }
+  .app-bybus > :first-child {
+    grid-row: span 2;
+  }
+  .app-bybus > .app-num--amount {
+    grid-column: 2 / -1;
+  }
+}
 
 /* Sign in */
 .app-login {
@@ -175,6 +212,13 @@ body,
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  gap: var(--space-4);
+}
+.app-brand__top {
+  align-self: stretch;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: var(--space-4);
 }
 .app-brand__tile {
@@ -335,6 +379,10 @@ body,
   margin-top: calc(var(--space-2) * -1);
   font-variant-numeric: tabular-nums;
 }
+/* Inside a field the field's own gap spaces it; pulled up, it would sit on the input. */
+.ds-field > .app-preview {
+  margin-top: 0;
+}
 .app-saved {
   display: flex;
   align-items: center;
@@ -457,7 +505,7 @@ body,
   display: flex;
   align-items: center;
   gap: var(--space-2-5);
-  padding: 0 var(--space-3-5);
+  padding: var(--space-2) var(--space-3-5);
   border: 1px solid var(--input-border);
   border-radius: var(--radius-lg);
   background: var(--surface);
@@ -465,7 +513,7 @@ body,
 }
 .app-radio--on {
   border: 2px solid var(--accent);
-  padding: 0 calc(var(--space-3-5) - 1px);
+  padding: calc(var(--space-2) - 1px) calc(var(--space-3-5) - 1px);
   background: var(--accent-soft);
 }
 .app-radio:has(input:focus-visible) {
@@ -473,6 +521,7 @@ body,
   outline-offset: 2px;
 }
 .app-radio input {
+  flex: none;
   width: 20px;
   height: 20px;
   margin: 0;
@@ -581,4 +630,18 @@ body,
   display: flex;
   align-items: center;
   gap: var(--space-3);
+}
+
+/* Hindi: the app's own small text, as in bundle.css */
+.app-org:lang(hi) {
+  letter-spacing: normal;
+}
+.app-legend:lang(hi),
+.app-radio__sub:lang(hi) {
+  font-size: 13px;
+  line-height: 20px;
+}
+.app-voidchip:lang(hi) {
+  font-size: 12px;
+  line-height: 18px;
 }

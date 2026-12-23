@@ -7,6 +7,7 @@ import { paiseToInput } from '@/core/display';
 import { amountError } from '@/core/entryInput';
 import { MAX_REASON, MAX_REG_NO } from '@/core/limits';
 import { formatPaise } from '@/core/money';
+import { vehicleTypeLabel } from '@/i18n/vehicleType';
 import type { AdminPass, AdminResult, PassChanges } from '@/repos/adminRepo';
 import { useRegFormat } from './useRegCheck';
 import { OfflineNotice } from './OfflineNotice';
@@ -78,7 +79,7 @@ export function PassCorrectionForm({ pass, types, actions }: { pass: AdminPass; 
     if (canSave) save(() => actions.save(changes, trimmed, pass.updatedAt), () => actions.onDone('saved'), words);
   };
   const voidIt = () => {
-    if (canVoid) save(() => actions.voidIt(trimmed, pass.updatedAt), () => actions.onDone('voided'), words);
+    if (canVoid) save(() => actions.voidIt(trimmed, pass.updatedAt), () => actions.onDone('voided'), { ...words, other: t('admin.voidFailed') });
   };
 
   return (
@@ -98,7 +99,7 @@ export function PassCorrectionForm({ pass, types, actions }: { pass: AdminPass; 
       )}
       <TypeRadios
         legend={t('admin.pass.typeLabel')}
-        options={types.map((ty) => ({ id: ty.id, name: ty.name }))}
+        options={types.map((ty) => ({ id: ty.id, name: vehicleTypeLabel(ty.name) }))}
         value={typeId}
         onChange={setTypeId}
       />

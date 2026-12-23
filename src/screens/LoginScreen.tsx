@@ -4,6 +4,7 @@ import { ApiError, NetworkError, isServerStarting } from '@/api/apiClient';
 import { useServices } from '@/app/services';
 import { Icon } from '@/components/Icon';
 import { InstallBanner } from '@/components/InstallBanner';
+import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { useSessionStore } from '@/state/session';
 
 /** A sleeping server (Render free plan) may need a minute: try this many times in all, with no input. */
@@ -64,8 +65,11 @@ export default function LoginScreen() {
     <main className="ds-root app-screen app-login">
       <div className="app-column app-login__inner">
         <div className="app-brand">
-          <div className="app-brand__tile">
-            <Icon name="bus" size={30} strokeWidth={1.8} />
+          <div className="app-brand__top">
+            <div className="app-brand__tile">
+              <Icon name="bus" size={30} strokeWidth={1.8} />
+            </div>
+            <LanguageSwitch disabled={busy} />
           </div>
           <div className="app-stack app-stack--tight">
             <p className="ds-overline app-org">{t('login.org')}</p>

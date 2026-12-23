@@ -40,7 +40,7 @@ export function SignOutButton({ className = 'ds-btn--secondary ds-btn--sm' }: { 
       </button>
       {error && (
         <p className="ds-field__error" role="alert">
-          {t('duty.errorGeneric')}
+          {t('duty.signOutFailed')}
         </p>
       )}
       {pending !== null && (

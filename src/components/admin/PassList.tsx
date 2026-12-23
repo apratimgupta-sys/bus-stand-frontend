@@ -3,6 +3,7 @@ import { regLabel } from '@/components/regLabel';
 import { Link } from 'react-router';
 import { formatCount, istTime } from '@/core/display';
 import { formatPaise } from '@/core/money';
+import { vehicleTypeLabel } from '@/i18n/vehicleType';
 import type { AdminPass, AdminPassTotals } from '@/repos/adminRepo';
 
 /** The correction dialog of a pass, over that day's list (keeping the fee filter, so the list behind it stays as it is). */
@@ -37,7 +38,7 @@ export function AdminPassList({ passes, date, filtered }: { passes: AdminPass[];
           <span className="ds-row__time">{istTime(p.deviceCreatedAt)}</span>
           <span className="ds-row__main">
             <span className="ds-row__title">{regLabel(p.regNoSnapshot)}</span>
-            <span className="ds-row__meta">{t('admin.pass.rowLine', { type: p.vehicleTypeNameSnapshot, officer: p.officerNameSnapshot })}</span>
+            <span className="ds-row__meta">{t('admin.pass.rowLine', { type: vehicleTypeLabel(p.vehicleTypeNameSnapshot), officer: p.officerNameSnapshot })}</span>
           </span>
           <span className="ds-row__end">
             <span className="ds-row__figure">{formatPaise(p.feePaise)}</span>
@@ -94,14 +95,14 @@ export function AdminPassTable({
                 <td className={struck ? `ds-nowrap ${struck}` : 'ds-nowrap'}>
                   <strong>{regLabel(p.regNoSnapshot)}</strong>
                 </td>
-                <td>{p.vehicleTypeNameSnapshot}</td>
+                <td>{vehicleTypeLabel(p.vehicleTypeNameSnapshot)}</td>
                 <td>{p.officerNameSnapshot}</td>
                 <td className={struck ? `ds-num-col ${struck}` : 'ds-num-col'}>{formatPaise(p.feePaise)}</td>
                 <td>
                   <PassFlags pass={p} />
                 </td>
                 <td className="ds-action-col">
-                  <Link to={passHref(p.id, date, filtered)} className="ds-btn ds-btn--secondary ds-btn--sm" aria-label={`${t('admin.pass.correct')} ${regLabel(p.regNoSnapshot)}`}>
+                  <Link to={passHref(p.id, date, filtered)} className="ds-btn ds-btn--secondary ds-btn--sm" aria-label={t('admin.pass.correctLabel', { reg: regLabel(p.regNoSnapshot) })}>
                     {t('admin.pass.correct')}
                   </Link>
                 </td>

@@ -95,6 +95,18 @@ describe('Pass detail', () => {
     expect((await db.outbox.toArray()).filter((r) => r.kind === 'passVoid')).toHaveLength(1);
   });
 
+  it('a void that fails says it could not void, and keeps the pass', async () => {
+    const { db, pass } = await makePass();
+    renderApp(`/pass/${pass.id}`, { db });
+    fireEvent.click(await screen.findByRole('button', { name: en.pass.void }));
+    const dialog = await screen.findByRole('dialog', { name: en.pass.voidTitle });
+    fireEvent.change(within(dialog).getByLabelText(en.detail.reasonLabel), { target: { value: 'Duplicate' } });
+    vi.spyOn(db.passes, 'update').mockRejectedValue(new Error('disk full'));
+    fireEvent.click(within(dialog).getByRole('button', { name: en.pass.void }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Could not void. Try again.');
+    expect((await db.passes.get(pass.id))?.isVoided).toBe(false);
+  });
+
   it('Cancel keeps the pass', async () => {
     const { db, pass } = await makePass();
     renderApp(`/pass/${pass.id}`, { db });

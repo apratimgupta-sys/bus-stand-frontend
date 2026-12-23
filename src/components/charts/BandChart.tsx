@@ -1,7 +1,7 @@
 import { t } from 'i18next';
 import { ChartEmpty } from './ChartEmpty';
 import { ChartTooltip } from './ChartTooltip';
-import { full, tick, truncate, type ValueFormat } from './format';
+import { fitChars, full, isDevanagari, labelWidth, tick, truncate, type ValueFormat } from './format';
 import { band, linear, niceTicks } from './scale';
 import { FALLBACK_WIDTH, useSize } from './useSize';
 import { useMarks } from './useMarks';
@@ -100,10 +100,10 @@ export function BandChart(p: BandChartProps) {
   const H = last.base + XLABELS;
 
   // Thin the x labels to what fits; truncate the ones that still don't.
-  const slot = narrow ? p.labelSlot.narrow : p.labelSlot.wide;
+  // The slots are sized for English dates; a Hindi month is wider, so it asks for its own width and neighbours never touch.
+  const slot = Math.max(narrow ? p.labelSlot.narrow : p.labelSlot.wide, ...labels.filter(isDevanagari).map((l) => labelWidth(l, TICK_CHAR) + 8));
   const minEvery = Math.max(1, Math.ceil(slot / Math.max(x.step, 1)));
   const every = p.labelSteps?.find((k) => k >= minEvery) ?? minEvery;
-  const maxChars = Math.max(3, Math.floor((x.step * every - 4) / TICK_CHAR));
 
   const valuesAt = (i: number) =>
     series.map((s) => t('chart.valueName', { value: full(s.format, s.values[i] ?? 0), name: s.valueLabel })).join(', ');
@@ -133,7 +133,7 @@ export function BandChart(p: BandChartProps) {
           {panels.map((pn, pi) => (
             <g key={pi}>
               {p.panelTitles && (
-                <text className="ds-chart__tick" x={0} y={pn.panelTop + 12}>
+                <text className="ds-chart__tick ds-chart__panel-title" x={0} y={pn.panelTop + 12}>
                   {pn.s.valueLabel}
                 </text>
               )}
@@ -156,7 +156,7 @@ export function BandChart(p: BandChartProps) {
           ))}
           {labels.map((l, i) => {
             if (i % every !== 0) return null;
-            const shown = truncate(l, maxChars);
+            const shown = truncate(l, Math.max(3, fitChars(l, x.step * every - 4, TICK_CHAR)));
             return (
               <text key={i} data-xlabel="" className="ds-chart__tick" x={r1(x.center(i))} y={last.base + 18} textAnchor="middle">
                 {shown}

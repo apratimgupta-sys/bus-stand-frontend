@@ -14,6 +14,7 @@ import { ValidationError } from '@/core/errors';
 import { formatPaise, formatRupeesShort } from '@/core/money';
 import { checkReg } from '@/core/regNo';
 import type { Vehicle, VehicleType } from '@/db/schema';
+import { vehicleTypeLabel } from '@/i18n/vehicleType';
 import { createFeeRepo } from '@/repos/feeRepo';
 import { NO_FEES, createPassRepo } from '@/repos/passRepo';
 import { createVehicleRepo } from '@/repos/vehicleRepo';
@@ -154,7 +155,7 @@ export default function NewPassScreen() {
   if (officer === undefined) return null;
   if (officer === null) return <Navigate to="/duty" replace />;
 
-  const typeName = (id: string) => types.find((x) => x.id === id)?.name ?? '';
+  const typeName = (id: string) => vehicleTypeLabel(types.find((x) => x.id === id)?.name ?? '');
   const charge = typeId !== null && feeFor?.typeId === typeId ? feeFor : null;
   const noFees = hasFees === false || (charge !== null && charge.feePaise === null) || failed === 'noFees';
   const ready = typeId !== null && charge !== null && charge.feePaise !== null && hasFees !== false;
@@ -288,7 +289,7 @@ export default function NewPassScreen() {
 
           <TypeTiles
             legend={t('pass.typeLabel')}
-            options={types.filter((x) => x.isActive).map((x) => ({ id: x.id, name: x.name }))}
+            options={types.filter((x) => x.isActive).map((x) => ({ id: x.id, name: vehicleTypeLabel(x.name) }))}
             value={typeId}
             onChange={(id) => {
               setTypeId(id);
@@ -316,7 +317,7 @@ export default function NewPassScreen() {
             onChange={changeReg}
             onBlur={() => setTouched(true)}
             suggestions={shownSuggestions}
-            typeNames={new Map(types.map((x) => [x.id, x.name]))}
+            typeNames={new Map(types.map((x) => [x.id, vehicleTypeLabel(x.name)]))}
             onPick={pick}
             error={problem}
             onUseAnyway={touched && formatBad ? () => setUseAnyway(true) : null}
@@ -350,7 +351,7 @@ export default function NewPassScreen() {
 
       {saved && (
         <Toast key={saved.id} onDismiss={() => setSaved(null)} dismissLabel={t('pass.toastDismiss')}>
-          {t('pass.savedPass', { type: saved.type, fee: formatRupeesShort(saved.feePaise) })}
+          {t('pass.savedPass', { type: vehicleTypeLabel(saved.type), fee: formatRupeesShort(saved.feePaise) })}
         </Toast>
       )}
 

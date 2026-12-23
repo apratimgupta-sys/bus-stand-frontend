@@ -27,7 +27,7 @@ export default defineConfig({
               id: base,
               name: 'Bus Stand MIS',
               short_name: 'Bus Stand',
-              description: 'Record buses, tickets and collection for the day.',
+              description: 'Record vehicles and collection for the day.',
               display: 'standalone',
               orientation: 'any',
               categories: ['business', 'productivity'],
@@ -44,8 +44,8 @@ export default defineConfig({
             },
             injectManifest: {
               rollupFormat: 'iife',
-              // Only the latin and latin-ext Inter files are precached; the other scripts' subsets are not used.
-              globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}', '**/inter-latin-*.woff2', '**/inter-latin-ext-*.woff2'],
+              // Fonts: the latin and latin-ext Inter files and the Devanagari one (Hindi); other subsets are not used.
+              globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}', '**/inter-latin-*.woff2', '**/inter-latin-ext-*.woff2', '**/noto-sans-devanagari-devanagari-wght-*.woff2'],
               globIgnores: ['**/inter-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*.woff2'],
             },
           }),
@@ -66,6 +66,7 @@ export default defineConfig({
     exclude: ['e2e/**', 'node_modules/**'],
     css: false,
     // Ticket Entries on: the tests exercise their screens. Flag-off tests mock '@/config/features'.
-    env: { VITE_TICKET_ENTRIES: 'true' },
+    // Default language unset, whatever the shell or .env says: the tests run in English.
+    env: { VITE_TICKET_ENTRIES: 'true', VITE_DEFAULT_LANGUAGE: '' },
   },
 });

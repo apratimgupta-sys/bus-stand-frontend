@@ -54,6 +54,8 @@
 .ds-fields-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 /* Paired fields share one height, so a figure input and a plain one line up. */
 .ds-fields-2 .ds-input:not(.ds-textarea) { height: var(--control-lg); }
+/* A pair whose values need the width (a date box cuts off its year in half of a phone): one column below 480px. */
+@media (max-width: 479.98px) { .ds-fields-2--stack { grid-template-columns: minmax(0, 1fr); } }
 
 /* Card */
 .ds-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl); }
@@ -73,7 +75,11 @@
 .ds-seg { display: flex; background: var(--track); border-radius: var(--radius-lg); padding: var(--space-1); }
 .ds-seg__item { flex: 1; height: 40px; border: 0; border-radius: 9px; background: transparent; display: flex; align-items: center; justify-content: center;
   font: 600 15px/22px var(--font-sans); color: var(--ink-2); text-decoration: none; cursor: pointer; }
-.ds-seg__item[aria-selected="true"], .ds-seg__item[aria-current="page"] { background: var(--surface); color: var(--ink); }
+.ds-seg__item[aria-selected="true"], .ds-seg__item[aria-current="page"], .ds-seg__item[aria-pressed="true"] { background: var(--surface); color: var(--ink); }
+.ds-seg__item[disabled] { opacity: .45; cursor: not-allowed; }
+
+/* Language switch: two buttons named in their own language, each wide enough for its word */
+.ds-seg--lang .ds-seg__item { min-width: 76px; padding: 0 var(--space-3); white-space: nowrap; }
 
 /* Module switch: full-width segmented control, 48px tall (4px track + 40px segments) */
 .ds-seg--module { width: 100%; }
@@ -82,7 +88,7 @@
 /* Sync badge */
 .ds-badge { height: 30px; padding: 0 var(--space-3); border-radius: var(--radius-pill); display: inline-flex; align-items: center; gap: var(--space-1-5);
   font: 600 13px/18px var(--font-sans); white-space: nowrap; }
-.ds-badge::before { content: ""; width: 8px; height: 8px; border-radius: 4px; background: currentColor; }
+.ds-badge::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 4px; background: currentColor; }
 .ds-badge--ok { background: var(--ok-soft); color: var(--ok); }
 .ds-badge--wait { background: var(--warn-soft); color: var(--warn); }
 .ds-badge--offline { background: var(--neutral-soft); color: var(--ink-2); }
@@ -103,7 +109,7 @@
 /* List and rows */
 .ds-list { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl); overflow: hidden; }
 .ds-list__head { display: flex; padding: 10px var(--space-3-5); border-bottom: 1px solid var(--divider); }
-.ds-row { display: flex; align-items: center; gap: var(--space-3); min-height: var(--row-min); padding: 0 var(--space-3-5);
+.ds-row { display: flex; align-items: center; gap: var(--space-3); min-height: var(--row-min); padding: var(--space-1-5) var(--space-3-5);
   border-bottom: 1px solid var(--divider); color: var(--ink); text-decoration: none; background: var(--surface); }
 .ds-row:last-child { border-bottom: 0; }
 a.ds-row:hover, button.ds-row:hover { background: var(--bg); }
@@ -133,6 +139,11 @@ a.ds-row:hover, button.ds-row:hover { background: var(--bg); }
 .ds-banner--neutral { background: var(--neutral-soft); color: var(--ink-2); }
 .ds-banner--link { align-items: center; min-height: var(--control-md); text-decoration: none; font-weight: 600; }
 .ds-banner > svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* Banner with buttons: beside the text from 480px; below that on their own row, under the text, never squeezed. */
+.ds-banner--actions { flex-wrap: wrap; }
+.ds-banner--actions > p { flex: 1 1 0; min-width: 0; margin: 0; }
+.ds-banner__actions { flex: none; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+@media (max-width: 479.98px) { .ds-banner__actions { flex-basis: 100%; padding-inline-start: calc(20px + var(--space-2-5)); } }
 
 /* Headers */
 .ds-header { background: var(--surface); border-bottom: 1px solid var(--border); padding: var(--space-5) var(--space-5) var(--space-3-5);
@@ -239,15 +250,16 @@ a.ds-row:hover, button.ds-row:hover { background: var(--bg); }
 /* Fee table: current fee per vehicle type, upcoming change, history */
 .ds-fees { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl); overflow: hidden; font-variant-numeric: tabular-nums; }
 .ds-fees__item { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--control-md);
-  padding: var(--space-2) var(--space-3-5); border-bottom: 1px solid var(--divider); font: 400 15px/22px var(--font-sans); }
+  flex-wrap: wrap; padding: var(--space-2) var(--space-3-5); border-bottom: 1px solid var(--divider); font: 400 15px/22px var(--font-sans); }
 .ds-fees__item:last-child { border-bottom: 0; }
 .ds-fees__name { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1-5) var(--space-2); }
 .ds-fees__type { font-weight: 600; }
 .ds-fees__item--off .ds-fees__type, .ds-fees__item--off .ds-fees__fee { color: var(--muted); }
 .ds-fees__fee { font: 700 15px/22px var(--font-sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ds-fees__main { min-width: 0; }
+/* The name block keeps its longest word (an upcoming fee is one); a large fee and its button then go to the next line. */
+.ds-fees__main { flex: 1 1 0; min-width: min-content; }
 /* Fee and row action at the right; the buttons share one width so fees and buttons line up row to row. */
-.ds-fees__end { flex: none; display: flex; align-items: center; gap: var(--space-3); }
+.ds-fees__end { flex: none; margin-left: auto; display: flex; align-items: center; gap: var(--space-3); }
 .ds-fees__end > .ds-btn { min-width: calc(var(--target-min) * 2.5); }
 .ds-fees__upcoming { display: block; margin-top: 2px; font: 400 13px/18px var(--font-sans); color: var(--warn-ink); }
 .ds-fees__history { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }
@@ -255,6 +267,7 @@ a.ds-row:hover, button.ds-row:hover { background: var(--bg); }
   padding: 10px var(--space-3-5); border-bottom: 1px solid var(--divider); font: 400 13px/18px var(--font-sans); color: var(--muted); }
 .ds-fees__history li:last-child { border-bottom: 0; }
 .ds-fees__history b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.ds-fees__who { grid-column: 1 / -1; }
 .ds-fees__reason { grid-column: 1 / -1; color: var(--ink-2); }
 
 /* Flag: small inline marker beside a title */
@@ -413,6 +426,8 @@ a.ds-row:hover, button.ds-row:hover { background: var(--bg); }
 .ds-chart__grid { stroke: var(--divider); stroke-width: 1; fill: none; }
 .ds-chart__axis { stroke: var(--input-border); stroke-width: 1; fill: none; }
 .ds-chart__tick { font: 400 12px/16px var(--font-sans); fill: var(--muted); font-variant-numeric: tabular-nums; }
+/* The name of one panel of stacked charts, on a ds-chart__tick: it goes up a size in Hindi, the ticks do not. */
+.ds-chart__panel-title { fill: var(--muted); }
 .ds-chart__label { font: 400 13px/18px var(--font-sans); fill: var(--ink-2); }
 .ds-chart__value { font: 600 13px/18px var(--font-sans); fill: var(--ink); font-variant-numeric: tabular-nums; }
 .ds-chart__bar { fill: var(--series, var(--accent)); stroke: none; }
@@ -451,3 +466,11 @@ a.ds-row:hover, button.ds-row:hover { background: var(--bg); }
 .ds-skeleton--value { width: 60%; height: 32px; }
 .ds-skeleton--short { width: 40%; }
 .ds-skeleton--block { height: 180px; }
+
+/* Hindi. Capitals styling and letter-spacing break Devanagari apart, and vowel signs need room above and below:
+   no uppercase, no tracking, and small text goes up one size. Keyed on the page language (<html lang="hi">). */
+.overline:lang(hi), .ds-overline:lang(hi), .ds-stat__label:lang(hi), .ds-table th:lang(hi),
+.ds-row__meta:lang(hi), .ds-flag:lang(hi), .ds-chart__tooltip-title:lang(hi), .ds-chart__panel-title:lang(hi) { font-size: 13px; line-height: 20px; letter-spacing: normal; text-transform: none; }
+.ds-header--admin .ds-overline:lang(hi) { letter-spacing: normal; }
+.ds-chip:lang(hi) { font-size: 12px; line-height: 18px; letter-spacing: normal; text-transform: none; }
+.title-xl:lang(hi) { line-height: 1.3; }
