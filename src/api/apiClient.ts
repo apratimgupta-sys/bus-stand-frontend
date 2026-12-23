@@ -50,6 +50,11 @@ export interface AuthHooks {
    * refused refresh token is no longer the stored one (renewed elsewhere), so that the newer one can be tried.
    */
   onExpired(): Promise<boolean | void> | boolean | void;
+  /**
+   * Runs a refresh when no other tab is refreshing, or skips it if one of them has just brought a newer access token.
+   * Must always settle. Default: the refresh runs at once.
+   */
+  guardRefresh?(refresh: () => Promise<void>): Promise<void>;
 }
 
 /** Makes a request body when it is sent: called again for the retry after a refresh. */
@@ -240,7 +245,8 @@ export function createApiClient(hooks: AuthHooks, options: ClientOptions = {}): 
 
   /** One refresh at a time; callers that arrive meanwhile wait for the same one. */
   function refresh(): Promise<void> {
-    refreshing ??= renew(true).finally(() => {
+    const run = () => renew(true);
+    refreshing ??= (hooks.guardRefresh ? hooks.guardRefresh(run) : run()).finally(() => {
       refreshing = null;
     });
     return refreshing;

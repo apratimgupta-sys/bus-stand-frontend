@@ -1,4 +1,5 @@
 import { checkTokenPair, createApiClient, type ApiClient, type ClientOptions, type Role, type TokenPair } from '@/api/apiClient';
+import { hasRefreshLock, openHandover, withRefreshLock, type Handover } from '@/api/refreshLock';
 import { newId } from '@/core/ids';
 import type { BusStandDb } from '@/db/client';
 import { DUTY_OFFICER_KEY } from '@/db/kvKeys';
@@ -27,7 +28,13 @@ export interface AuthRepo {
   deviceId(): Promise<string>;
 }
 
-export function createAuthRepo(db: BusStandDb, clientOptions: ClientOptions = {}): AuthRepo {
+export interface AuthOptions extends ClientOptions {
+  /** Longest wait for another tab's refresh; default REFRESH_LOCK_WAIT_MS. */
+  lockWaitMs?: number;
+}
+
+export function createAuthRepo(db: BusStandDb, options: AuthOptions = {}): AuthRepo {
+  const { lockWaitMs, ...clientOptions } = options;
   let accessToken: string | null = null; // memory only
   /** Raised by every sign-in and sign-out through this object: guards `accessToken`. The session id guards the rows. */
   let session = 0;
@@ -37,6 +44,9 @@ export function createAuthRepo(db: BusStandDb, clientOptions: ClientOptions = {}
    * another tab renewing it must not look like a sign-out.
    */
   let attempt: { session: number; id: string | undefined; token: string | undefined } = { session: 0, id: undefined, token: undefined };
+
+  /** Open while a refresh runs or waits for its turn. */
+  let handover: Handover | null = null;
 
   const read = async (key: string) => (await db.kv.get(key))?.value;
   const rowsOf = (pair: TokenPair) => [
@@ -51,17 +61,50 @@ export function createAuthRepo(db: BusStandDb, clientOptions: ClientOptions = {}
       return attempt.token ?? null;
     });
 
+  const stored = () => runTx(db, [db.kv], async () => ({ id: await read(SESSION_ID_KEY), token: await read(REFRESH_TOKEN_KEY) }));
+
+  /**
+   * One refresh at a time across tabs and the service worker. If another one has renewed the tokens of this same session
+   * while this one waited, its access token is used and nothing is sent. Without Web Locks, just the refresh.
+   */
+  async function guardRefresh(refresh: () => Promise<void>): Promise<void> {
+    if (!hasRefreshLock()) return refresh();
+    const from = session;
+    const channel = (handover = openHandover()); // before the read: a renewal after it cannot be missed
+    try {
+      const before = await stored();
+      await withRefreshLock(async (locked) => {
+        if (locked) {
+          const now = await stored();
+          if (now.token && now.id === before.id && now.token !== before.token) {
+            const access = await channel.take(now.token);
+            // `attempt` stays: should this token be refused, that ends nothing, and the next call refreshes.
+            if (access && session === from) {
+              accessToken = access;
+              return;
+            }
+          }
+        }
+        await refresh(); // reads the stored tokens again, so it never sends a token that has been replaced
+      }, lockWaitMs);
+    } finally {
+      handover = null;
+      channel.close();
+    }
+  }
+
   /** Stores a refreshed pair, unless anything has signed out or in since the refresh started. */
   async function saveRefreshed(pair: TokenPair): Promise<void> {
     const from = attempt;
-    const stored = await runTx(db, [db.kv], async () => {
+    const saved = await runTx(db, [db.kv], async () => {
       if ((await read(SESSION_ID_KEY)) !== from.id) return false;
       await db.kv.bulkPut(rowsOf(pair));
       return true;
     });
     // A pair that is not stored is nobody's: revoke it. A stored one is read, and revoked, by a later sign-out.
-    if (!stored) return revokeInBackground(pair.refreshToken, pair.accessToken);
+    if (!saved) return revokeInBackground(pair.refreshToken, pair.accessToken);
     attempt = { ...from, token: pair.refreshToken };
+    handover?.give({ refreshToken: pair.refreshToken, accessToken: pair.accessToken });
     if (session === from.session) accessToken = pair.accessToken;
   }
 
@@ -94,6 +137,7 @@ export function createAuthRepo(db: BusStandDb, clientOptions: ClientOptions = {}
       getRefreshToken: startRefresh,
       onTokens: saveRefreshed,
       onExpired: expire,
+      guardRefresh,
     },
     clientOptions,
   );
