@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { countFull, countShort, fitChars, labelWidth, letters, pct, rupeesFull, rupeesShort, truncate } from '@/components/charts/format';
+import { setLanguage } from '@/i18n/language';
 
 describe('rupeesShort (axes): compact Indian units from paise', () => {
   it('hundreds in full', () => {
@@ -16,6 +17,23 @@ describe('rupeesShort (axes): compact Indian units from paise', () => {
   });
   it('rounding up to the next unit moves to that unit', () => {
     expect(rupeesShort(9999900)).toBe('₹1L');
+  });
+});
+
+describe('axis amounts in Hindi', () => {
+  beforeEach(() => setLanguage('hi'));
+
+  it('use हज़ार, लाख and करोड़ after a no-break space', () => {
+    expect(rupeesShort(50_000_00)).toBe('₹50\u00a0हज़ार');
+    expect(rupeesShort(1_50_000_00)).toBe('₹1.5\u00a0लाख');
+    expect(rupeesShort(2_00_00_000_00)).toBe('₹2\u00a0करोड़');
+    expect(rupeesShort(-12_500_00)).toBe('−₹12.5\u00a0हज़ार');
+    expect(countShort(12_000)).toBe('12\u00a0हज़ार');
+  });
+  it('small amounts and the next unit as in English', () => {
+    expect(rupeesShort(950_00)).toBe('₹950');
+    expect(rupeesShort(99_999_00)).toBe('₹1\u00a0लाख');
+    expect(countShort(9_999)).toBe('9,999');
   });
 });
 

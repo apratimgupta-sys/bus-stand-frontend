@@ -38,6 +38,8 @@ export interface BandChartProps {
 /** Layout shared by every panel, so stacked panels have the same plot left/right edges and the same buckets. */
 export const PLOT_LEFT = 48;
 export const PLOT_RIGHT = 8;
+/** Between an amount on the axis and the plot. */
+const TICK_GAP = 8;
 const PANEL_TOP = 8;
 const PANEL_TITLE = 20;
 const PANEL_GAP = 16;
@@ -89,12 +91,15 @@ export function BandChart(p: BandChartProps) {
 
   const W = measured > 0 ? measured : FALLBACK_WIDTH;
   const narrow = W < NARROW;
-  const x = band(n, [PLOT_LEFT, W - PLOT_RIGHT], 0.3);
+  const panels = layoutPanels(series, p.panelTitles, narrow);
+  // PLOT_LEFT is sized for English amounts (₹12.5K). Hindi ones (₹12.5 हज़ार) are wider and get the room they need.
+  const tickWidths = panels.flatMap((pn) => pn.ticks.map((v) => tick(pn.s.format, v))).filter(isDevanagari).map((l) => labelWidth(l, TICK_CHAR));
+  const left = Math.max(PLOT_LEFT, Math.ceil(Math.max(0, ...tickWidths)) + TICK_GAP);
+  const x = band(n, [left, W - PLOT_RIGHT], 0.3);
   const barW = Math.max(1, Math.min(24, x.bandwidth));
   // Dots closer than this merge into a dashed-looking line: draw the line alone; the column still takes hover/focus.
   const showPoints = x.step >= 14;
 
-  const panels = layoutPanels(series, p.panelTitles, narrow);
   const first = panels[0]!;
   const last = panels.at(-1)!;
   const H = last.base + XLABELS;
@@ -138,11 +143,11 @@ export function BandChart(p: BandChartProps) {
                 </text>
               )}
               {pn.ticks.slice(1).map((v) => (
-                <line key={v} className="ds-chart__grid" x1={PLOT_LEFT} x2={W - PLOT_RIGHT} y1={r1(pn.y(v))} y2={r1(pn.y(v))} />
+                <line key={v} className="ds-chart__grid" x1={left} x2={W - PLOT_RIGHT} y1={r1(pn.y(v))} y2={r1(pn.y(v))} />
               ))}
-              <line className="ds-chart__axis" x1={PLOT_LEFT} x2={W - PLOT_RIGHT} y1={pn.base} y2={pn.base} />
+              <line className="ds-chart__axis" x1={left} x2={W - PLOT_RIGHT} y1={pn.base} y2={pn.base} />
               {pn.ticks.map((v) => (
-                <text key={v} className="ds-chart__tick" x={PLOT_LEFT - 8} y={r1(pn.y(v) + 4)} textAnchor="end">
+                <text key={v} className="ds-chart__tick" x={left - TICK_GAP} y={r1(pn.y(v) + 4)} textAnchor="end">
                   {tick(pn.s.format, v)}
                 </text>
               ))}
@@ -157,8 +162,10 @@ export function BandChart(p: BandChartProps) {
           {labels.map((l, i) => {
             if (i % every !== 0) return null;
             const shown = truncate(l, Math.max(3, fitChars(l, x.step * every - 4, TICK_CHAR)));
+            // On a phone half of a long Hindi date can be wider than half of the last column: keep it inside the chart.
+            const cx = isDevanagari(shown) ? Math.min(x.center(i), W - labelWidth(shown, TICK_CHAR) / 2) : x.center(i);
             return (
-              <text key={i} data-xlabel="" className="ds-chart__tick" x={r1(x.center(i))} y={last.base + 18} textAnchor="middle">
+              <text key={i} data-xlabel="" className="ds-chart__tick" x={r1(cx)} y={last.base + 18} textAnchor="middle">
                 {shown}
                 {shown !== l && <title>{l}</title>}
               </text>
@@ -167,7 +174,7 @@ export function BandChart(p: BandChartProps) {
         </g>
         {labels.map((_, i) => (
           <g key={i} className="ds-chart__mark" {...markProps(i, t('chart.mark', { label: titles[i] ?? '', values: valuesAt(i) }))}>
-            <rect className="ds-chart__hit" x={r1(PLOT_LEFT + i * x.step)} y={first.top} width={r1(x.step)} height={last.base - first.top} rx={4} />
+            <rect className="ds-chart__hit" x={r1(left + i * x.step)} y={first.top} width={r1(x.step)} height={last.base - first.top} rx={4} />
             {panels.map((pn, pi) => {
               const v = pn.s.values[i] ?? 0;
               const cx = x.center(i);

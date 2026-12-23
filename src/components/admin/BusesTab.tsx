@@ -62,7 +62,7 @@ function BusEditor({ bus, onSaved, onCancel }: { bus: AdminBus; onSaved: (b: Adm
       >
         <div className="ds-field">
           <label htmlFor={id} className="ds-label">
-            {t('admin.manage.regLabel')}
+            {t('admin.manage.busRegLabel')}
           </label>
           <input
             id={id}

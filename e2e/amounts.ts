@@ -6,7 +6,7 @@ import type { Page } from '@playwright/test';
  */
 export const amountFaults = (page: Page) =>
   page.evaluate(() => {
-    const AMOUNT = /[+−-]?₹\u00a0?\d[\d,]*(?:\.\d+)?(?:K|L|Cr)?/g;
+    const AMOUNT = /[+−-]?₹\u00a0?\d[\d,]*(?:\.\d+)?(?:K|L|Cr|\u00a0(?:हज़ार|लाख|करोड़))?/g;
     const out: string[] = [];
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {

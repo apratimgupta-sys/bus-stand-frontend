@@ -197,6 +197,18 @@ body,
   }
 }
 
+/* Manage with five tabs (Ticket Entries on): each as wide as its word needs, so they fit a 360px phone; 44px to tap. */
+.app-seg--five .ds-seg__item {
+  flex: 1 1 auto;
+  height: var(--target-min);
+  padding: 0 var(--space-1);
+}
+@media (max-width: 479.98px) {
+  .app-seg--five .ds-seg__item {
+    font-size: 14px;
+  }
+}
+
 /* Sign in */
 .app-login {
   background: var(--bg);

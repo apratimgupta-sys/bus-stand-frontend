@@ -309,7 +309,7 @@ describe('sign out from Today', () => {
     const auth = fakeAuth();
     const { db } = await setup({ auth });
     await db.outbox.clear();
-    fireEvent.click(await screen.findByRole('button', { name: en.counter.signOut }));
+    fireEvent.click(await screen.findByRole('button', { name: en.duty.signOut }));
     await waitFor(() => expect(useSessionStore.getState().state).toBe('signedOut'));
     expect(auth.logout).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -322,7 +322,7 @@ describe('sign out from Today', () => {
     const pending = await db.outbox.count();
     const auth = fakeAuth();
     const { router } = renderApp('/', { db, auth });
-    fireEvent.click(await screen.findByRole('button', { name: en.counter.signOut }));
+    fireEvent.click(await screen.findByRole('button', { name: en.duty.signOut }));
     const dialog = await screen.findByRole('dialog', { name: en.duty.signOutTitle });
     expect(dialog).toHaveTextContent(`${pending} entries are not uploaded yet. They stay on this device and upload after the next counter sign-in.`);
     expect(auth.logout).not.toHaveBeenCalled();

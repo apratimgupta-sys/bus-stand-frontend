@@ -85,8 +85,7 @@
     "colTickets": "Tickets",
     "colAmount": "Amount",
     "noBusesYet": "No buses yet today",
-    "phoneDateWrong": "Device date or time looks wrong — check the date and time settings.",
-    "signOut": "Sign out"
+    "phoneDateWrong": "Device date or time looks wrong — check the date and time settings."
   },
   "sync": {
     "allSynced": "All synced",
@@ -201,6 +200,7 @@
       "cancel": "Cancel",
       "saveChanges": "Save",
       "regLabel": "Registration",
+      "busRegLabel": "Registration",
       "typeLabel": "Route type",
       "nameLabel": "Name",
       "activeLabel": "Active",
@@ -223,7 +223,6 @@
       "deactivateLabel": "Deactivate {{name}}",
       "restoreLabel": "Restore {{name}}"
     },
-    "signOut": "Sign out",
     "back": "Back",
     "prevDay": "Previous day",
     "nextDay": "Next day",
@@ -341,7 +340,6 @@
     },
     "dateGroup": "Day",
     "settingsLink": "Settings",
-    "passesTab": "Vehicle Pass",
     "shift": {
       "title": "Shift summary",
       "expected": "Expected",
@@ -362,7 +360,6 @@
       "noteLabel": "Note (optional)",
       "reasonLabel": "Reason",
       "reasonHelper": "Required. Kept in the deposit history.",
-      "errAmount": "Enter the amount deposited in rupees.",
       "exists": "A deposit was already recorded for this shift. It is shown now.",
       "rejected": "The server did not accept that deposit. Check the amount and the reason.",
       "notFound": "That deposit was not found. Reload and try again.",
@@ -466,7 +463,6 @@
         "loadingOptions": "Loading the list",
         "noOptions": "Nothing to pick yet",
         "download": "Download CSV",
-        "downloading": "Preparing the file",
         "downloaded": "Saved {{name}}.",
         "downloadFailed": "The file could not be downloaded. Try again."
       },
@@ -495,8 +491,7 @@
         "passes": "Passes",
         "date": "Date",
         "week": "Week starting",
-        "month": "Month",
-        "weekOf": "{{date}}"
+        "month": "Month"
       },
       "tables": {
         "deposits": "Cash vs deposits",
@@ -520,9 +515,7 @@
         "issuesSummary": "{{voids}} voided, {{diffs}} fee differs",
         "issueTime": "Date and time",
         "issueReg": "Registration",
-        "issueType": "Type",
         "issueKind": "Issue and fee",
-        "issueFee": "Fee",
         "issueOfficer": "Officer",
         "void": "Voided",
         "feeDiffers": "Fee differs",
@@ -584,7 +577,6 @@
   "settings": {
     "title": "Settings",
     "link": "Settings",
-    "back": "Back",
     "feesTitle": "Fees",
     "historyTitle": "Fee history",
     "historyEmpty": "No fee changes yet",
@@ -618,7 +610,6 @@
       "counter": "Counter",
       "system": "System"
     },
-    "changeBy": "Saved as {{name}}, on duty.",
     "deactivateLabel": "Deactivate {{name}}",
     "restoreLabel": "Restore {{name}}",
     "needsInternet": "Settings need internet."
@@ -629,6 +620,9 @@
     "empty": "No passes in this range",
     "category": "Category",
     "period": "Period",
+    "thousand": "{{n}}K",
+    "lakh": "{{n}}L",
+    "crore": "{{n}}Cr",
     "hour": "Hour",
     "hourRange": "{{from}} to {{to}}",
     "mark": "{{label}}: {{values}}",

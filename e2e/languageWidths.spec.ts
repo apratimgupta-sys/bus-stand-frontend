@@ -68,6 +68,106 @@ for (const language of ['en', 'hi'] as const) {
   });
 }
 
+test.describe('with Ticket Entries on', () => {
+  test.use({ baseURL: 'http://localhost:4173' });
+
+  for (const language of ['en', 'hi'] as const) {
+    test(`the five Manage tabs fit 360 and 390 px, stay apart and are 44 px high (${language})`, async ({ page, context }) => {
+      const t = translator(language);
+      await createMockApi().install(context);
+      await context.addInitScript((value) => localStorage.setItem('busstand.language', value), language);
+      await page.goto('/login');
+      await page.getByLabel(t('login.username')).fill('admin');
+      await page.getByLabel(t('login.password')).fill('pw-test');
+      await page.getByRole('button', { name: t('login.signIn'), exact: true }).click();
+      await expect(page).toHaveURL(/\/admin\/dashboard/);
+
+      const found: string[] = [];
+      for (const which of ['buses', 'vehicles', 'officers', 'rejected', 'password']) {
+        await page.goto(`/admin/manage/${which}`);
+        const tabs = page.getByRole('tab');
+        await expect(tabs).toHaveCount(5);
+        await page.evaluate(() => document.fonts.ready);
+        for (const width of WIDTHS) {
+          await page.setViewportSize({ width, height: 780 });
+          found.push(...(await faults(page)).map((f) => `${width} ${which}: ${f}`));
+          // The words themselves: on one line, with a gap to the next.
+          const boxes = await tabs.evaluateAll((all) =>
+            all.map((el) => {
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              const word = range.getBoundingClientRect();
+              return { left: word.left, right: word.right, lines: range.getClientRects().length, height: el.getBoundingClientRect().height };
+            }),
+          );
+          boxes.forEach((b, i) => {
+            const next = boxes[i + 1];
+            if (b.height < 44) found.push(`${width} ${which}: tab ${i} is ${b.height} px high`);
+            if (b.lines !== 1) found.push(`${width} ${which}: tab ${i} wraps`);
+            if (next && next.left - b.right < 8) found.push(`${width} ${which}: tabs ${i} and ${i + 1} are ${next.left - b.right} px apart`);
+          });
+          if (SHOTS) await page.screenshot({ path: `${SHOTS}/${language}-manage-five-${which}-${width}.png` });
+        }
+      }
+      expect(found).toEqual([]);
+    });
+  }
+});
+
+for (const language of ['en', 'hi'] as const) {
+  test(`chart axis labels are whole and never touch at 360, 390 and 1280 px (${language})`, async ({ page, context }) => {
+    const t = translator(language);
+    const api = createMockApi();
+    await api.install(context);
+    await context.addInitScript((value) => localStorage.setItem('busstand.language', value), language);
+    await page.goto('/login');
+    await page.getByLabel(t('login.username')).fill('admin');
+    await page.getByLabel(t('login.password')).fill('pw-test');
+    await page.getByRole('button', { name: t('login.signIn'), exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/dashboard/);
+    const found: string[] = [];
+    const units = new Set<string>();
+    // A day's collection in rupees: axes in thousands, lakhs and crores, with and without a decimal.
+    for (const rupees of [9_000, 74_000, 7_40_000, 72_00_000, 7_40_00_000]) {
+      api.state.passes.clear();
+      for (let day = 0; day < 7; day++) api.seedPass({ at: new Date(Date.now() - day * 86_400_000), feePaise: Math.round((rupees * 100 * (7 - day)) / 7), vehicleTypeId: TYPE_IDS.car });
+      await page.goto('/admin/dashboard');
+      await expect(page.locator('.ds-chart__bar').first()).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      for (const width of [360, 390, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+        const seen = await page.evaluate(() => {
+          const out: string[] = [];
+          const words: string[] = [];
+          for (const svg of document.querySelectorAll('.ds-chart svg')) {
+            const frame = svg.getBoundingClientRect();
+            const labels = [...svg.querySelectorAll('.ds-chart__tick')].map((el) => ({ text: el.textContent ?? '', box: el.getBoundingClientRect() }));
+            const plot = svg.querySelector('.ds-chart__axis')!.getBoundingClientRect().left;
+            labels.forEach(({ text, box }, i) => {
+              words.push(text);
+              if (box.left < frame.left - 0.5 || box.right > frame.right + 0.5) out.push(`"${text}" leaves its chart: ${box.left}..${box.right} in ${frame.left}..${frame.right}`);
+              if (/^₹/.test(text) && box.right > plot) out.push(`"${text}" runs into the plot`);
+              for (const other of labels.slice(i + 1)) {
+                // Line boxes of neighbours may meet by a pixel; the letters do not.
+                const across = Math.min(box.right, other.box.right) - Math.max(box.left, other.box.left);
+                const down = Math.min(box.bottom, other.box.bottom) - Math.max(box.top, other.box.top);
+                if (across > 0 && down > 2) out.push(`"${text}" and "${other.text}" overlap`);
+              }
+            });
+          }
+          return { out, words };
+        });
+        found.push(...seen.out.map((f) => `${width} ${rupees}: ${f}`));
+        for (const word of seen.words) for (const key of ['thousand', 'lakh', 'crore']) if (word.startsWith('₹') && word.endsWith(t(`chart.${key}`, { n: '' }))) units.add(key);
+        if (SHOTS) await page.locator('.ds-chart').first().screenshot({ path: `${SHOTS}/${language}-axis-${rupees}-${width}.png` });
+      }
+    }
+    expect(found).toEqual([]);
+    expect([...units].sort()).toEqual(['crore', 'lakh', 'thousand']); // all three were on screen
+  });
+}
+
 async function walk(language: Language, page: Page, context: import('@playwright/test').BrowserContext) {
   const t = translator(language);
   const found: string[] = [];

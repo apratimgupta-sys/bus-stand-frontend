@@ -132,3 +132,12 @@ it('a void that fails says the void failed, not that something was not saved', a
   fireEvent.click(screen.getByRole('button', { name: 'पास रद्द करें' }));
   expect(await screen.findByText('रद्द नहीं हुआ। फिर कोशिश करें।')).toBeInTheDocument();
 });
+
+it('the Edit bus dialog asks for बस का नंबर, as its error does', async () => {
+  renderAdmin('/admin/manage/buses');
+  fireEvent.click(await screen.findByLabelText('JH01AB1234 ठीक करें'));
+  const field = within(screen.getByRole('dialog')).getByLabelText('बस का नंबर');
+  fireEvent.change(field, { target: { value: '' } });
+  fireEvent.click(screen.getByRole('button', { name: hi.admin.manage.saveChanges }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('बस का नंबर लिखें');
+});

@@ -1,26 +1,28 @@
+import { t } from 'i18next';
 import { groupIndian } from '@/core/money';
 
 /** Real minus sign (U+2212), as the design system writes negatives: −₹1,250, −8%. */
 const MINUS = '−';
 const RUPEE = '₹';
 
+/** Each unit and its text: "{{n}}K" in English, "{{n}} हज़ार" (no-break space) in Hindi. */
 const UNITS: [number, string][] = [
-  [1_000, 'K'],
-  [1_00_000, 'L'],
-  [1_00_00_000, 'Cr'],
+  [1_000, 'chart.thousand'],
+  [1_00_000, 'chart.lakh'],
+  [1_00_00_000, 'chart.crore'],
 ];
 
 const oneDecimal = (v: number): number => Math.round(v * 10) / 10;
 
-/** A non-negative whole number in compact Indian units with at most one decimal: 950, 12K, 12.5K, 1.2L, 1.5Cr. */
+/** A non-negative whole number in compact Indian units with at most one decimal: 950, 12K, 12.5K, 1.2L, 1.5Cr (Hindi: 12.5 हज़ार). */
 function compact(n: number): string {
   let u = UNITS.findLastIndex(([size]) => n >= size);
   if (u < 0) return String(Math.round(n));
   // Rounding can reach the next unit (99,999 → 100K): write it in that unit (1L).
   const next = UNITS[u + 1];
   if (next && oneDecimal(n / UNITS[u]![0]) * UNITS[u]![0] >= next[0]) u += 1;
-  const [size, suffix] = UNITS[u]!;
-  return `${String(oneDecimal(n / size))}${suffix}`;
+  const [size, text] = UNITS[u]!;
+  return t(text, { n: String(oneDecimal(n / size)) });
 }
 
 /** Paise → compact whole rupees for an axis: ₹950, ₹12K, ₹1.2L, ₹1.5Cr. */

@@ -215,7 +215,7 @@ describe('admin daily record', () => {
   it('signs out through the auth repo and goes to sign-in', async () => {
     const { router, auth } = renderAdmin(`/admin?date=${TODAY}`);
     await dayLoaded();
-    click(button(a.signOut));
+    click(button(en.duty.signOut));
     await waitFor(() => expect(pathOf(router)).toBe('/login'));
     expect(auth.logout).toHaveBeenCalledTimes(1);
   });
@@ -224,7 +224,7 @@ describe('admin daily record', () => {
     const { db, auth } = renderAdmin(`/admin?date=${TODAY}`);
     await dayLoaded();
     await db.outbox.add({ id: 'op-1', kind: 'entryCreate', payloadJson: '{}', createdAt: NOW_ISO, attempts: 0, lastError: null, seq: 1 });
-    click(button(a.signOut));
+    click(button(en.duty.signOut));
     const dialog = await screen.findByRole('dialog');
     expect(auth.logout).not.toHaveBeenCalled();
     click(within(dialog).getByRole('button', { name: en.duty.signOut }));
@@ -684,7 +684,7 @@ describe('admin manage', () => {
     expect(screen.getByText('Interstate · Active')).toBeInTheDocument();
     expect(screen.getByText('Intrastate · Deactivated')).toBeInTheDocument();
     click(screen.getByLabelText(`${a.manage.edit} JH01AB1234`));
-    type(screen.getByLabelText(a.manage.regLabel), 'JH01AB9999');
+    type(screen.getByLabelText(a.manage.busRegLabel), 'JH01AB9999');
     click(button(a.manage.saveChanges));
     await waitFor(() => expect(screen.getByText('JH01AB9999')).toBeInTheDocument());
     const puts = calls('PUT', `/api/admin/buses/${IDS.busInter}`);
@@ -702,7 +702,7 @@ describe('admin manage', () => {
     const dialog = await screen.findByRole('dialog', { name: `Edit bus · JH01AB1234` });
     expect(dialog).toHaveClass('ds-dialog--form', 'ds-sheet');
     expect(dialog).not.toHaveClass('ds-dialog--wide');
-    expect(document.activeElement).toBe(within(dialog).getByLabelText(a.manage.regLabel));
+    expect(document.activeElement).toBe(within(dialog).getByLabelText(a.manage.busRegLabel));
     expect(screen.getByText('JH05C7781')).toBeInTheDocument(); // the list is still there, in full
     expect(within(dialog).getByRole('button', { name: en.dialog.close })).toHaveClass('ds-iconbtn');
     expect(within(dialog.querySelector('.ds-dialog__actions') as HTMLElement).getAllByRole('button').map((b) => b.textContent)).toEqual([a.manage.cancel, a.manage.saveChanges]);
@@ -732,10 +732,10 @@ describe('admin manage', () => {
     server.state.failNext.set(`PUT /api/admin/buses/${IDS.busInter}`, { status: 409, code: 'CONFLICT' });
     renderAdmin('/admin/manage/buses');
     click(await screen.findByLabelText(`${a.manage.edit} JH01AB1234`));
-    type(screen.getByLabelText(a.manage.regLabel), 'JH05C7781');
+    type(screen.getByLabelText(a.manage.busRegLabel), 'JH05C7781');
     click(button(a.manage.saveChanges));
     expect(await screen.findByText('That registration is already used by another bus.')).toBeInTheDocument();
-    expect(screen.getByLabelText(a.manage.regLabel)).toBeInTheDocument(); // editor stays open
+    expect(screen.getByLabelText(a.manage.busRegLabel)).toBeInTheDocument(); // editor stays open
   });
 
   it('Names tab renames, deactivates and restores', async () => {
@@ -811,7 +811,7 @@ describe('admin manage', () => {
   it('Buses, Names and Password forms show the offline notice and Retry repeats the change', async () => {
     const { router } = renderAdmin('/admin/manage/buses');
     click(await screen.findByLabelText(`${a.manage.edit} JH01AB1234`));
-    type(screen.getByLabelText(a.manage.regLabel), 'JH01AB7777');
+    type(screen.getByLabelText(a.manage.busRegLabel), 'JH01AB7777');
     server.state.offline = true;
     click(button(a.manage.saveChanges));
     await screen.findByText(a.needsInternet);
@@ -848,7 +848,7 @@ describe('admin manage', () => {
   it('every save is disabled while the browser is offline', async () => {
     renderAdmin('/admin/manage/buses');
     click(await screen.findByLabelText(`${a.manage.edit} JH01AB1234`));
-    type(screen.getByLabelText(a.manage.regLabel), 'JH01AB7777');
+    type(screen.getByLabelText(a.manage.busRegLabel), 'JH01AB7777');
     act(() => setOnline(false));
     expect(screen.getByText(a.needsInternet)).toBeInTheDocument();
     expect(button(a.manage.saveChanges)).toBeDisabled();
