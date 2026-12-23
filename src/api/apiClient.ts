@@ -50,10 +50,7 @@ export interface AuthHooks {
    * refused refresh token is no longer the stored one (renewed elsewhere), so that the newer one can be tried.
    */
   onExpired(): Promise<boolean | void> | boolean | void;
-  /**
-   * Runs a refresh when no other tab is refreshing, or skips it if one of them has just brought a newer access token.
-   * Must always settle. Default: the refresh runs at once.
-   */
+  /** Runs the refresh when no other tab is refreshing. Must always settle. Default: it runs at once. */
   guardRefresh?(refresh: () => Promise<void>): Promise<void>;
 }
 

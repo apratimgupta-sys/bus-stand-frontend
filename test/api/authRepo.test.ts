@@ -743,15 +743,17 @@ describe('the page and the service worker (or a second tab) on one database', ()
       return { ...t, locks, front, sync };
     }
 
-    it('two refreshes at once make one refresh call, and both sides stay signed in', async () => {
+    it('two refreshes at once go one after the other, the second with the renewed token, and both sides stay signed in', async () => {
       const t = await both();
+      expect(t.refreshed).toEqual(['refresh-1']); // the second has sent nothing yet
       await t.answer(0, ok(2));
       expect(await t.front).toEqual({ ok: true });
+      await t.answer(1, ok(4));
       expect(await t.sync).toEqual({ ok: true });
 
-      expect(t.refreshed).toEqual(['refresh-1']);
-      expect(await t.token()).toBe('refresh-2');
-      expect(JSON.stringify(await kvDump())).not.toContain('access-'); // handed over in memory, never stored
+      expect(t.refreshed).toEqual(['refresh-1', 'refresh-2']);
+      expect(await t.token()).toBe('refresh-4');
+      expect(JSON.stringify(await kvDump())).not.toContain('access-');
       expect(t.revoked).toEqual([]);
       expect(useSessionStore.getState().state).toBe('officer');
       expect(await restart()).toBe('officer');
@@ -759,18 +761,27 @@ describe('the page and the service worker (or a second tab) on one database', ()
       await t.outboxUntouched();
     });
 
-    it('without a way to hand the access token over, the second refreshes with the renewed token', async () => {
-      vi.stubGlobal('BroadcastChannel', undefined);
-      onTestFinished(() => void vi.unstubAllGlobals());
+    it('another tab signing out while this one waits for the lock leaves this one without an access token', async () => {
       const t = await both();
+      const sent: (string | null)[] = [];
+      server.use(
+        http.get(`${BASE}/api/data`, ({ request }) => {
+          sent.push(request.headers.get('authorization'));
+          return HttpResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
+        }),
+      );
+      await createAuthRepo(db).logout(); // a third tab
       await t.answer(0, ok(2));
-      expect(await t.front).toEqual({ ok: true });
-      await t.answer(1, ok(4));
-      expect(await t.sync).toEqual({ ok: true });
+      expect(await t.sync).toMatchObject({ status: 401 });
+      await t.front;
 
-      expect(t.refreshed).toEqual(['refresh-1', 'refresh-2']); // one after the other, never the refused token
-      expect(await t.token()).toBe('refresh-4');
-      expect(useSessionStore.getState().state).toBe('officer');
+      expect(t.refreshed).toEqual(['refresh-1']); // the waiting one found no token to send
+      await t.call(t.worker);
+      expect(sent.at(-1)).toBeNull();
+      expect(sent).not.toContain('Bearer access-2');
+      expect(await kvKeys()).toEqual(ENDED);
+      await vi.waitFor(() => expect(t.revoked).toContain('refresh-2'));
+      expect(await restart()).toBe('signedOut');
       await t.outboxUntouched();
     });
 
