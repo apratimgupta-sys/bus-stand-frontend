@@ -205,6 +205,7 @@ export function createMockApi(opts: { now?: () => Date } = {}) {
     dashboardRequests: [] as string[],
     exportRequests: [] as string[],
     logins: [] as string[],
+    adminPassword: 'pw-test',
   };
   let auditId = 1;
 
@@ -673,7 +674,7 @@ export function createMockApi(opts: { now?: () => Date } = {}) {
     if (method === 'POST' && path === '/api/auth/login') {
       const name = String(body?.username ?? '');
       state.logins.push(name);
-      if (body?.password !== 'pw-test') return problem(route, 401, 'UNAUTHORIZED');
+      if (body?.password !== (name === 'admin' ? state.adminPassword : 'pw-test')) return problem(route, 401, 'UNAUTHORIZED');
       return json(route, 200, pair(name === 'admin' ? 'Admin' : 'Officer'));
     }
     if (method === 'POST' && path === '/api/auth/refresh') {
@@ -750,6 +751,11 @@ export function createMockApi(opts: { now?: () => Date } = {}) {
 
     if (path.startsWith('/api/admin/')) {
       if (role !== 'Admin') return problem(route, 403, 'FORBIDDEN');
+      if (method === 'PUT' && path === '/api/admin/admin-password') {
+        if (body?.currentPassword !== state.adminPassword) return problem(route, 400, 'WRONG_PASSWORD');
+        state.adminPassword = String(body?.newPassword);
+        return void (await route.fulfill({ status: 204, headers: cors }));
+      }
       if (method === 'GET' && path === '/api/admin/entries') {
         const date = u.searchParams.get('date') ?? '';
         const entries = [...state.entries.values()].filter((e) => e.businessDate === date);

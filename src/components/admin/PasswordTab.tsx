@@ -1,15 +1,27 @@
 import { t } from 'i18next';
-import { useId, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Dialog } from '@/components/Dialog';
 import { MIN_PASSWORD } from '@/core/limits';
 import { useAdminRepo } from '@/state/useAdmin';
+import { AdminPasswordForm } from './AdminPasswordForm';
 import { failureText } from './failureText';
 import { OfflineNotice } from './OfflineNotice';
+import { PasswordField } from './PasswordField';
 import { StartingNotice } from './StartingNotice';
 import { useWriteGate } from './useWriteGate';
 
-/** Changes the shared counter login password. Asks first: every counter device is signed out. */
+/** The counter's password, then the admin's own. */
 export function PasswordTab() {
+  return (
+    <>
+      <CounterPasswordForm />
+      <AdminPasswordForm />
+    </>
+  );
+}
+
+/** Changes the shared counter login password. Asks first: every counter device is signed out. */
+function CounterPasswordForm() {
   const repo = useAdminRepo();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -18,7 +30,6 @@ export function PasswordTab() {
   const [busy, setBusy] = useState(false);
   const gate = useWriteGate();
   const inFlight = useRef(false);
-  const ids = { password: useId(), hint: useId(), confirm: useId() };
 
   function review() {
     if (password.length < MIN_PASSWORD) return setMessage({ ok: false, text: t('admin.password.tooShort', { min: MIN_PASSWORD }) });
@@ -66,40 +77,14 @@ export function PasswordTab() {
     >
       <h2 className="ds-section__title">{t('admin.password.title')}</h2>
       <p className="app-banner-text">{t('admin.password.note')}</p>
-      <div className="ds-field">
-        <label htmlFor={ids.password} className="ds-label">
-          {t('admin.password.newLabel')}
-        </label>
-        <input
-          id={ids.password}
-          className="ds-input"
-          type="password"
-          autoComplete="new-password"
-          autoCapitalize="none"
-          spellCheck={false}
-          value={password}
-          onChange={(e) => edit(setPassword)(e.target.value)}
-          aria-describedby={ids.hint}
-        />
-        <p id={ids.hint} className="ds-field__hint">
-          {t('admin.password.hint', { min: MIN_PASSWORD })}
-        </p>
-      </div>
-      <div className="ds-field">
-        <label htmlFor={ids.confirm} className="ds-label">
-          {t('admin.password.confirmLabel')}
-        </label>
-        <input
-          id={ids.confirm}
-          className="ds-input"
-          type="password"
-          autoComplete="new-password"
-          autoCapitalize="none"
-          spellCheck={false}
-          value={confirm}
-          onChange={(e) => edit(setConfirm)(e.target.value)}
-        />
-      </div>
+      <PasswordField
+        label={t('admin.password.newLabel')}
+        autoComplete="new-password"
+        value={password}
+        onChange={edit(setPassword)}
+        hint={t('admin.password.hint', { min: MIN_PASSWORD })}
+      />
+      <PasswordField label={t('admin.password.confirmLabel')} autoComplete="new-password" value={confirm} onChange={edit(setConfirm)} />
       {gate.netFail && <OfflineNotice onRetry={() => void submit()} />}
       {gate.starting && <StartingNotice saving onRetry={() => void submit()} />}
       {message && (

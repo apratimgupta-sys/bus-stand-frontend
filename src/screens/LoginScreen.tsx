@@ -27,6 +27,7 @@ function messageFor(e: unknown): string {
 export default function LoginScreen() {
   const { auth } = useServices();
   const expired = useSessionStore((s) => s.state === 'expired');
+  const passwordChanged = useSessionStore((s) => s.passwordChanged);
   const ids = { user: useId(), pass: useId(), error: useId() };
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -45,6 +46,7 @@ export default function LoginScreen() {
     for (let attempt = 1; ; attempt++) {
       try {
         await auth.login(username.trim(), password);
+        useSessionStore.setState({ passwordChanged: false });
         return;
       } catch (err) {
         if (isServerStarting(err) && attempt < SIGN_IN_ATTEMPTS) {
@@ -78,7 +80,13 @@ export default function LoginScreen() {
           </div>
         </div>
 
-        {expired && (
+        {passwordChanged && (
+          <div className="ds-banner ds-banner--info" role="status">
+            <Icon name="check" />
+            <span>{t('login.passwordChanged')}</span>
+          </div>
+        )}
+        {expired && !passwordChanged && (
           <div className="ds-banner ds-banner--warn" role="status">
             <Icon name="lock" />
             <span>{t('login.expired')}</span>

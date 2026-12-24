@@ -50,6 +50,7 @@ export const ADMIN_SCREENS = {
   manage: 'Admin: Manage',
   rejected: 'Admin: Rejected',
   password: 'Admin: Password',
+  adminPassword: 'Admin: Password',
   saved: 'Admin: Saved messages',
 };
 export const ADMIN_GENERAL = 'Admin: General';

@@ -149,8 +149,11 @@ export interface EntryChanges {
   amountPaise?: number;
 }
 
-/** Why an admin call did not give a value. `starting`: no answer in time while online (a sleeping server). */
-export type AdminFailure = 'offline' | 'starting' | 'validation' | 'notFound' | 'conflict' | 'other';
+/**
+ * Why an admin call did not give a value. `starting`: no answer in time while online (a sleeping server).
+ * `wrongPassword` and `rateLimited` come from the admin password change only.
+ */
+export type AdminFailure = 'offline' | 'starting' | 'validation' | 'notFound' | 'conflict' | 'wrongPassword' | 'rateLimited' | 'other';
 
 export type AdminResult<T> = { ok: true; value: T } | { ok: false; failure: AdminFailure };
 
@@ -160,6 +163,8 @@ function failureOf(e: unknown): AdminFailure {
   if (e instanceof ApiError) {
     if (e.status === 404) return 'notFound';
     if (e.status === 409) return 'conflict';
+    if (e.status === 429) return 'rateLimited';
+    if (e.code === 'WRONG_PASSWORD') return 'wrongPassword';
     if (e.status === 400) return 'validation';
   }
   return 'other';
@@ -236,6 +241,10 @@ export function createAdminRepo(api: ApiClient) {
       run(() => api.put<Deposit>(`${admin}/deposits/${id}`, input)),
 
     changeCounterPassword: (newPassword: string) => run(() => api.put<void>(`${admin}/officer-password`, { newPassword })),
+
+    /** Signs out every admin device, this one included: its tokens are refused from now on. */
+    changeAdminPassword: (currentPassword: string, newPassword: string) =>
+      run(() => api.put<void>(`${admin}/admin-password`, { currentPassword, newPassword })),
   };
 }
 

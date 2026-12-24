@@ -120,6 +120,7 @@ export interface Call {
 export function createFakeAdminServer() {
   const s = {
     offline: false,
+    adminPassword: 'admin-old-1',
     /** The next this many requests are never answered (a sleeping server); the client times them out. */
     sleepFor: 0,
     /** Only requests on this "METHOD /path" sleep; every request when null. */
@@ -417,6 +418,11 @@ export function createFakeAdminServer() {
     if (method === 'PUT' && path === '/api/admin/officer-password') {
       const pw = body?.newPassword;
       if (typeof pw !== 'string' || pw.length < 8) return problem(400, 'VALIDATION');
+      return new HttpResponse(null, { status: 204 });
+    }
+    if (method === 'PUT' && path === '/api/admin/admin-password') {
+      if (body?.currentPassword !== s.adminPassword) return problem(400, 'WRONG_PASSWORD');
+      s.adminPassword = String(body?.newPassword);
       return new HttpResponse(null, { status: 204 });
     }
     return problem(404, 'NOT_FOUND');

@@ -70,6 +70,16 @@ describe('adminRepo', () => {
     expect(password[0]?.body).toEqual({ newPassword: 'longenough1' });
   });
 
+  it('puts the admin password change and tells a wrong password and the limit apart', async () => {
+    const put = serve('put', '/api/admin/admin-password', () => new HttpResponse(null, { status: 204 }));
+    expect(await repo.changeAdminPassword('old-one-1', 'new-one-1')).toEqual({ ok: true, value: undefined });
+    expect(put[0]?.body).toEqual({ currentPassword: 'old-one-1', newPassword: 'new-one-1' });
+    serve('put', '/api/admin/admin-password', () => HttpResponse.json({ code: 'WRONG_PASSWORD' }, { status: 400 }));
+    expect(await repo.changeAdminPassword('x', 'new-one-1')).toEqual({ ok: false, failure: 'wrongPassword' });
+    serve('put', '/api/admin/admin-password', () => HttpResponse.json({ code: 'RATE_LIMITED' }, { status: 429 }));
+    expect(await repo.changeAdminPassword('x', 'new-one-1')).toEqual({ ok: false, failure: 'rateLimited' });
+  });
+
   it.each([
     [404, 'notFound'],
     [409, 'conflict'],
